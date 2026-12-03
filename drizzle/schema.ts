@@ -1,5 +1,6 @@
 import {
   int,
+  json,
   mysqlEnum,
   mysqlTable,
   text,
@@ -7,6 +8,7 @@ import {
   varchar,
   decimal,
   boolean,
+  double,
   index,
   uniqueIndex,
 } from "drizzle-orm/mysql-core";
@@ -46,12 +48,36 @@ export const users = mysqlTable("users", {
   notifyInvoicePaid: boolean("notifyInvoicePaid").default(true),
   notifyNewLead: boolean("notifyNewLead").default(true),
   monthlyReportEnabled: boolean("monthlyReportEnabled").default(true),
+  // Two-factor authentication (TOTP, RFC 6238)
+  twoFactorSecret: varchar("twoFactorSecret", { length: 64 }),
+  twoFactorEnabled: boolean("twoFactorEnabled").default(false).notNull(),
+  // Agency sub-accounts: this workspace is owned by a parent Agency-plan user.
+  // parentUserId is set ONLY by the agency.createSubAccount procedure —
+  // self-registered accounts always keep it NULL.
+  parentUserId: int("parentUserId"),
+  // Suspended sub-accounts keep their data but cannot sign in.
+  subSuspended: boolean("subSuspended").default(false).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 },
 (t) => [uniqueIndex("users_email_idx").on(t.email)]
 );
+
+// ─── Two-Factor Backup Codes ────────────────────────────────────────────────────
+
+export const twoFactorBackupCodes = mysqlTable("twoFactorBackupCodes", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  codeHash: varchar("codeHash", { length: 128 }).notNull(), // SHA-256 hex
+  usedAt: timestamp("usedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+},
+(t) => [
+  index("twoFactorBackupCodes_userId_idx").on(t.userId),
+]);
+
+export type TwoFactorBackupCode = typeof twoFactorBackupCodes.$inferSelect;
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
@@ -77,6 +103,8 @@ export const clients = mysqlTable("clients", {
   name: varchar("name", { length: 255 }).notNull(),
   email: varchar("email", { length: 320 }),
   phone: varchar("phone", { length: 32 }),
+  /** Express opt-in for SMS (TCPA). Never infer consent — only set via booking form checkbox or explicit owner/client action. */
+  smsOptIn: boolean("smsOptIn").default(false).notNull(),
   service: varchar("service", { length: 255 }),
   status: mysqlEnum("status", ["active", "inactive", "prospect"]).default("active").notNull(),
   pipelineStage: mysqlEnum("pipelineStage", ["inquiry", "proposal_sent", "active", "completed", "lost"]).default("inquiry"),
@@ -107,6 +135,9 @@ export const customerAssets = mysqlTable("customerAssets", {
   clientId: int("clientId").notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   assetTag: varchar("assetTag", { length: 128 }),
+  // QR label token (lazy: minted when the owner first prints a label).
+  scanToken: varchar("scanToken", { length: 64 }).unique(),
+  lastScanAt: timestamp("lastScanAt"),
   functionalLocation: varchar("functionalLocation", { length: 255 }),
   notes: text("notes"),
   active: boolean("active").default(true).notNull(),
@@ -116,6 +147,71 @@ export const customerAssets = mysqlTable("customerAssets", {
   index("customerAssets_owner_client_idx").on(t.userId, t.clientId),
   index("customerAssets_owner_active_idx").on(t.userId, t.active),
 ]);
+
+// ─── QuickBooks Online sync demand gate ──────────────────────────────────────
+// Native QBO sync is deliberately deferred until demand is proven: one request
+// per company (unique userId), with the plan at request time snapshotted so
+// "paying companies" is measurable, not anecdotal. Threshold lives in
+// shared/qboDemandGate.ts.
+export const qboSyncRequests = mysqlTable("qboSyncRequests", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  planId: varchar("planId", { length: 32 }).notNull(),
+  businessName: varchar("businessName", { length: 255 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("qboSyncRequests_userId_unique_idx").on(t.userId),
+  index("qboSyncRequests_plan_idx").on(t.planId),
+]);
+export type QboSyncRequest = typeof qboSyncRequests.$inferSelect;
+
+// ─── Public review-site request engine (Google reviews et al.) ──────────────
+export const reviewSettings = mysqlTable("reviewSettings", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  reviewSiteUrl: varchar("reviewSiteUrl", { length: 512 }).notNull(),
+  autoAfterCompletion: boolean("autoAfterCompletion").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [
+  uniqueIndex("reviewSettings_userId_unique_idx").on(t.userId),
+]);
+
+export const reviewRequests = mysqlTable("reviewRequests", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  clientId: int("clientId").notNull(),
+  jobId: int("jobId"),
+  channel: mysqlEnum("channel", ["sms", "email"]).notNull(),
+  status: mysqlEnum("status", ["sent", "failed", "skipped"]).notNull(),
+  detail: varchar("detail", { length: 255 }),
+  sentAt: timestamp("sentAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  index("reviewRequests_owner_idx").on(t.userId, t.clientId),
+  index("reviewRequests_job_idx").on(t.jobId),
+  index("reviewRequests_recent_idx").on(t.userId, t.sentAt),
+]);
+export type ReviewRequest = typeof reviewRequests.$inferSelect;
+
+// ─── Asset service requests (public QR scan → owner queue) ──────────────────
+// Created when a customer scans an asset's QR label and asks for service.
+// Per-owner by construction; the public API never exposes who else scanned.
+export const assetServiceRequests = mysqlTable("assetServiceRequests", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  assetId: int("assetId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 32 }).notNull(),
+  message: text("message").notNull(),
+  handled: boolean("handled").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  index("assetServiceRequests_owner_created_idx").on(t.userId, t.createdAt),
+  index("assetServiceRequests_owner_open_idx").on(t.userId, t.handled),
+]);
+export type AssetServiceRequest = typeof assetServiceRequests.$inferSelect;
+export type InsertAssetServiceRequest = typeof assetServiceRequests.$inferInsert;
 
 export type CustomerAsset = typeof customerAssets.$inferSelect;
 export type InsertCustomerAsset = typeof customerAssets.$inferInsert;
@@ -203,6 +299,7 @@ export const bookings = mysqlTable("bookings", {
   clientId: int("clientId"),
   clientName: varchar("clientName", { length: 255 }).notNull(),
   clientEmail: varchar("clientEmail", { length: 320 }),
+  clientPhone: varchar("clientPhone", { length: 32 }),
   service: varchar("service", { length: 255 }),
   date: varchar("date", { length: 32 }).notNull(),
   time: varchar("time", { length: 32 }).notNull(),
@@ -211,6 +308,9 @@ export const bookings = mysqlTable("bookings", {
   status: mysqlEnum("status", ["scheduled", "completed", "cancelled", "no_show"]).default("scheduled").notNull(),
   notes: text("notes"),
   isPublicBooking: boolean("isPublicBooking").default(false),
+  depositAmountCents: int("depositAmountCents"),
+  depositStatus: mysqlEnum("depositStatus", ["required", "paid", "waived"]),
+  depositPaidAt: timestamp("depositPaidAt"),
   reminderSentAt: timestamp("reminderSentAt"),
   checkInSentAt: timestamp("checkInSentAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -344,6 +444,23 @@ export const passwordResetTokens = mysqlTable("passwordResetTokens", {
 },
 (t) => [uniqueIndex("prt_token_idx").on(t.token), index("prt_userId_idx").on(t.userId)]
 );
+
+// ─── SMS magic-link login codes (one-time, hashed, short-lived) ───────────────
+export const smsLoginCodes = mysqlTable("smsLoginCodes", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  phone: varchar("phone", { length: 32 }).notNull(),
+  codeHash: varchar("codeHash", { length: 128 }).notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  used: boolean("used").default(false).notNull(),
+  attempts: int("attempts").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+},
+(t) => [index("slc_userId_idx").on(t.userId), index("slc_phone_idx").on(t.phone)]
+);
+
+export type SmsLoginCode = typeof smsLoginCodes.$inferSelect;
+export type InsertSmsLoginCode = typeof smsLoginCodes.$inferInsert;
 
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export type InsertPasswordResetToken = typeof passwordResetTokens.$inferInsert;
@@ -726,6 +843,10 @@ export const googleCalendarTokens = mysqlTable("googleCalendarTokens", {
   expiresAt: timestamp("expiresAt"),
   calendarId: varchar("calendarId", { length: 255 }).default("primary"),
   syncEnabled: boolean("syncEnabled").default(true).notNull(),
+  lastSyncedAt: timestamp("lastSyncedAt"),
+  lastError: varchar("lastError", { length: 512 }),
+  lastErrorKind: varchar("lastErrorKind", { length: 32 }),
+  lastErrorAt: timestamp("lastErrorAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -752,6 +873,22 @@ export type Service = typeof services.$inferSelect;
 export type InsertService = typeof services.$inferInsert;
 
 // ─── Expenses ─────────────────────────────────────────────────────────────────
+export const priceBookItems = mysqlTable("priceBookItems", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: varchar("description", { length: 1024 }),
+  category: varchar("category", { length: 64 }).notNull().default("service"),
+  unit: varchar("unit", { length: 32 }).notNull().default("job"),
+  unitPrice: decimal("unitPrice", { precision: 10, scale: 2 }).notNull(),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+},
+(t) => [index("priceBookItems_userId_idx").on(t.userId)]
+);
+export type PriceBookItem = typeof priceBookItems.$inferSelect;
+
 export const expenses = mysqlTable("expenses", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
@@ -1019,11 +1156,124 @@ export const jobTasks = mysqlTable("jobTasks", {
   status: mysqlEnum("status", ["todo", "in_progress", "done"]).notNull().default("todo"),
   dueDate: varchar("dueDate", { length: 32 }),
   sortOrder: int("sortOrder").notNull().default(0),
+  phaseId: int("phaseId"),
   completedAt: timestamp("completedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, (t) => [index("jobTasks_userId_idx").on(t.userId), index("jobTasks_jobId_idx").on(t.jobId), index("jobTasks_user_job_clientVisible_idx").on(t.userId, t.jobId, t.clientVisible)]);
+}, (t) => [index("jobTasks_userId_idx").on(t.userId), index("jobTasks_jobId_idx").on(t.jobId), index("jobTasks_user_job_clientVisible_idx").on(t.userId, t.jobId, t.clientVisible), index("jobTasks_phaseId_idx").on(t.userId, t.phaseId)]);
 export type JobTask = typeof jobTasks.$inferSelect;
+
+// ─── Project Phases (hybrid workflows) ───────────────────────────────────────
+// A job with no phases behaves exactly like a day-ticket; adding phases turns
+// the same record into a multi-phase project — one client, one invoice chain,
+// one evidence trail, no duplicate records.
+export const jobPhases = mysqlTable("jobPhases", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  jobId: int("jobId").notNull(),
+  name: varchar("name", { length: 100 }).notNull(),
+  status: mysqlEnum("status", ["planned", "in_progress", "done"]).notNull().default("planned"),
+  position: int("position").notNull().default(0),
+  scheduledDate: varchar("scheduledDate", { length: 32 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [index("jobPhases_userId_idx").on(t.userId), index("jobPhases_jobId_idx").on(t.jobId), index("jobPhases_user_job_position_idx").on(t.userId, t.jobId, t.position)]);
+export type JobPhase = typeof jobPhases.$inferSelect;
+
+// ─── Inventory & Purchase Orders (truck-level tracking) ──────────────────────
+// Stock is a movement ledger (receive/consume/adjust) so every quantity change
+// is auditable; on-hand is derived, never overwritten in place.
+export const inventoryItems = mysqlTable("inventoryItems", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  sku: varchar("sku", { length: 64 }),
+  unit: varchar("unit", { length: 16 }).notNull().default("each"),
+  unitCost: decimal("unitCost", { precision: 12, scale: 2 }).notNull().default("0"),
+  unitPrice: decimal("unitPrice", { precision: 12, scale: 2 }).notNull().default("0"),
+  reorderPoint: decimal("reorderPoint", { precision: 12, scale: 2 }).notNull().default("0"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [index("inventoryItems_userId_idx").on(t.userId), uniqueIndex("inventoryItems_userId_sku_unique_idx").on(t.userId, t.sku)]);
+export type InventoryItem = typeof inventoryItems.$inferSelect;
+
+export const inventoryLocations = mysqlTable("inventoryLocations", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 100 }).notNull(),
+  type: mysqlEnum("type", ["warehouse", "truck"]).notNull().default("warehouse"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [index("inventoryLocations_userId_idx").on(t.userId), uniqueIndex("inventoryLocations_userId_name_unique_idx").on(t.userId, t.name)]);
+export type InventoryLocation = typeof inventoryLocations.$inferSelect;
+
+export const inventoryMovements = mysqlTable("inventoryMovements", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  itemId: int("itemId").notNull(),
+  locationId: int("locationId").notNull(),
+  jobId: int("jobId"),
+  purchaseOrderId: int("purchaseOrderId"),
+  type: mysqlEnum("type", ["receive", "consume", "adjust"]).notNull(),
+  quantity: decimal("quantity", { precision: 12, scale: 2 }).notNull(),
+  // Unit-cost snapshot when the movement happened — job costing must value
+  // consumed stock at the cost at use time, not today's item cost.
+  unitCostAt: decimal("unitCostAt", { precision: 12, scale: 2 }),
+  note: varchar("note", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [index("inventoryMovements_userId_idx").on(t.userId), index("inventoryMovements_itemId_idx").on(t.itemId), index("inventoryMovements_locationId_idx").on(t.locationId), index("inventoryMovements_jobId_idx").on(t.jobId), index("inventoryMovements_purchaseOrderId_idx").on(t.purchaseOrderId)]);
+export type InventoryMovement = typeof inventoryMovements.$inferSelect;
+
+export const purchaseOrders = mysqlTable("purchaseOrders", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  poNumber: varchar("poNumber", { length: 64 }).notNull(),
+  supplierName: varchar("supplierName", { length: 255 }).notNull(),
+  locationId: int("locationId").notNull(),
+  // Optional job link: a received job-linked PO contributes its total to the
+  // owner job-cost roll-up (materials line).
+  jobId: int("jobId"),
+  status: mysqlEnum("status", ["draft", "ordered", "received", "cancelled"]).notNull().default("draft"),
+  expectedDate: varchar("expectedDate", { length: 32 }),
+  notes: text("notes"),
+  totalAmount: decimal("totalAmount", { precision: 12, scale: 2 }).notNull().default("0"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [index("purchaseOrders_userId_idx").on(t.userId), uniqueIndex("purchaseOrders_userId_poNumber_unique_idx").on(t.userId, t.poNumber), index("purchaseOrders_locationId_idx").on(t.locationId), index("purchaseOrders_owner_job_idx").on(t.userId, t.jobId)]);
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+
+export const purchaseOrderItems = mysqlTable("purchaseOrderItems", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  purchaseOrderId: int("purchaseOrderId").notNull(),
+  inventoryItemId: int("inventoryItemId"),
+  description: varchar("description", { length: 255 }).notNull(),
+  quantity: decimal("quantity", { precision: 12, scale: 2 }).notNull(),
+  unitCost: decimal("unitCost", { precision: 12, scale: 2 }).notNull().default("0"),
+  receivedQuantity: decimal("receivedQuantity", { precision: 12, scale: 2 }).notNull().default("0"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [index("purchaseOrderItems_userId_idx").on(t.userId), index("purchaseOrderItems_purchaseOrderId_idx").on(t.purchaseOrderId)]);
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+
+// ─── Custom report builder ────────────────────────────────────────────────────
+// Saved owner-defined reports: dataset + metric + grouping + filters. Runs are
+// computed live from the real tables — nothing is pre-aggregated, so a report
+// is always current the moment it's opened.
+export const customReports = mysqlTable("customReports", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  dataset: mysqlEnum("dataset", ["jobs", "invoices", "time_entries", "expenses", "proposals"]).notNull(),
+  metric: varchar("metric", { length: 32 }).notNull(),
+  groupBy: varchar("groupBy", { length: 32 }).notNull().default("none"),
+  filters: text("filters").notNull().default("{}"), // JSON: { status?, clientId?, category?, billable?, dateFrom?, dateTo? }
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [index("customReports_userId_idx").on(t.userId)]);
+export type CustomReport = typeof customReports.$inferSelect;
 
 export const jobActivities = mysqlTable("jobActivities", {
   id: int("id").autoincrement().primaryKey(),
@@ -1033,8 +1283,11 @@ export const jobActivities = mysqlTable("jobActivities", {
   eventType: varchar("eventType", { length: 64 }).notNull(),
   message: text("message").notNull(),
   metadata: text("metadata"),
+  /** Client-generated replay id for offline sync: a retried addUpdate with the
+   * same id returns the original row instead of double-posting the update. */
+  clientRequestId: varchar("clientRequestId", { length: 64 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, (t) => [index("jobActivities_userId_idx").on(t.userId), index("jobActivities_jobId_idx").on(t.jobId)]);
+}, (t) => [index("jobActivities_userId_idx").on(t.userId), index("jobActivities_jobId_idx").on(t.jobId), uniqueIndex("jobActivities_userId_clientRequestId_unique_idx").on(t.userId, t.clientRequestId)]);
 export type JobActivity = typeof jobActivities.$inferSelect;
 
 // ─── Client Deliverable Approvals ────────────────────────────────────────────
@@ -1094,6 +1347,63 @@ export const staffAvailabilityBlocks = mysqlTable("staffAvailabilityBlocks", {
   index("staffAvailabilityBlocks_owner_start_idx").on(t.userId, t.startsAt),
 ]);
 export type StaffAvailabilityBlock = typeof staffAvailabilityBlocks.$inferSelect;
+
+// Owner-scoped cache of resolved site-label coordinates. Labels are geocoded
+// on explicit owner action only (free OpenStreetMap Nominatim service); the
+// cache avoids repeat lookups and keeps the feature working keyless.
+export const geocodeCache = mysqlTable("geocodeCache", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  labelKey: varchar("labelKey", { length: 512 }).notNull(),
+  lat: double("lat").notNull(),
+  lng: double("lng").notNull(),
+  source: varchar("source", { length: 32 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [
+  index("geocodeCache_owner_label_idx").on(t.userId, t.labelKey),
+]);
+export type GeocodeCacheEntry = typeof geocodeCache.$inferSelect;
+
+export const pushSubscriptions = mysqlTable("pushSubscriptions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  endpoint: varchar("endpoint", { length: 512 }).notNull(),
+  p256dh: varchar("p256dh", { length: 255 }).notNull(),
+  auth: varchar("auth", { length: 255 }).notNull(),
+  userAgent: varchar("userAgent", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [
+  uniqueIndex("push_endpoint_unique").on(t.endpoint),
+  index("push_owner_idx").on(t.userId),
+]);
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
+export const pushVapidKeys = mysqlTable("pushVapidKeys", {
+  id: int("id").primaryKey(),
+  publicKey: varchar("publicKey", { length: 255 }).notNull(),
+  privateKey: varchar("privateKey", { length: 255 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+// ── Stripe Connect ──────────────────────────────────────────────────────────
+// Each freelancer/business owner connects their OWN Stripe account; client
+// money (invoice payments, booking deposits) lands in their connected account,
+// never in the platform's. The platform key only bills SaaS subscriptions.
+export const stripeAccounts = mysqlTable("stripeAccounts", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  stripeAccountId: varchar("stripeAccountId", { length: 64 }).notNull().unique(),
+  chargesEnabled: boolean("chargesEnabled").notNull().default(false),
+  payoutsEnabled: boolean("payoutsEnabled").notNull().default(false),
+  detailsSubmitted: boolean("detailsSubmitted").notNull().default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type StripeAccount = typeof stripeAccounts.$inferSelect;
+
 
 // Authenticated staff access is a separate, opt-in layer over the owner roster.
 // A roster email alone never grants workspace access.
@@ -1171,6 +1481,7 @@ export const serviceVisits = mysqlTable("serviceVisits", {
   scheduledEnd: timestamp("scheduledEnd").notNull(),
   status: mysqlEnum("status", ["scheduled", "en_route", "in_progress", "completed", "cancelled"]).notNull().default("scheduled"),
   siteLabel: varchar("siteLabel", { length: 255 }),
+  routeOrder: int("routeOrder"),
   dispatchNote: varchar("dispatchNote", { length: 1000 }),
   clientVisible: boolean("clientVisible").notNull().default(false),
   clientUpdate: varchar("clientUpdate", { length: 500 }),
@@ -1262,7 +1573,7 @@ export const workflowWebhookDeliveries = mysqlTable("workflowWebhookDeliveries",
   userId: int("userId").notNull(),
   webhookId: int("webhookId").notNull(),
   eventId: varchar("eventId", { length: 64 }).notNull(),
-  eventType: mysqlEnum("eventType", ["job.status_changed", "service_visit.scheduled", "service_visit.status_changed"]).notNull(),
+  eventType: mysqlEnum("eventType", ["app.automation.failed", "app.booking.created", "app.client.created", "app.invoice.created", "app.invoice.overdue", "app.invoice.paid", "app.job.completed", "app.proposal.signed", "job.status_changed", "service_visit.scheduled", "service_visit.status_changed"]).notNull(),
   status: mysqlEnum("status", ["pending", "processing", "delivered", "failed", "retryable", "terminal"]).notNull().default("pending"),
   endpointUrl: varchar("endpointUrl", { length: 2048 }),
   payloadCiphertext: text("payloadCiphertext"),
@@ -1323,3 +1634,155 @@ export const publicPhotoUploads = mysqlTable("publicPhotoUploads", {
   index("publicPhotoUploads_sessionId_idx").on(t.sessionId),
 ]);
 export type PublicPhotoUpload = typeof publicPhotoUploads.$inferSelect;
+
+// ── Live "on my way" tracking links ──────────────────────────────────────────
+// Deliberately opt-in and consent-first: nothing here is ever exposed passively.
+// A link exists only because the owner explicitly started it for a single visit,
+// it expires after 12 hours, and it is revoked the moment the visit leaves
+// "en_route". The public track endpoint exposes position only — no client,
+// technician, address, or routing data.
+export const serviceVisitTrackLinks = mysqlTable("serviceVisitTrackLinks", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  visitId: int("visitId").notNull(),
+  token: varchar("token", { length: 96 }).notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  techConsented: boolean("techConsented").notNull().default(false),
+  lastLat: double("lastLat"),
+  lastLng: double("lastLng"),
+  lastAccuracy: double("lastAccuracy"),
+  lastPingAt: timestamp("lastPingAt"),
+  lastViewedAt: timestamp("lastViewedAt"),
+  revokedAt: timestamp("revokedAt"),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  index("serviceVisitTrackLinks_userId_idx").on(t.userId),
+  index("serviceVisitTrackLinks_visitId_active_idx").on(t.visitId, t.active),
+]);
+
+// ── Zero-install subcontractor workflow ───────────────────────────────────────
+// Subcontractors never install the app or create an account. The owner keeps a
+// directory of subs, invites them per job with a token-gated link (SMS if Twilio
+// is configured, otherwise a copyable link the owner can send any way they like),
+// and the sub works entirely from a public page.
+export const subcontractors = mysqlTable("subcontractors", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 32 }).notNull(),
+  trade: varchar("trade", { length: 64 }),
+  email: varchar("email", { length: 255 }),
+  notes: varchar("notes", { length: 1000 }),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [
+  index("subcontractors_userId_idx").on(t.userId),
+]);
+
+export const jobSubcontractors = mysqlTable("jobSubcontractors", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  jobId: int("jobId").notNull(),
+  subId: int("subId").notNull(),
+  // Operational scope the owner writes for the sub. Site details live here by
+  // owner choice; no client contact data is exposed unless shareClientContact.
+  scopeNote: text("scopeNote"),
+  shareClientContact: boolean("shareClientContact").notNull().default(false),
+  status: mysqlEnum("status", ["invited", "accepted", "declined", "completed"]).notNull().default("invited"),
+  token: varchar("token", { length: 96 }).notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  respondedAt: timestamp("respondedAt"),
+  lastViewedAt: timestamp("lastViewedAt"),
+  revokedAt: timestamp("revokedAt"),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [
+  index("jobSubcontractors_userId_idx").on(t.userId),
+  index("jobSubcontractors_jobId_idx").on(t.jobId),
+  index("jobSubcontractors_subId_idx").on(t.subId),
+]);
+
+export const jobSubcontractorNotes = mysqlTable("jobSubcontractorNotes", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  assignmentId: int("assignmentId").notNull(),
+  note: varchar("note", { length: 1000 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  index("jobSubcontractorNotes_assignmentId_idx").on(t.assignmentId),
+]);
+export type Subcontractor = typeof subcontractors.$inferSelect;
+export type InsertSubcontractor = typeof subcontractors.$inferInsert;
+export type JobSubcontractor = typeof jobSubcontractors.$inferSelect;
+export type InsertJobSubcontractor = typeof jobSubcontractors.$inferInsert;
+
+export type ServiceVisitTrackLink = typeof serviceVisitTrackLinks.$inferSelect;
+export type InsertServiceVisitTrackLink = typeof serviceVisitTrackLinks.$inferInsert;
+
+// ─── Voice receptionist (Oct 8 2026) ──────────────────────────────────────────
+export const voiceSettings = mysqlTable("voiceSettings", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  greeting: varchar("greeting", { length: 500 }).notNull(),
+  businessInfo: varchar("businessInfo", { length: 1500 }).notNull().default(""),
+  agentMode: varchar("agentMode", { length: 20 }).notNull().default("voicemail"),
+  voicemailEnabled: boolean("voicemailEnabled").notNull().default(true),
+  transferNumber: varchar("transferNumber", { length: 32 }).notNull().default(""),
+  language: varchar("language", { length: 8 }).notNull().default("en"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").onUpdateNow().defaultNow().notNull(),
+});
+
+export const smsSends = mysqlTable("smsSends", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  kind: varchar("kind", { length: 24 }).notNull().default("other"),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+}, (table) => ({
+  userIdIdx: index("smsSends_userId_idx").on(table.userId),
+  createdIdx: index("smsSends_createdAt_idx").on(table.createdAt),
+}));
+
+export const voiceCalls = mysqlTable("voiceCalls", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  callSid: varchar("callSid", { length: 64 }).notNull().unique(),
+  fromNumber: varchar("fromNumber", { length: 32 }).notNull().default(""),
+  // Caller-selected language (press-9 menu) for THIS call; null = owner default.
+  language: varchar("language", { length: 8 }),
+  status: varchar("status", { length: 20 }).notNull().default("ringing"),
+  outcome: varchar("outcome", { length: 20 }).notNull().default("unknown"),
+  transcriptJson: json("transcriptJson"),
+  callerName: varchar("callerName", { length: 120 }),
+  serviceRequested: varchar("serviceRequested", { length: 300 }),
+  preferredTime: varchar("preferredTime", { length: 200 }),
+  leadId: int("leadId"),
+  durationSeconds: int("durationSeconds").notNull().default(0),
+  recordingUrl: varchar("recordingUrl", { length: 500 }),
+  turns: int("turns").notNull().default(0),
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  endedAt: timestamp("endedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").onUpdateNow().defaultNow().notNull(),
+}, (t) => [
+  index("voiceCalls_userId_idx").on(t.userId),
+  index("voiceCalls_startedAt_idx").on(t.startedAt),
+]);
+export const voiceLines = mysqlTable("voiceLines", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  phoneNumber: varchar("phoneNumber", { length: 32 }).notNull(),
+  twilioSid: varchar("twilioSid", { length: 64 }).notNull(),
+  areaCode: varchar("areaCode", { length: 5 }).notNull().default(""),
+  status: varchar("status", { length: 20 }).notNull().default("active"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").onUpdateNow().defaultNow().notNull(),
+});
+export type VoiceLine = typeof voiceLines.$inferSelect;
+export type VoiceSettings = typeof voiceSettings.$inferSelect;
+export type InsertVoiceSettings = typeof voiceSettings.$inferInsert;
+export type VoiceCall = typeof voiceCalls.$inferSelect;
+export type InsertVoiceCall = typeof voiceCalls.$inferInsert;

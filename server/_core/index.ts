@@ -13,9 +13,14 @@ import { avatarUploadRouter } from "../avatarUpload";
 import { documentUploadRouter } from "../documentUpload";
 import { photoUploadRouter } from "../photoUpload";
 import { icalRouter } from "../icalExport";
-import { startBackgroundJobs } from "../backgroundJobs";
+import { startBackgroundJobs, stopBackgroundJobs } from "../backgroundJobs";
 import { invoicePdfRouter } from "../invoicePdf";
 import { verifyGoogleOAuthState } from "../googleOAuthState";
+import { publicApiRouter, trackApiRouter, subApiRouter, assetApiRouter } from "../publicApi";
+import { voiceApiRouter } from "../voiceApi";
+import { assertSessionSecretConfigured } from "../auth";
+import { recordRequest, normalizeRequestLabel } from "./metrics";
+import { asyncRoute } from "./asyncRoute";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -37,6 +42,7 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 }
 
 async function startServer() {
+  assertSessionSecretConfigured();
   const app = express();
   const server = createServer(app);
 
@@ -46,6 +52,16 @@ async function startServer() {
 
   // ── Gzip/Brotli compression for all responses ────────────────────────────
   app.use(compression({ level: 6, threshold: 1024 }));
+
+  // Zero-cost request observability: normalized (PII-free) labels, no external APM.
+  app.use((req, res, next) => {
+    const start = process.hrtime.bigint();
+    res.on("finish", () => {
+      const ms = Number(process.hrtime.bigint() - start) / 1e6;
+      recordRequest({ label: normalizeRequestLabel(req.method, req.path), status: res.statusCode, ms });
+    });
+    next();
+  });
 
   // ── Stripe webhook MUST use raw body — register BEFORE express.json() ──────
   app.post(
@@ -73,8 +89,15 @@ async function startServer() {
     next();
   });
 
+  // ── Public REST API v1 (Zapier, custom integrations; Bearer-key auth) ────
+  app.use("/api/v1", publicApiRouter);
+  app.use("/api/track", trackApiRouter);
+  app.use("/api/sub", subApiRouter);
+  app.use("/api/asset", assetApiRouter);
+  app.use("/api/voice", voiceApiRouter);
+
   // ── Health Check ─────────────────────────────────────────────────────────
-  app.get("/api/health", async (_req, res) => {
+  app.get("/api/health", asyncRoute(async (_req, res) => {
     const start = Date.now();
     let databaseAvailable = false;
     try {
@@ -89,11 +112,20 @@ async function startServer() {
     }
     res.status(databaseAvailable ? 200 : 503).json({
       status: databaseAvailable ? "healthy" : "degraded",
+      supportEmail: process.env.SUPPORT_EMAIL || null,
       timestamp: new Date().toISOString(),
     });
-  });
+  }));
 
   // ── Avatar Upload ─────────────────────────────────────────────────────────
+  // ── CSRF origin guard on cookie-authenticated write surfaces ─────────────
+  // SameSite=Lax is the primary defense; this rejects foreign-Origin POSTs
+  // before they reach tRPC or the upload handlers (belt and suspenders).
+  const { csrfOriginMiddleware } = await import("../security");
+  app.use("/api/trpc", csrfOriginMiddleware);
+  app.use("/api/upload", csrfOriginMiddleware);
+  app.use("/api/photos/upload", csrfOriginMiddleware);
+
   app.use(avatarUploadRouter);
 
   // ── Document Upload ───────────────────────────────────────────────────────────────────────────────────────
@@ -109,7 +141,7 @@ async function startServer() {
   app.use(invoicePdfRouter);
 
   // ── Google Calendar OAuth Callback ───────────────────────────────────────
-  app.get("/api/google-calendar/callback", async (req, res) => {
+  app.get("/api/google-calendar/callback", asyncRoute(async (req, res) => {
     const { code, state, error } = req.query as Record<string, string>;
     const fallbackOrigin = `${req.protocol}://${req.get("host")}`;
 
@@ -195,7 +227,7 @@ async function startServer() {
       console.error("[Google Calendar] OAuth callback error:", err);
       return res.redirect(`${origin}/dashboard?gcal_error=server_error`);
     }
-  });
+  }));
 
   // ── tRPC API────────────────────────────────────────────────────────────
   app.use(
@@ -228,7 +260,11 @@ async function startServer() {
   });
 
   const preferredPort = parseInt(process.env.PORT || "3000", 10);
-  const port = await findAvailablePort(preferredPort);
+  // Production: bind the exact port the platform assigns. Port-scanning is a
+  // development convenience only — a production process that silently binds a
+  // different port fails health checks and receives no traffic.
+  const isProduction = process.env.NODE_ENV === "production";
+  const port = isProduction ? preferredPort : await findAvailablePort(preferredPort);
 
   if (port !== preferredPort) {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
@@ -238,6 +274,28 @@ async function startServer() {
     console.log(`Server running on http://localhost:${port}/`);
     startBackgroundJobs();
   });
+
+  // ── Graceful shutdown ─────────────────────────────────────────────────────
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Server] ${signal} received — shutting down gracefully…`);
+    stopBackgroundJobs();
+    server.close(() => {
+      console.log("[Server] HTTP server closed.");
+      // Drain the MySQL pool so in-flight queries finish before exit (a forced
+      // exit can leave a half-written statement behind).
+      import("../db").then(({ resetDbConnection }) => resetDbConnection()).finally(() => process.exit(0));
+    });
+    // Force-exit if connections refuse to drain (platforms cap grace periods anyway)
+    setTimeout(() => {
+      console.warn("[Server] Graceful shutdown timed out — forcing exit.");
+      process.exit(1);
+    }, 10_000).unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 // ── Process-level error guards ───────────────────────────────────────────────

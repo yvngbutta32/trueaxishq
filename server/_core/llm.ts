@@ -209,14 +209,36 @@ const normalizeToolChoice = (
   return toolChoice;
 };
 
-const resolveApiUrl = () =>
-  ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-    ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
-    : "https://forge.manus.im/v1/chat/completions";
+/* Independence policy: there is NO default third-party LLM endpoint. AI features
+ * run against whatever endpoint the owner explicitly configures — including a
+ * fully self-hosted, OpenAI-compatible server (Ollama, vLLM, llama.cpp). When
+ * unset, calls fail fast and every caller degrades honestly. */
+const resolveApiUrl = () => {
+  const url = (ENV.forgeApiUrl ?? "").trim();
+  if (!url) {
+    throw new Error("LLM endpoint is not configured (set BUILT_IN_FORGE_API_URL to your own OpenAI-compatible server)");
+  }
+  const trimmed = url.replace(/\/$/, "");
+  // Two accepted shapes:
+  //  - host base, e.g. https://api.openai.com        → append /v1/chat/completions
+  //  - full endpoint, e.g. Google's Gemini compat    → .../v1beta/openai/chat/completions
+  //    (Gemini's OpenAI-compatible surface is NOT under /v1, so host-base only
+  //     could never reach it — accept an explicit full path instead of guessing)
+  if (/\/chat\/completions$/.test(trimmed)) return trimmed;
+  return `${trimmed}/v1/chat/completions`;
+};
+
+/* Model is configurable: hosted providers name models differently (Gemini's
+ * OpenAI-compatible surface expects "gemini-2.5-flash", a self-hosted Ollama
+ * expects its own tag). Default stays the documented launch model. */
+const resolveModel = () => {
+  const configured = (process.env.BUILT_IN_FORGE_API_MODEL ?? "").trim();
+  return configured || "gemini-2.5-flash";
+};
 
 const assertApiKey = () => {
   if (!ENV.forgeApiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
+    throw new Error("LLM API key is not configured (BUILT_IN_FORGE_API_KEY)");
   }
 };
 
@@ -280,7 +302,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   } = params;
 
   const payload: Record<string, unknown> = {
-    model: "gemini-2.5-flash",
+    model: resolveModel(),
     messages: messages.map(normalizeMessage),
   };
 

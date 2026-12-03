@@ -7,7 +7,8 @@
  * 5. Monthly business report email (new, runs on 1st of month)
  * All jobs are idempotent and safe to run repeatedly.
  */
-import { eq, and, lte, sql } from "drizzle-orm";
+import { eq, and, gte, lte, sql, notExists } from "drizzle-orm";
+import { sendReviewRequest, validateReviewSiteUrl } from "./_core/reviewRequests";
 import { getDb, resetDbConnection } from "./db";
 import {
   invoices,
@@ -19,10 +20,17 @@ import {
   clients,
   bookings,
   jobRunGuards,
+  jobs,
+  reviewSettings,
+  reviewRequests,
 } from "../drizzle/schema";
+import { sendSms, normalizePhoneToE164 } from "./_core/sms";
+import { sendMeteredSms } from "./_core/smsMeter";
+import { deliverWorkflowWebhookEvent } from "./workflowWebhookDelivery";
 import { sendEmail, invoiceReminderEmail, followUpEmail, monthlyReportEmail, bookingReminderEmail, postSessionCheckInEmail, wasAcceptedByConfiguredSmtp } from "./_core/email";
 import { getRecurringInvoiceDeliveryOutcome } from "./recurringInvoiceDeliveryOutcome";
 import { processDueAutomations } from "./automationEngine";
+import { runAllGoogleCalendarSyncs } from "./googleCalendarSync";
 import { randomBytes } from "node:crypto";
 
 // ─── Invoice number generator ─────────────────────────────────────────────────
@@ -158,11 +166,21 @@ async function runOverdueDetection() {
       if (!db) return;
 
       const todayStr = new Date().toISOString().split("T")[0];
+      const [flipping] = await db.execute(
+        sql`SELECT id, userId, invoiceNumber, amount, clientName, dueDate FROM invoices WHERE status = 'sent' AND dueDate IS NOT NULL AND dueDate != '' AND dueDate < ${todayStr}`
+      );
       await db.execute(
         sql`UPDATE invoices SET status = 'overdue' WHERE status = 'sent' AND dueDate IS NOT NULL AND dueDate != '' AND dueDate < ${todayStr}`
       );
+      // One app.invoice.overdue webhook per invoice, fired exactly once at the moment it flips
+      const dueRows = (Array.isArray(flipping) ? flipping : []) as Array<{ id: number; userId: number; invoiceNumber: string | null; amount: string | number | null; clientName: string | null; dueDate: string | null }>;
+      for (const row of dueRows) {
+        try {
+          await deliverWorkflowWebhookEvent(db, row.userId, "app.invoice.overdue", { invoiceId: row.id, invoiceNumber: row.invoiceNumber, amount: row.amount === null ? null : Number(row.amount), clientName: row.clientName, dueDate: row.dueDate });
+        } catch { /* webhook failures never block the overdue sweep */ }
+      }
 
-      console.log(`[Jobs] Overdue detection complete for ${todayStr}`);
+      console.log(`[Jobs] Overdue detection complete for ${todayStr}${dueRows.length ? ` (${dueRows.length} newly overdue)` : ""}`);
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
@@ -492,9 +510,11 @@ async function runBookingReminders() {
 
       const upcoming = await db.execute(
         sql`SELECT b.id, b.clientName, b.clientEmail, b.service, b.date, b.time, b.userId,
+                   b.clientPhone, c.phone AS clientRecordPhone, c.smsOptIn,
                    u.name as ownerName, u.businessName, u.bookingUsername
             FROM bookings b
             JOIN users u ON u.id = b.userId
+            LEFT JOIN clients c ON c.id = b.clientId
             WHERE b.status = 'scheduled'
               AND b.clientEmail IS NOT NULL AND b.clientEmail != ''
               AND b.reminderSentAt IS NULL
@@ -529,6 +549,16 @@ async function runBookingReminders() {
           }
 
           console.log(`[Jobs] Booking reminder ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
+
+          // SMS reminder — only for clients with an explicit opt-in on record (TCPA).
+          const smsTarget = normalizePhoneToE164(booking.clientRecordPhone || booking.clientPhone);
+          if (booking.smsOptIn === 1 && smsTarget) {
+            const smsResult = await sendMeteredSms(db, booking.userId, {
+              to: smsTarget,
+              body: `${freelancerName}: Reminder — ${booking.service || "your session"} is tomorrow, ${booking.date} at ${booking.time}. Reply STOP to opt out.`,
+            }, "reminder");
+            console.log(`[Jobs] Booking reminder SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
+          }
         } catch (err) {
           console.error(`[Jobs] Failed to send reminder for booking ${booking.id}:`, err);
         }
@@ -563,9 +593,11 @@ async function runPostSessionCheckIns() {
 
       const completed = await db.execute(
         sql`SELECT b.id, b.clientName, b.clientEmail, b.service, b.userId,
+                   b.clientPhone, c.phone AS clientRecordPhone, c.smsOptIn,
                    u.name as ownerName, u.businessName, u.bookingUsername
             FROM bookings b
             JOIN users u ON u.id = b.userId
+            LEFT JOIN clients c ON c.id = b.clientId
             WHERE b.status IN ('completed', 'scheduled')
               AND b.clientEmail IS NOT NULL AND b.clientEmail != ''
               AND b.checkInSentAt IS NULL
@@ -601,6 +633,16 @@ async function runPostSessionCheckIns() {
           }
 
           console.log(`[Jobs] Post-session check-in ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
+
+          // SMS check-in — only for clients with an explicit opt-in on record (TCPA).
+          const smsTarget = normalizePhoneToE164(booking.clientRecordPhone || booking.clientPhone);
+          if (booking.smsOptIn === 1 && smsTarget) {
+            const smsResult = await sendMeteredSms(db, booking.userId, {
+              to: smsTarget,
+              body: `${freelancerName}: How did your ${booking.service || "recent session"} go? Reply with any feedback${booking.bookingUsername ? ` or book again: ${bookingUrl}` : ""}. Reply STOP to opt out.`,
+            }, "checkin");
+            console.log(`[Jobs] Check-in SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
+          }
         } catch (err) {
           console.error(`[Jobs] Failed to send check-in for booking ${booking.id}:`, err);
         }
@@ -619,6 +661,83 @@ async function runPostSessionCheckIns() {
   }
 }
 
+/** Native Google Calendar sync: hourly, idempotent, and failure-isolated per connection. */
+async function runGoogleCalendarSyncJob() {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const db = await getDb();
+      if (!db) return;
+      await runAllGoogleCalendarSyncs({ db });
+      return;
+    } catch (err: any) {
+      const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
+      console.error(`[Jobs] runGoogleCalendarSyncJob error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      if (isTransient && attempt < 2) {
+        resetDbConnection();
+        await new Promise((r) => setTimeout(r, 500));
+      } else {
+        return;
+      }
+    }
+  }
+}
+
+// ─── Job: automatic review requests after completed jobs ──────────────────────
+// Owners who turned on "ask automatically" get one public-review ask per
+// client, sent ~24h after a job completes (window 24–48h so the hourly sweep
+// never double-sends). Skips honestly: no review link, no opt-in/email,
+// cooldown, allowance. Every outcome lands in reviewRequests.
+async function runReviewRequestSweep() {
+  const db = await getDb();
+  if (!db) return;
+  const owners = await db.select().from(reviewSettings).where(eq(reviewSettings.autoAfterCompletion, true));
+  const since = new Date(Date.now() - 48 * 60 * 60 * 1000);
+  const before = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  for (const owner of owners) {
+    const check = validateReviewSiteUrl(owner.reviewSiteUrl);
+    if (!check.ok || !check.url) continue;
+    const rows = await db
+      .select({
+        jobId: jobs.id,
+        jobTitle: jobs.title,
+        clientId: clients.id,
+        clientName: clients.name,
+        clientEmail: clients.email,
+        clientPhone: clients.phone,
+        smsOptIn: clients.smsOptIn,
+      })
+      .from(jobs)
+      .innerJoin(clients, and(eq(clients.id, jobs.clientId), eq(clients.userId, jobs.userId)))
+      .where(and(
+        eq(jobs.userId, owner.userId),
+        eq(jobs.status, "completed"),
+        gte(jobs.completedAt, since),
+        lte(jobs.completedAt, before),
+        notExists(db.select({ one: sql`1` }).from(reviewRequests)
+          .where(eq(reviewRequests.jobId, jobs.id))),
+      ))
+      .limit(50);
+    for (const row of rows) {
+      try {
+        const result = await sendReviewRequest({
+          db, userId: owner.userId,
+          clientId: row.clientId, jobId: row.jobId,
+          reviewSiteUrl: check.url,
+          clientName: row.clientName, clientEmail: row.clientEmail, clientPhone: row.clientPhone,
+          smsOptIn: row.smsOptIn, serviceName: row.jobTitle,
+        });
+        console.log(`[Jobs] Review request job ${row.jobId}: ${result.status} (${result.channel}) — ${result.detail}`);
+      } catch (err) {
+        console.error(`[Jobs] Review request failed for job ${row.jobId}:`, err);
+      }
+    }
+  }
+  return;
+}
+
+let startTimer: ReturnType<typeof setTimeout> | null = null;
+let interval: ReturnType<typeof setInterval> | null = null;
+
 export function startBackgroundJobs() {
   console.log("[Jobs] Background job scheduler starting...");
   const runAll = async () => {
@@ -631,6 +750,8 @@ export function startBackgroundJobs() {
       ["booking reminders", runBookingReminders],
       ["post-session check-ins", runPostSessionCheckIns],
       ["workflow automations", processDueAutomations],
+      ["google calendar sync", runGoogleCalendarSyncJob],
+      ["review requests", runReviewRequestSweep],
     ];
     for (const [name, job] of jobs) {
       try {
@@ -641,8 +762,15 @@ export function startBackgroundJobs() {
     }
   };
   // Initial run after 10 seconds (let server fully start)
-  setTimeout(runAll, 10_000);
+  startTimer = setTimeout(runAll, 10_000);
   // Then every hour
-  setInterval(runAll, 60 * 60 * 1000);
-  console.log("[Jobs] Background jobs scheduled (every 1 hour, 8 jobs)");
+  interval = setInterval(runAll, 60 * 60 * 1000);
+  console.log("[Jobs] Background jobs scheduled (every 1 hour, 10 jobs)");
+}
+
+/** Stop the scheduler cleanly (called during graceful shutdown). */
+export function stopBackgroundJobs() {
+  if (startTimer) { clearTimeout(startTimer); startTimer = null; }
+  if (interval) { clearInterval(interval); interval = null; }
+  console.log("[Jobs] Background job scheduler stopped.");
 }

@@ -1,42 +1,66 @@
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
-import { eq, desc, and, sql, inArray, or, like, isNull, gt, gte, lt, ne } from "drizzle-orm";
+import { normalizeScheduleSuggestions } from "./scheduleSuggestions";
+import { eq, desc, asc, and, sql, inArray, or, like, notLike, isNull, isNotNull, gt, gte, lt, lte, ne, type SQL, type Column, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import Stripe from "stripe";
 import { createHash, randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
+import bcrypt from "bcryptjs";
+import { generateTotpSecret, verifyTotp, buildOtpAuthUrl, generateBackupCodes, hashBackupCode } from "./totp";
+import { parseUserAgent } from "./deviceInfo";
+import { hashSessionToken } from "./auth";
+import QRCode from "qrcode";
 import { publicProcedure, protectedProcedure, staffProcedure, adminProcedure, ownerProcedure, router } from "./_core/trpc";
 import { ENV } from "./_core/env";
 import { invokeLLM } from "./_core/llm";
 import { notifyOwner } from "./_core/notification";
+import { geocodeLabelWithNominatim, normalizeGeocodeLabel, GEOCODE_BATCH_LIMIT } from "./_core/geocode";
+import { getVoiceStatus, VOICE_DEFAULT_GREETINGS, VOICE_LANGUAGES, phrase, normalizeVoiceLanguage, type VoiceLanguage as VoiceLanguageCode } from "./_core/voiceAgent";
+import { buyLineNumber, getActiveLine, getLineOverview, getVoiceLineStatus as getVoiceLineDeploymentStatus, releaseLineNumber } from "./_core/voiceLines";
+import { voiceLineMinutesFor, subAccountLimitFor } from "../shared/plans";
+import { DEMO_CLIENT_PREFIX, DEMO_INVOICE_PREFIX, DEMO_JOB_PREFIX } from "../shared/demoData";
+import { renderTwiML, buildSay, buildGather, buildRecord, buildHangup, sayVoiceFor } from "./_core/voiceTwiML";
 import { getDb } from "./db";
+import { requireClientPaymentsAccount, getStripeAccountForUser } from "./_core/stripeConnect";
+import { checkoutPaymentMethodTypes, createSessionWithMethodFallback } from "./_core/checkoutMethods";
+import { requirePlanFeature, getEntitlements, getPlanTier } from "./_core/entitlements";
 import { SUPPORTED_AUTOMATION_ACTIONS } from "./automationEngine";
 import { buildAutomationPreview, parseAutomationPreviewActions } from "./automationPreview";
 import { buildClientExperiencePreflight } from "./clientExperiencePreflight";
 import { strongPasswordSchema } from "./passwordPolicy";
 import { calculateJobCosting } from "../shared/jobCosting";
-import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships } from "../drizzle/schema";
-import { registerUser, loginUser, createSessionToken, recordSession, revokeSession, hashPassword, verifyPassword } from "./auth";
+import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests } from "../drizzle/schema";
+import { registerUser, loginUser, createSessionToken, recordSession, revokeSession, revokeAllSessionsForUser, hashPassword, verifyPassword } from "./auth";
+import { runGoogleCalendarSyncForUser } from "./googleCalendarSync";
 import { recordFailedLogin, isAccountLocked, clearFailedLogins, logSecurityEvent, getClientIp, manualBlockIP, unblockIP, getSecurityStats, allowPasswordResetRequest } from "./security";
 import { computeClientPulse, computeAllClientPulses } from "./pulseEngine";
+import { getOpsMetrics } from "./_core/metrics";
+import { sendPushToUser, getVapidKeys } from "./_core/push";
 import { PLANS, PLAN_LIST, type PlanId } from "./products";
 import { withTimeout } from "./utils";
+import { sendSms, normalizePhoneToE164, getSmsDeliveryStatus, wasSmsAcceptedByConfiguredTwilio } from "./_core/sms";
+import { sendMeteredSms, getSmsAllowanceOverview } from "./_core/smsMeter";
+import { allowSmsLoginRequest, generateSmsLoginCode, hashSmsLoginCode, verifySmsLoginCodeHash, SMS_LOGIN_CODE_TTL_MS, SMS_LOGIN_MAX_ATTEMPTS } from "./_core/smsLogin";
+import { sendReviewRequest, validateReviewSiteUrl, reviewLogWithClientNames, REVIEW_REQUEST_COOLDOWN_DAYS } from "./_core/reviewRequests";
 import { sendEmail, forgotPasswordEmail, invoiceReminderEmail, bookingConfirmationEmail, invoicePaidEmail, followUpEmail, testimonialRequestEmail, monthlyReportEmail, bookingCancelConfirmEmail, newClientWelcomeEmail, intakeAutoReplyEmail, getEmailDeliveryStatus, wasAcceptedByConfiguredSmtp } from "./_core/email";
 import { createPublicUploadToken, hashPublicUploadToken, isOwnerPhotoKeyForType, PUBLIC_UPLOAD_MAX_FILES, PUBLIC_UPLOAD_TTL_MS } from "./photoUploadSecurity";
 import { createGoogleOAuthState } from "./googleOAuthState";
 import { processDueStripeEvents } from "./stripeWebhook";
 import { hasDispatchConflict } from "../shared/operationsPlanning";
 import { INTEGRATION_PROVIDERS, integrationCatalog, type IntegrationProvider } from "../shared/integrationCatalog";
+import { QBO_PAYING_PLANS, QBO_SYNC_DEMAND_THRESHOLD } from "../shared/qboDemandGate";
 import { WORKFLOW_WEBHOOK_EVENTS, parseWebhookEvents } from "../shared/workflowWebhooks";
 import { createWebhookSigningSecret, deliverWorkflowWebhookEvent, encryptWebhookSecret, processDueWorkflowWebhookDeliveries, validateWebhookEndpoint } from "./workflowWebhookDelivery";
 import { getTrustedPaymentReturnOrigin } from "./paymentReturnOrigin";
 import { buildClientCsv } from "./clientCsvExport";
+import { buildQuickBooksInvoiceCsv, buildPaymentsCsv, buildMonthlySummaryCsv, summarizeAccounting } from "./accountingExport";
 import { buildJobCostCsv, type ExportableJobCostRow } from "./jobCostCsvExport";
 import { getProposalPackageSubtotal, normalizeProposalLineItems, parseProposalPackages, type ProposalPackage } from "../shared/proposalPackages";
-import { isProposalExpired } from "../shared/proposalValidity";
+import { daysUntilProposalExpiry, isProposalExpired } from "../shared/proposalValidity";
 import { isClientSafeJobActivityEvent } from "../shared/clientSafeJobActivity";
-import { doPublicBookingIntervalsOverlap, getPublishedBookingSchedule, getPublishedBookingServiceCatalog, getPublishedBookingServices, isPublishedPublicBookingSlot, PUBLIC_BOOKING_TIME_SLOTS } from "../shared/publicBookingRules";
+import { doPublicBookingIntervalsOverlap, getPublishedBookingSchedule, getPublishedBookingServiceCatalog, getPublishedBookingServices, isPublishedPublicBookingSlot, parseStoredBookingServices, PUBLIC_BOOKING_TIME_SLOTS } from "../shared/publicBookingRules";
 import { isValidRecurringServicePlanInput, nextRecurringServiceDate } from "../shared/recurringServicePlans";
 
 // LLM timeout: 25 seconds
@@ -90,6 +114,17 @@ const safeOptionalString = (max = 255) => z.string().trim().max(max).optional();
 const safeEmail = z.string().trim().email("Invalid email address").max(320);
 const safeOptionalEmail = z.string().trim().email("Invalid email address").max(320).optional().or(z.literal(""));
 const safeUrl = z.string().url("Invalid URL").max(2048);
+// Monetary strings stored in DECIMAL columns: accept ",234.50"-style input, store a
+// normalized decimal string. Anything else must fail validation with a friendly
+// message — never reach MySQL as raw text (strict mode turns it into a 500).
+const safeOptionalMoney = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v === undefined || v === "" ? undefined : v.replace(/^[\$\s]+/, "").replace(/,/g, "")))
+  .refine((v) => v === undefined || /^\d{1,6}(\.\d{1,2})?$/.test(v), {
+    message: "Enter a valid rate like 85 or 85.50",
+  });
 export function normalizeStaffInviteEmail(email: string | null | undefined) {
   const normalized = email?.trim().toLowerCase() ?? "";
   return normalized || null;
@@ -126,6 +161,7 @@ const proposalPackageSchema = z.object({
   id: z.string().min(1).max(64),
   name: safeString(255),
   description: safeOptionalString(1000),
+  recommended: z.boolean().optional(),
   lineItems: z.array(proposalLineItemSchema).min(1).max(25),
 });
 
@@ -185,7 +221,7 @@ async function getOwnerJobCostReport(
 
   const jobIds = jobRows.map(row => row.id);
   const invoiceIds = jobRows.flatMap(row => row.invoiceId ? [row.invoiceId] : []);
-  const [linkedInvoices, photos, entries, linkedExpenses] = await Promise.all([
+  const [linkedInvoices, photos, entries, linkedExpenses, jobOrders, consumeMovements] = await Promise.all([
     invoiceIds.length ? db.select({ id: invoices.id, amount: invoices.amount }).from(invoices)
       .where(and(eq(invoices.userId, userId), inArray(invoices.id, invoiceIds))) : [],
     db.select({ jobId: jobPhotos.jobId, photoType: jobPhotos.photoType, lineItemAmount: jobPhotos.lineItemAmount }).from(jobPhotos)
@@ -194,6 +230,11 @@ async function getOwnerJobCostReport(
       .where(and(eq(timeEntries.userId, userId), inArray(timeEntries.jobId, jobIds))),
     db.select({ jobId: expenses.jobId, amount: expenses.amount }).from(expenses)
       .where(and(eq(expenses.userId, userId), inArray(expenses.jobId, jobIds))),
+    db.select({ jobId: purchaseOrders.jobId, totalAmount: purchaseOrders.totalAmount }).from(purchaseOrders)
+      .where(and(eq(purchaseOrders.userId, userId), inArray(purchaseOrders.jobId, jobIds), eq(purchaseOrders.status, "received"))),
+    db.select({ jobId: inventoryMovements.jobId, quantity: inventoryMovements.quantity, unitCost: sql<string>`COALESCE(${inventoryMovements.unitCostAt}, ${inventoryItems.unitCost}, 0)` }).from(inventoryMovements)
+      .innerJoin(inventoryItems, and(eq(inventoryItems.id, inventoryMovements.itemId), eq(inventoryItems.userId, userId)))
+      .where(and(eq(inventoryMovements.userId, userId), inArray(inventoryMovements.jobId, jobIds), eq(inventoryMovements.type, "consume"), isNull(inventoryMovements.purchaseOrderId))),
   ]);
   const invoiceAmounts = new Map(linkedInvoices.map(invoice => [invoice.id, Number(invoice.amount ?? 0)]));
   const receiptCosts = new Map<number, number>();
@@ -202,6 +243,14 @@ async function getOwnerJobCostReport(
   for (const entry of entries) if (entry.jobId) laborCosts.set(entry.jobId, (laborCosts.get(entry.jobId) ?? 0) + ((entry.durationMinutes ?? 0) / 60) * Number(entry.hourlyRate ?? 0));
   const expenseCosts = new Map<number, number>();
   for (const expense of linkedExpenses) if (expense.jobId) expenseCosts.set(expense.jobId, (expenseCosts.get(expense.jobId) ?? 0) + Number(expense.amount ?? 0));
+  // Materials: received job-linked PO totals + stock consumed onto the job.
+  // Movements that came in via a purchase order are excluded here — if that PO
+  // is job-linked its full total is already counted once above; if not, the
+  // later consumeForJob movement (purchaseOrderId null) carries the cost.
+  const poCosts = new Map<number, number>();
+  for (const order of jobOrders) if (order.jobId) poCosts.set(order.jobId, (poCosts.get(order.jobId) ?? 0) + Number(order.totalAmount ?? 0));
+  const stockCosts = new Map<number, number>();
+  for (const movement of consumeMovements) if (movement.jobId) stockCosts.set(movement.jobId, (stockCosts.get(movement.jobId) ?? 0) + Math.abs(Number(movement.quantity ?? 0)) * Number(movement.unitCost ?? 0));
 
   return jobRows.map(job => {
     const invoiceId = job.invoiceId;
@@ -211,6 +260,7 @@ async function getOwnerJobCostReport(
       receiptCost: receiptCosts.get(job.id) ?? 0,
       laborCost: laborCosts.get(job.id) ?? 0,
       expenseCost: expenseCosts.get(job.id) ?? 0,
+      materialCost: (poCosts.get(job.id) ?? 0) + (stockCosts.get(job.id) ?? 0),
     });
     return {
       jobNumber: job.jobNumber,
@@ -258,8 +308,700 @@ async function withInvoiceNumberRetry<T>(operation: (invoiceNumber: string) => P
 }
 
 // ─── App Router ───────────────────────────────────────────────────────────────
+/** Panels an action card can deep-link the owner into (mirrors the client's ActivePanel values). */
+type ActivePanelTarget = "billing" | "proposals" | "jobs" | "scheduling";
+
+/**
+ * Verify a login two-factor code: TOTP first, then unused backup codes.
+ * A matched backup code is consumed (single use). Returns false on any mismatch.
+ */
+async function verifyTwoFactor(db: Awaited<ReturnType<typeof requireDb>>, userId: number, secret: string | null, code: string): Promise<boolean> {
+  const normalized = code.trim();
+  if (secret && verifyTotp(secret, normalized)) return true;
+
+  // Backup code path: hash is dash-insensitive so "AB12-CD34" == "ab12cd34".
+  const codeHash = hashBackupCode(normalized);
+  const candidates = await db.select().from(twoFactorBackupCodes)
+    .where(and(eq(twoFactorBackupCodes.userId, userId), isNull(twoFactorBackupCodes.usedAt)));
+  const match = candidates.find(c => c.codeHash === codeHash);
+  if (!match) return false;
+  await db.update(twoFactorBackupCodes).set({ usedAt: new Date() }).where(eq(twoFactorBackupCodes.id, match.id));
+  return true;
+}
+
+// Validates that a stock movement's item and location both belong to the
+// caller before any ledger entry is written.
+const requireOwnedStockTargets = async (db: Awaited<ReturnType<typeof requireDb>>, userId: number, itemId: number, locationId: number) => {
+  const [[item], [location]] = await Promise.all([
+    db.select({ id: inventoryItems.id }).from(inventoryItems).where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.userId, userId))).limit(1),
+    db.select({ id: inventoryLocations.id }).from(inventoryLocations).where(and(eq(inventoryLocations.id, locationId), eq(inventoryLocations.userId, userId))).limit(1),
+  ]);
+  if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Inventory item not found." });
+  if (!location) throw new TRPCError({ code: "NOT_FOUND", message: "Stock location not found." });
+};
+
+// ─── Custom report builder ──────────────────────────────────────────────────────
+// One shared shape for every dataset so the UI can render any report without
+// knowing the underlying tables.
+export type ReportConfig = {
+  dataset: "jobs" | "invoices" | "time_entries" | "expenses" | "proposals";
+  metric: string;      // count | value | hours
+  groupBy: string;     // none | status | client | month | category
+  filters: { status?: string; clientId?: number; category?: string; billable?: boolean; dateFrom?: string; dateTo?: string };
+};
+export type ReportResult = { keyLabel: string; metricLabel: string; rows: { key: string; value: number }[]; total: number };
+
+const REPORT_METRIC_LABELS: Record<string, string> = { count: "Count", value: "Total value", hours: "Hours" };
+
+type AnyColumn = Column | SQLWrapper;
+const sqlMonth = (column: AnyColumn) => sql<string>`DATE_FORMAT(${column}, '%Y-%m')`;
+
+function applyDateRange(filters: ReportConfig["filters"], column: AnyColumn) {
+  const conditions = [];
+  if (filters.dateFrom) conditions.push(gte(column, filters.dateFrom));
+  if (filters.dateTo) conditions.push(lte(column, `${filters.dateTo} 23:59:59`));
+  return conditions;
+}
+
+const runReportConfig = async (db: Awaited<ReturnType<typeof requireDb>>, userId: number, config: ReportConfig): Promise<ReportResult> => {
+  const { dataset, metric, groupBy, filters } = config;
+  if (metric !== "count" && metric !== "value" && metric !== "hours") throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown metric." });
+  const sumExpr = (column: AnyColumn) => sql<string>`COALESCE(SUM(${column}), 0)`;
+  const conditions: SQL[] = [];
+
+  if (dataset === "jobs") {
+    const groupColumn = groupBy === "status" ? jobs.status : groupBy === "client" ? clients.name : groupBy === "month" ? sqlMonth(jobs.createdAt) : sql`'All jobs'`;
+    const valueExpr = metric === "count" ? sql<string>`COUNT(*)` : sumExpr(jobs.budgetAmount);
+    conditions.push(eq(jobs.userId, userId));
+    if (filters.status && ["lead", "quoted", "approved", "scheduled", "in_progress", "awaiting_client", "completed", "cancelled"].includes(filters.status)) conditions.push(eq(jobs.status, filters.status as never));
+    if (filters.clientId) conditions.push(eq(jobs.clientId, filters.clientId));
+    conditions.push(...applyDateRange(filters, jobs.createdAt));
+    const rows = await db.select({ key: sql<string>`${groupColumn}`, value: valueExpr })
+      .from(jobs).leftJoin(clients, and(eq(jobs.clientId, clients.id), eq(clients.userId, userId)))
+      .where(and(...conditions)).groupBy(groupColumn).orderBy(groupColumn);
+    const parsed = rows.map(row => ({ key: String(row.key ?? "Unassigned"), value: Number(row.value) }));
+    return { keyLabel: groupBy === "client" ? "Client" : groupBy === "status" ? "Status" : groupBy === "month" ? "Month" : "All jobs", metricLabel: metric === "count" ? "Jobs" : "Budgeted value", rows: parsed, total: parsed.reduce((sum, row) => sum + row.value, 0) };
+  }
+
+  if (dataset === "invoices") {
+    const groupColumn = groupBy === "status" ? invoices.status : groupBy === "client" ? invoices.clientName : groupBy === "month" ? sqlMonth(invoices.createdAt) : sql`'All invoices'`;
+    const valueExpr = metric === "count" ? sql<string>`COUNT(*)` : sumExpr(invoices.amount);
+    conditions.push(eq(invoices.userId, userId));
+    if (filters.status && ["draft", "sent", "paid", "overdue"].includes(filters.status)) conditions.push(eq(invoices.status, filters.status as never));
+    if (filters.clientId) conditions.push(eq(invoices.clientId, filters.clientId));
+    conditions.push(...applyDateRange(filters, invoices.createdAt));
+    const rows = await db.select({ key: sql<string>`${groupColumn}`, value: valueExpr })
+      .from(invoices).where(and(...conditions)).groupBy(groupColumn).orderBy(groupColumn);
+    const parsed = rows.map(row => ({ key: String(row.key ?? "Unknown"), value: Number(row.value) }));
+    return { keyLabel: groupBy === "client" ? "Client" : groupBy === "status" ? "Status" : groupBy === "month" ? "Month" : "All invoices", metricLabel: metric === "count" ? "Invoices" : "Invoiced amount", rows: parsed, total: parsed.reduce((sum, row) => sum + row.value, 0) };
+  }
+
+  if (dataset === "time_entries") {
+    if (metric !== "count" && metric !== "hours") throw new TRPCError({ code: "BAD_REQUEST", message: "Time reports use the count or hours metric." });
+    const groupColumn = groupBy === "client" ? timeEntries.clientName : groupBy === "month" ? sqlMonth(timeEntries.startedAt) : groupBy === "status" ? sql`IFNULL(${timeEntries.projectName}, 'Unassigned')` : sql`'All time'`;
+    const valueExpr = metric === "count" ? sql<string>`COUNT(*)` : sql<string>`COALESCE(SUM(${timeEntries.durationMinutes}), 0) / 60`;
+    conditions.push(eq(timeEntries.userId, userId));
+    // Only finished entries carry a duration; running timers are excluded from aggregates.
+    conditions.push(isNotNull(timeEntries.durationMinutes));
+    if (filters.clientId) conditions.push(eq(timeEntries.clientId, filters.clientId));
+    if (filters.billable !== undefined) conditions.push(eq(timeEntries.billable, filters.billable));
+    conditions.push(...applyDateRange(filters, timeEntries.startedAt));
+    const rows = await db.select({ key: sql<string>`${groupColumn}`, value: valueExpr })
+      .from(timeEntries).where(and(...conditions)).groupBy(groupColumn).orderBy(groupColumn);
+    const parsed = rows.map(row => ({ key: String(row.key ?? "Unknown"), value: Number(row.value) }));
+    return { keyLabel: groupBy === "client" ? "Client" : groupBy === "month" ? "Month" : groupBy === "status" ? "Project" : "All time", metricLabel: metric === "count" ? "Entries" : "Hours", rows: parsed, total: parsed.reduce((sum, row) => sum + row.value, 0) };
+  }
+
+  if (dataset === "expenses") {
+    const groupColumn = groupBy === "category" ? expenses.category : groupBy === "month" ? sql`DATE_FORMAT(${expenses.date}, '%Y-%m')` : sql`'All expenses'`;
+    const valueExpr = metric === "count" ? sql<string>`COUNT(*)` : sumExpr(expenses.amount);
+    conditions.push(eq(expenses.userId, userId));
+    if (filters.category) conditions.push(eq(expenses.category, filters.category));
+    if (filters.dateFrom) conditions.push(gte(expenses.date, filters.dateFrom));
+    if (filters.dateTo) conditions.push(lte(expenses.date, filters.dateTo));
+    const rows = await db.select({ key: sql<string>`${groupColumn}`, value: valueExpr })
+      .from(expenses).where(and(...conditions)).groupBy(groupColumn).orderBy(groupColumn);
+    const parsed = rows.map(row => ({ key: String(row.key ?? "Unknown"), value: Number(row.value) }));
+    return { keyLabel: groupBy === "category" ? "Category" : groupBy === "month" ? "Month" : "All expenses", metricLabel: metric === "count" ? "Expenses" : "Spent", rows: parsed, total: parsed.reduce((sum, row) => sum + row.value, 0) };
+  }
+
+  // proposals
+  const groupColumn = groupBy === "status" ? proposals.status : groupBy === "client" ? proposals.clientName : groupBy === "month" ? sqlMonth(proposals.createdAt) : sql`'All proposals'`;
+  const valueExpr = metric === "count" ? sql<string>`COUNT(*)` : sumExpr(proposals.total);
+  conditions.push(eq(proposals.userId, userId));
+  if (filters.status && ["draft", "sent", "viewed", "signed", "declined"].includes(filters.status)) conditions.push(eq(proposals.status, filters.status as never));
+  if (filters.clientId) conditions.push(eq(proposals.clientId, filters.clientId));
+  conditions.push(...applyDateRange(filters, proposals.createdAt));
+  const rows = await db.select({ key: sql<string>`${groupColumn}`, value: valueExpr })
+    .from(proposals).where(and(...conditions)).groupBy(groupColumn).orderBy(groupColumn);
+  const parsed = rows.map(row => ({ key: String(row.key ?? "Unknown"), value: Number(row.value) }));
+  return { keyLabel: groupBy === "client" ? "Client" : groupBy === "status" ? "Status" : groupBy === "month" ? "Month" : "All proposals", metricLabel: metric === "count" ? "Proposals" : "Proposed value", rows: parsed, total: parsed.reduce((sum, row) => sum + row.value, 0) };
+};
+
+const reportConfigSchema = z.object({
+  dataset: z.enum(["jobs", "invoices", "time_entries", "expenses", "proposals"]),
+  metric: z.enum(["count", "value", "hours"]),
+  groupBy: z.enum(["none", "status", "client", "month", "category"]).default("none"),
+  filters: z.object({
+    status: safeOptionalString(32),
+    clientId: z.number().int().positive().optional(),
+    category: safeOptionalString(64),
+    billable: z.boolean().optional(),
+    dateFrom: safeOptionalString(32),
+    dateTo: safeOptionalString(32),
+  }).default({}),
+});
+
+import {
+  parseCsv, detectSource, buildAutoMapping,
+  extractClientRow, extractServiceRow, analyzeRows,
+  normalizeEmail, normalizePhoneDigits,
+  type FieldMapping, type ImportTarget, type ExtractedClientRow, type ExtractedServiceRow,
+} from "./csvImport";
+import { EXPORT_TABLES, EXPORT_ROW_CAP, redactSensitive } from "./_core/workspaceExport";
+
+// ── Migration / data import helpers ─────────────────────────────────────────
+const IMPORT_MAX_ROWS = 10_000;
+const IMPORT_MAX_CSV_BYTES = 2_000_000;
+const CLIENT_IMPORT_FIELDS = ["firstName", "lastName", "company", "name", "email", "phone", "phoneAlt", "service", "notes"] as const;
+const SERVICE_IMPORT_FIELDS = ["name", "description", "price", "unit", "category"] as const;
+
+function parseImportFile(csv: string) {
+  if (Buffer.byteLength(csv, "utf8") > IMPORT_MAX_CSV_BYTES) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "The file exceeds the 2 MB import limit. Split it and import in parts." });
+  }
+  const rows = parseCsv(csv);
+  if (rows.length < 2) throw new TRPCError({ code: "BAD_REQUEST", message: "The file needs a header row and at least one data row." });
+  const headers = rows[0].map(h => h.trim());
+  const dataRows = rows.slice(1);
+  if (dataRows.length > IMPORT_MAX_ROWS) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Imports are capped at ${IMPORT_MAX_ROWS.toLocaleString()} rows per run. Split larger files and run the import again.` });
+  }
+  return { headers, dataRows, detection: detectSource(headers) };
+}
+
+/** Accepts the wizard's user mapping (canonical field -> header index) or falls back to auto-mapping. */
+function coerceMapping(headers: string[], target: ImportTarget, userMapping?: Record<string, number>): FieldMapping {
+  if (!userMapping) return buildAutoMapping(headers, target);
+  const allowed = target === "clients" ? CLIENT_IMPORT_FIELDS : SERVICE_IMPORT_FIELDS;
+  const mapping: FieldMapping = {};
+  for (const field of allowed) {
+    const idx = userMapping[field];
+    if (typeof idx === "number" && Number.isInteger(idx) && idx >= 0 && idx < headers.length) mapping[field] = idx;
+  }
+  return mapping;
+}
+
+function clientInsertValues(userId: number, record: ExtractedClientRow): typeof clients.$inferInsert {
+  const initials = record.name.split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2);
+  return {
+    userId,
+    name: record.name,
+    email: record.email || null,
+    phone: record.phone || null,
+    service: record.service ?? null,
+    notes: record.notes ?? null,
+    status: "active",
+    pipelineStage: "inquiry",
+    avatarInitials: initials || record.name.slice(0, 2).toUpperCase(),
+  };
+}
+
+// ── Stripe Connect: each workspace connects its OWN Stripe account ────────────
+// The platform's STRIPE_SECRET_KEY bills SaaS subscriptions only. Client money
+// (invoice payments, booking deposits) always flows to the freelancer's own
+// connected account — see _core/stripeConnect.ts for the hard boundary.
+const stripeConnectRouter = router({
+  status: protectedProcedure.query(async ({ ctx }) => {
+    await requireDb();
+    const row = await getStripeAccountForUser(ctx.user.id);
+    return {
+      platformConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+      supportEmail: process.env.SUPPORT_EMAIL || null,
+      account: row ? {
+        id: row.stripeAccountId,
+        chargesEnabled: row.chargesEnabled,
+        payoutsEnabled: row.payoutsEnabled,
+        detailsSubmitted: row.detailsSubmitted,
+        connectedAt: row.createdAt,
+      } : null,
+    };
+  }),
+  start: protectedProcedure.mutation(async ({ ctx }) => {
+    const db = await requireDb();
+    const stripe = getStripe();
+    let row = await getStripeAccountForUser(ctx.user.id);
+    if (!row) {
+      const account = await stripe.accounts.create({
+        type: "express",
+        metadata: { workspace_user_id: String(ctx.user.id) },
+      });
+      await db.insert(stripeAccounts).values({ userId: ctx.user.id, stripeAccountId: account.id });
+      row = await getStripeAccountForUser(ctx.user.id);
+    }
+    if (!row) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not create your Stripe account record. Please try again." });
+    const origin = process.env.SITE_ORIGIN || process.env.VITE_SITE_URL || "https://trueaxishq.com";
+    const link = await stripe.accountLinks.create({
+      account: row.stripeAccountId,
+      refresh_url: `${origin}/integrations`,
+      return_url: `${origin}/integrations`,
+      type: "account_onboarding",
+    });
+    await db.insert(auditLogs).values({
+      userId: ctx.user.id, action: "stripe.connect.started", entityType: "integration", entityId: row.id,
+      details: JSON.stringify({ stripeAccountId: row.stripeAccountId }),
+    });
+    return { url: link.url };
+  }),
+  disconnect: protectedProcedure.mutation(async ({ ctx }) => {
+    const db = await requireDb();
+    const row = await getStripeAccountForUser(ctx.user.id);
+    if (!row) return { success: true };
+    await db.delete(stripeAccounts).where(eq(stripeAccounts.userId, ctx.user.id));
+    await db.insert(auditLogs).values({
+      userId: ctx.user.id, action: "stripe.connect.disconnected", entityType: "integration", entityId: row.id,
+      details: JSON.stringify({ stripeAccountId: row.stripeAccountId }),
+    });
+    return { success: true };
+  }),
+});
+
+// ── Card-present / Tap-to-Pay (Stripe Terminal) ──────────────────────────
+// Client money rule holds: terminal connection tokens are issued on the
+// FREELANCER'S connected account, never the platform's. Tokens power any
+// Stripe Terminal-compatible reader workflow; recordCardPresent lets a
+// freelancer with ANY external terminal book the payment honestly.
+const terminalRouter = router({
+  status: protectedProcedure.query(async ({ ctx }) => {
+    const account = await getStripeAccountForUser(ctx.user.id);
+    return {
+      connected: Boolean(account),
+      chargesEnabled: account?.chargesEnabled ?? false,
+      payoutsEnabled: account?.payoutsEnabled ?? false,
+      inAppReaderCheckout: "Requires a Stripe Terminal-approved connected account and a registered reader.",
+      recordCardPresent: true,
+    };
+  }),
+  createConnectionToken: protectedProcedure.mutation(async ({ ctx }) => {
+    if (!process.env.STRIPE_SECRET_KEY) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Payments are not configured on this deployment. Set STRIPE_SECRET_KEY." });
+    const accountId = await requireClientPaymentsAccount(ctx.user.id);
+    const stripe = getStripe();
+    const token = await stripe.terminal.connectionTokens.create({}, { stripeAccount: accountId });
+    const db = await requireDb();
+    await db.insert(auditLogs).values({
+      userId: ctx.user.id, action: "terminal.connection_token", entityType: "integration", entityId: 0,
+      details: JSON.stringify({ stripeAccount: accountId }),
+    });
+    return { secret: token.secret };
+  }),
+  recordCardPresent: protectedProcedure
+    .input(z.object({ invoiceId: z.number().int().positive(), readerNote: z.string().trim().max(200).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const [inv] = await db.select().from(invoices)
+        .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
+      if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+      if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
+      const paidAt = new Date();
+      await db.update(invoices).set({ status: "paid", paidAt, updatedAt: paidAt })
+        .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id)));
+      await db.insert(auditLogs).values({
+        userId: ctx.user.id, action: "terminal.card_present_recorded", entityType: "invoice", entityId: input.invoiceId,
+        details: JSON.stringify({ readerNote: input.readerNote ?? null, amount: String(inv.amount) }),
+      });
+      await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount), method: "card_present" });
+      return { success: true, paidAt: paidAt.toISOString() };
+    }),
+});
+
+
+// ─── Voice receptionist (Oct 8 2026) ───────────────────────────────────────────
+// AI phone answering + voicemail fallback. Twilio webhooks live in
+// server/voiceApi.ts; this router is the owner console. Honest tiering:
+// voicemail mode is available to every plan; AI mode is Pro-gated.
+const voiceRouter = router({
+  myLine: protectedProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    const overview = await getLineOverview(db, ctx.user.id, await getPlanTier(db, ctx.user.id));
+    const deployment = getVoiceLineDeploymentStatus();
+    return { ...overview, ...deployment };
+  }),
+
+  // Included business line: the platform buys the number on the operator's
+  // Twilio account and wires it to this deployment's voice webhooks. Clients
+  // never open a Twilio account or pay Twilio — minutes are bundled into the
+  // plan price under a fair-use cap (shared/plans.ts).
+  requestLine: protectedProcedure
+    .input(z.object({ areaCode: z.string().trim().regex(/^[0-9]{3}$/).optional() }).default({}))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      const planId = await getPlanTier(db, ctx.user.id);
+      if (voiceLineMinutesFor(planId) === 0) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "A managed business line is included with the Starter plan and up. Upgrade in Settings → Billing to get a number your customers can call — no Twilio account needed.",
+        });
+      }
+      if (await getActiveLine(db, ctx.user.id)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This account already has a business line." });
+      }
+      const result = await buyLineNumber(db, ctx.user.id, input.areaCode ?? "");
+      if (!result.success) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: result.error });
+      }
+      await db.insert(auditLogs).values({ userId: ctx.user.id, action: "voice.line.added", details: `Managed line ${result.phoneNumber} provisioned` });
+      return { phoneNumber: result.phoneNumber };
+    }),
+
+  releaseLine: protectedProcedure.mutation(async ({ ctx }) => {
+    const db = await requireDb();
+    const result = await releaseLineNumber(db, ctx.user.id);
+    if (!result.success) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: result.error ?? "Could not release the line." });
+    }
+    await db.insert(auditLogs).values({ userId: ctx.user.id, action: "voice.line.released", details: "Managed line released back to the provider" });
+    return { released: true };
+  }),
+
+  status: protectedProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    const [settings] = await db.select().from(voiceSettings).where(eq(voiceSettings.userId, ctx.user.id)).limit(1);
+    const recent = await db.select({ id: voiceCalls.id }).from(voiceCalls)
+      .where(eq(voiceCalls.userId, ctx.user.id)).limit(200);
+    return {
+      ...getVoiceStatus(),
+      settings: settings
+        ? { greeting: settings.greeting, businessInfo: settings.businessInfo, agentMode: settings.agentMode, voicemailEnabled: Boolean(settings.voicemailEnabled), transferNumber: settings.transferNumber, language: normalizeVoiceLanguage(settings.language) }
+        : { greeting: VOICE_DEFAULT_GREETINGS.en, businessInfo: "", agentMode: "voicemail", voicemailEnabled: true, transferNumber: "", language: "en" },
+      totalCalls: recent.length,
+    };
+  }),
+
+  updateSettings: protectedProcedure
+    .input(z.object({
+      greeting: z.string().min(10).max(500),
+      businessInfo: z.string().max(1500).default(""),
+      agentMode: z.enum(["ai", "voicemail"]).default("voicemail"),
+      voicemailEnabled: z.boolean().default(true),
+      transferNumber: z.string().max(32).default(""),
+      language: z.enum(VOICE_LANGUAGES.map(l => l.code) as [VoiceLanguageCode, ...VoiceLanguageCode[]]).default("en"),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      if (input.agentMode === "ai") {
+        await requirePlanFeature(db, ctx.user.id, "voiceAgent");
+      }
+      const transferNumber = input.transferNumber.trim();
+      if (transferNumber && !/^\+[1-9]\d{7,14}$/.test(transferNumber)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Transfer number must be E.164 (e.g. +15551234567) or empty." });
+      }
+      const existing = await db.select().from(voiceSettings).where(eq(voiceSettings.userId, ctx.user.id)).limit(1);
+      const values = {
+        greeting: input.greeting.trim(),
+        businessInfo: input.businessInfo.trim(),
+        agentMode: input.agentMode,
+        voicemailEnabled: input.voicemailEnabled,
+        transferNumber,
+        language: input.language,
+      };
+      if (existing.length) {
+        await db.update(voiceSettings).set(values).where(eq(voiceSettings.userId, ctx.user.id));
+      } else {
+        await db.insert(voiceSettings).values({ userId: ctx.user.id, ...values });
+      }
+      await db.insert(auditLogs).values({
+        userId: ctx.user.id, action: "voice.settings.updated", entityType: "integration", entityId: ctx.user.id,
+        details: JSON.stringify({ agentMode: input.agentMode, voicemailEnabled: input.voicemailEnabled }),
+      });
+      return { saved: true };
+    }),
+
+  calls: protectedProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    const rows = await db.select().from(voiceCalls)
+      .where(eq(voiceCalls.userId, ctx.user.id))
+      .orderBy(desc(voiceCalls.startedAt)).limit(50);
+    return rows.map(r => ({
+      id: r.id, callSid: r.callSid, fromNumber: r.fromNumber, status: r.status, outcome: r.outcome,
+      callerName: r.callerName, serviceRequested: r.serviceRequested, preferredTime: r.preferredTime,
+      durationSeconds: r.durationSeconds, recordingUrl: r.recordingUrl, startedAt: r.startedAt.toISOString(),
+      turns: r.turns,
+      transcript: Array.isArray(r.transcriptJson) ? (r.transcriptJson as Array<{ role: string; text: string }>) : [],
+    }));
+  }),
+
+  // Dry-run: the exact TwiML a call would receive right now, without ringing a phone.
+  previewCall: protectedProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    const [settings] = await db.select().from(voiceSettings).where(eq(voiceSettings.userId, ctx.user.id)).limit(1);
+    const plan = (await db.select({ planId: users.planId }).from(users).where(eq(users.id, ctx.user.id)).limit(1))[0]?.planId ?? "free";
+    const language = normalizeVoiceLanguage(settings?.language);
+    const greeting = settings?.greeting?.trim() || VOICE_DEFAULT_GREETINGS[language];
+    const aiMode = settings?.agentMode === "ai" && (plan === "pro" || plan === "agency") && getVoiceStatus().llmConfigured;
+    const twiml = aiMode
+      ? renderTwiML([buildGather("https://preview.invalid/api/voice/gather", greeting + " " + phrase(language, "languageMenuHint"), { language })])
+      : settings?.voicemailEnabled !== false
+        ? renderTwiML([buildSay(greeting, sayVoiceFor(language)), buildRecord("https://preview.invalid/api/voice/completed")])
+        : renderTwiML([buildSay(greeting, sayVoiceFor(language)), buildSay(phrase(language, "callbackHours"), sayVoiceFor(language)), buildHangup()]);
+    return { mode: aiMode ? "ai" : "voicemail", twiml };
+  }),
+});
+
+// ─── Agency Sub-Accounts (managed client workspaces) ────────────────────────
+// The Agency tier's flagship differentiator: the operator can run up to
+// SUB_ACCOUNT_LIMITS.agency separate client workspaces (crews, locations, or
+// managed businesses). A sub-account is a normal user row owned by its parent,
+// so EVERY existing per-userId isolation rule applies unchanged — a sub sees
+// only its own data, and the parent never sees subs' rows through ordinary
+// queries either. Sub workspaces carry the Pro feature set. Only the parent
+// (plan-gated Agency) can create, suspend, reactivate, and reset them.
+const agencyRouter = router({
+  listSubAccounts: protectedProcedure.query(async ({ ctx }) => {
+    const db = await requireDb();
+    await requirePlanFeature(db, ctx.user.id, "subAccounts");
+    const limit = subAccountLimitFor(await getPlanTier(db, ctx.user.id));
+    const subs = await db.select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      businessName: users.businessName,
+      subSuspended: users.subSuspended,
+      createdAt: users.createdAt,
+      lastSignedIn: users.lastSignedIn,
+    }).from(users).where(eq(users.parentUserId, ctx.user.id)).orderBy(asc(users.id));
+    if (subs.length === 0) return { subs: [], limit };
+    const ids = subs.map(sub => sub.id);
+    const [clientRows, jobRows, invoiceRows] = await Promise.all([
+      db.select({ userId: clients.userId, count: sql<number>`COUNT(*)` }).from(clients).where(inArray(clients.userId, ids)).groupBy(clients.userId),
+      db.select({ userId: jobs.userId, count: sql<number>`COUNT(*)` }).from(jobs).where(inArray(jobs.userId, ids)).groupBy(jobs.userId),
+      db.select({ userId: invoices.userId, count: sql<number>`COUNT(*)` }).from(invoices).where(inArray(invoices.userId, ids)).groupBy(invoices.userId),
+    ]);
+    const tally = (rows: { userId: number; count: number }[]) => new Map(rows.map(r => [r.userId, Number(r.count)]));
+    const clientMap = tally(clientRows), jobMap = tally(jobRows), invoiceMap = tally(invoiceRows);
+    return {
+      limit,
+      subs: subs.map(sub => ({
+        ...sub,
+        clients: clientMap.get(sub.id) ?? 0,
+        jobs: jobMap.get(sub.id) ?? 0,
+        invoices: invoiceMap.get(sub.id) ?? 0,
+      })),
+    };
+  }),
+
+  createSubAccount: protectedProcedure
+    .input(z.object({
+      businessName: safeString(255),
+      email: z.string().trim().toLowerCase().email().max(320),
+      password: strongPasswordSchema,
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "subAccounts");
+      const [dup] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email)).limit(1);
+      if (dup) throw new TRPCError({ code: "CONFLICT", message: "That email already has a TrueAxis HQ account. Sub-accounts need their own email address." });
+      const [countRow] = await db.select({ count: sql<number>`COUNT(*)` }).from(users).where(eq(users.parentUserId, ctx.user.id));
+      const limit = subAccountLimitFor(await getPlanTier(db, ctx.user.id));
+      if (Number(countRow.count) >= limit) {
+        throw new TRPCError({ code: "FORBIDDEN", message: `Your Agency plan includes up to ${limit} sub-accounts. Suspend or reuse an existing workspace instead.` });
+      }
+      const passwordHash = await hashPassword(input.password);
+      const [result] = await db.insert(users).values({
+        openId: `email:${input.email}`,
+        name: input.businessName,
+        email: input.email,
+        role: "user",
+        loginMethod: "password",
+        passwordHash,
+        planId: "pro", // sub workspaces run the Pro feature set under the Agency subscription
+        parentUserId: ctx.user.id,
+        businessName: input.businessName,
+      });
+      const id = Number((result as any).insertId);
+      await db.insert(auditLogs).values({
+        userId: ctx.user.id, action: "agency.subaccount.created", entityType: "user", entityId: id,
+        details: JSON.stringify({ email: input.email, businessName: input.businessName }),
+      });
+      return { id, email: input.email, businessName: input.businessName };
+    }),
+
+  setSubAccountStatus: protectedProcedure
+    .input(z.object({ id: z.number().int().positive(), suspended: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "subAccounts");
+      // Ownership is enforced in the WHERE clause: a parent can only ever
+      // touch workspaces whose parentUserId is its own id.
+      const [sub] = await db.select({ id: users.id }).from(users)
+        .where(and(eq(users.id, input.id), eq(users.parentUserId, ctx.user.id))).limit(1);
+      if (!sub) throw new TRPCError({ code: "NOT_FOUND", message: "Sub-account not found." });
+      await db.update(users).set({ subSuspended: input.suspended, updatedAt: new Date() })
+        .where(and(eq(users.id, input.id), eq(users.parentUserId, ctx.user.id)));
+      // Suspension stops access immediately: every live session the
+      // workspace held (phone, laptop) is revoked, not just future sign-ins.
+      if (input.suspended) await revokeAllSessionsForUser(input.id, "admin_revoke");
+      await db.insert(auditLogs).values({
+        userId: ctx.user.id, action: input.suspended ? "agency.subaccount.suspended" : "agency.subaccount.reactivated",
+        entityType: "user", entityId: input.id, details: JSON.stringify({ suspended: input.suspended }),
+      });
+      return { success: true };
+    }),
+
+  resetSubAccountPassword: protectedProcedure
+    .input(z.object({ id: z.number().int().positive(), password: strongPasswordSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "subAccounts");
+      const [sub] = await db.select({ id: users.id }).from(users)
+        .where(and(eq(users.id, input.id), eq(users.parentUserId, ctx.user.id))).limit(1);
+      if (!sub) throw new TRPCError({ code: "NOT_FOUND", message: "Sub-account not found." });
+      const passwordHash = await hashPassword(input.password);
+      await db.update(users).set({ passwordHash, updatedAt: new Date() })
+        .where(and(eq(users.id, input.id), eq(users.parentUserId, ctx.user.id)));
+      // A password reset by the parent invalidates the sub's existing sessions too.
+      await revokeAllSessionsForUser(input.id, "password_changed");
+      await db.insert(auditLogs).values({
+        userId: ctx.user.id, action: "agency.subaccount.password_reset", entityType: "user", entityId: input.id,
+        details: JSON.stringify({ by: "parent" }),
+      });
+      return { success: true };
+    }),
+});
+
+
+// Public QR check-in URL for an asset label. SITE_ORIGIN is the deployment's
+// public origin (set at deploy time); localhost allowed only in dev/test boots.
+const assetScanUrl = (token: string) => {
+  const origin = process.env.SITE_ORIGIN || process.env.VITE_SITE_URL || "";
+  return `${origin}/asset/${token}`;
+};
+
 export const appRouter = router({
+  voice: voiceRouter,
   system: systemRouter,
+  agency: agencyRouter,
+
+  // ── Two-factor authentication (TOTP) ────────────────────────────────────────
+  twoFactor: router({
+    status: protectedProcedure.query(async ({ ctx }) => {
+      return { enabled: ctx.user.twoFactorEnabled === true } as const;
+    }),
+
+    /** Begin setup: generates a new secret (inactive until confirmed) and returns the provisioning URI + QR. */
+    setupStart: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
+      if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Account not found." });
+      if (user.twoFactorEnabled) throw new TRPCError({ code: "BAD_REQUEST", message: "Two-factor authentication is already enabled." });
+
+      const secret = generateTotpSecret();
+      await db.update(users).set({ twoFactorSecret: secret, twoFactorEnabled: false, updatedAt: new Date() })
+        .where(eq(users.id, user.id));
+      logSecurityEvent({ eventType: "two_factor_setup_started", severity: "medium", userId: user.id, ip: getClientIp(ctx.req), email: user.email ?? undefined, userAgent: ctx.req.headers["user-agent"] });
+
+      const accountLabel = user.email ?? `user-${user.id}`;
+      const otpauthUrl = buildOtpAuthUrl({ secret, accountLabel });
+      const qrDataUrl = await QRCode.toDataURL(otpauthUrl, { width: 240, margin: 1 });
+      return { secret, otpauthUrl, qrDataUrl } as const;
+    }),
+
+    /** Confirm setup with a valid code: enables 2FA and returns single-use backup codes (shown once). */
+    setupConfirm: protectedProcedure
+      .input(z.object({ code: z.string().regex(/^\d{6}$/) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
+        if (!user?.twoFactorSecret) throw new TRPCError({ code: "BAD_REQUEST", message: "Start two-factor setup first." });
+        if (user.twoFactorEnabled) throw new TRPCError({ code: "BAD_REQUEST", message: "Two-factor authentication is already enabled." });
+        if (!verifyTotp(user.twoFactorSecret, input.code)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That code didn't match. Check your authenticator app and try again." });
+        }
+
+        await db.update(users).set({ twoFactorEnabled: true, updatedAt: new Date() }).where(eq(users.id, user.id));
+        // Fresh backup codes on every (re)enable; single-use hashes only, never the codes.
+        await db.delete(twoFactorBackupCodes).where(eq(twoFactorBackupCodes.userId, user.id));
+        const backupCodes = generateBackupCodes(8);
+        await db.insert(twoFactorBackupCodes).values(backupCodes.map(code => ({ userId: user.id, codeHash: hashBackupCode(code) })));
+        logSecurityEvent({ eventType: "two_factor_enabled", severity: "high", userId: user.id, ip: getClientIp(ctx.req), email: user.email ?? undefined, userAgent: ctx.req.headers["user-agent"] });
+        return { enabled: true, backupCodes } as const;
+      }),
+
+    /** Disable 2FA — requires the account password as re-authentication. */
+    disable: protectedProcedure
+      .input(z.object({ password: z.string().min(1).max(128) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
+        if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Account not found." });
+        if (!user.twoFactorEnabled) throw new TRPCError({ code: "BAD_REQUEST", message: "Two-factor authentication is not enabled." });
+
+        // Re-authenticate with the password before turning off a security factor.
+        const passwordOk = user.passwordHash ? await bcrypt.compare(input.password, user.passwordHash) : false;
+        if (!passwordOk) throw new TRPCError({ code: "UNAUTHORIZED", message: "Incorrect password." });
+
+        await db.update(users).set({ twoFactorSecret: null, twoFactorEnabled: false, updatedAt: new Date() }).where(eq(users.id, user.id));
+        await db.delete(twoFactorBackupCodes).where(eq(twoFactorBackupCodes.userId, user.id));
+        logSecurityEvent({ eventType: "two_factor_disabled", severity: "high", userId: user.id, ip: getClientIp(ctx.req), email: user.email ?? undefined, userAgent: ctx.req.headers["user-agent"] });
+        return { enabled: false } as const;
+      }),
+  }),
+  stripeConnect: stripeConnectRouter,
+  terminal: terminalRouter,
+
+  // ── Active sessions (device management) ─────────────────────────────────────
+  sessions: router({
+    /** All active, unexpired sessions for the account; the current one is flagged. */
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const rows = await db.select().from(userSessions)
+        .where(and(
+          eq(userSessions.userId, ctx.user.id),
+          eq(userSessions.isActive, true),
+          gt(userSessions.expiresAt, new Date()),
+        ))
+        .orderBy(desc(userSessions.createdAt))
+        .limit(50);
+
+      const cookieHeader = (ctx.req as any).headers?.["cookie"] ?? "";
+      const cookieMatch = String(cookieHeader).match(new RegExp(`(?:^|; )${COOKIE_NAME}=([^;]+)`));
+      const currentHash = cookieMatch ? hashSessionToken(decodeURIComponent(cookieMatch[1])) : null;
+
+      return rows.map(row => {
+        const info = parseUserAgent(row.userAgent);
+        return {
+          id: row.id,
+          ip: row.ip,
+          browser: info.browser,
+          os: info.os,
+          deviceType: info.deviceType,
+          isApp: info.isApp,
+          createdAt: row.createdAt,
+          expiresAt: row.expiresAt,
+          isCurrent: currentHash !== null && row.tokenHash === currentHash,
+        };
+      });
+    }),
+
+    /** Revoke every OTHER active session (keeps this device signed in). */
+    revokeOthers: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      const cookieHeader = (ctx.req as any).headers?.["cookie"] ?? "";
+      const cookieMatch = String(cookieHeader).match(new RegExp(`(?:^|; )${COOKIE_NAME}=([^;]+)`));
+      const currentHash = cookieMatch ? hashSessionToken(decodeURIComponent(cookieMatch[1])) : null;
+
+      const result = await db.update(userSessions)
+        .set({ isActive: false, invalidatedAt: new Date(), invalidationReason: "owner_revoke" })
+        .where(and(
+          eq(userSessions.userId, ctx.user.id),
+          eq(userSessions.isActive, true),
+          currentHash ? ne(userSessions.tokenHash, currentHash) : sql`1 = 1`,
+        ));
+
+      const count = result[0]?.affectedRows ?? 0;
+      logSecurityEvent({ eventType: "sessions_revoked", severity: "high", userId: ctx.user.id, ip: getClientIp(ctx.req), email: ctx.user.email ?? undefined, details: `Revoked ${count} other session(s)` });
+      return { revoked: count } as const;
+    }),
+  }),
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   auth: router({
@@ -267,7 +1009,9 @@ export const appRouter = router({
       const user = opts.ctx.user;
       if (!user) return null;
       const isOwner = user.role === "admin";
-      return { ...user, isOwner };
+      // Never expose secret material to the client, even hashed.
+      const { passwordHash, twoFactorSecret, ...safeUser } = user;
+      return { ...safeUser, isOwner };
     }),
 
     register: publicProcedure
@@ -279,8 +1023,39 @@ export const appRouter = router({
       }))
       .mutation(async ({ input, ctx }) => {
         try {
-          // Validate invite code first
           const db = await requireDb();
+
+          // ── First-run bootstrap ──────────────────────────────────────────
+          // A fresh install has no accounts and therefore no admin to mint
+          // invite codes, so the deployer-provided BOOTSTRAP_INVITE_CODE
+          // creates the first owner account instead. Single-use by
+          // construction: it only works while the users table is empty.
+          const [userCount] = await db.select({ count: sql<number>`count(*)` }).from(users);
+          if (Number(userCount?.count ?? 0) === 0) {
+            const bootstrapCode = (process.env.BOOTSTRAP_INVITE_CODE ?? "").trim().toUpperCase();
+            if (!bootstrapCode) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "No accounts exist yet. The person deploying TrueAxis HQ must set BOOTSTRAP_INVITE_CODE in the server environment, then register with that code to create the first owner account.",
+              });
+            }
+            if (input.inviteCode.trim().toUpperCase() !== bootstrapCode) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid invite code. Please check and try again." });
+            }
+            const user = await registerUser({
+              name: input.name,
+              email: input.email,
+              password: input.password,
+              role: "admin",
+            });
+            const token = await createSessionToken(user.id, user.email ?? input.email);
+            await recordSession(user.id, token, ctx.req);
+            const cookieOptions = getSessionCookieOptions(ctx.req);
+            ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+            return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+          }
+
+          // Validate invite code first
           const [invite] = await db.select().from(inviteCodes)
             .where(eq(inviteCodes.code, input.inviteCode.toUpperCase())).limit(1);
 
@@ -359,6 +1134,7 @@ export const appRouter = router({
       .input(z.object({
         email: safeEmail,
         password: z.string().min(1).max(128),
+        twoFactorCode: z.string().regex(/^[A-Za-z0-9-]{6,14}$/).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const ip = getClientIp(ctx.req);
@@ -373,23 +1149,37 @@ export const appRouter = router({
             email: input.email,
             password: input.password,
           });
+          const db = await requireDb();
+          // Two-factor gate — enforced after the password so we never reveal
+          // whether an account has 2FA before credentials are proven.
+          if (user.twoFactorEnabled) {
+            if (!input.twoFactorCode) throw new TRPCError({ code: "UNAUTHORIZED", message: "TWO_FACTOR_CODE_REQUIRED" });
+            const ok = await verifyTwoFactor(db, user.id, user.twoFactorSecret ?? null, input.twoFactorCode);
+            if (!ok) {
+              recordFailedLogin(input.email, ip, ctx.req);
+              logSecurityEvent({ eventType: "two_factor_failed", severity: "high", ip, email: input.email, userId: user.id, userAgent: ctx.req.headers["user-agent"] });
+              throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid two-factor code." });
+            }
+          }
           // Successful login — clear failed login counter
           clearFailedLogins(input.email);
-          logSecurityEvent({ eventType: "login_success", severity: "low", ip, email: input.email, userId: user.id, userAgent: ctx.req.headers["user-agent"] });
+          logSecurityEvent({ eventType: "login_success", severity: "low", ip, email: input.email, userId: user.id, userAgent: ctx.req.headers["user-agent"], details: user.twoFactorEnabled ? "Login with 2FA" : undefined });
           // Update lastSignedIn timestamp
-          const dbConn = await requireDb();
-          await dbConn.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
+          await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
           const token = await createSessionToken(user.id, user.email ?? input.email);
           await recordSession(user.id, token, ctx.req);
           const cookieOptions = getSessionCookieOptions(ctx.req);
           ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: ONE_YEAR_MS });
           return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
         } catch (err: any) {
+          if (err?.message === "ACCOUNT_SUSPENDED") {
+            throw new TRPCError({ code: "FORBIDDEN", message: "This workspace has been suspended by its agency administrator. Contact your agency to restore access." });
+          }
           if (err?.message === "INVALID_CREDENTIALS" || err?.message === "NO_PASSWORD") {
             recordFailedLogin(input.email, ip, ctx.req);
             throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
           }
-          console.error("[Auth] Login error:", err);
+          console.error("[Auth] Login error:", err, "CAUSE:", err?.cause?.code, err?.cause?.message);
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Login failed. Please try again." });
         }
       }),
@@ -398,6 +1188,7 @@ export const appRouter = router({
       .input(z.object({
         email: safeEmail,
         password: z.string().min(1).max(128),
+        twoFactorCode: z.string().regex(/^[A-Za-z0-9-]{6,14}$/).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const ip = getClientIp(ctx.req);
@@ -410,6 +1201,17 @@ export const appRouter = router({
         try {
           const user = await loginUser({ email: input.email, password: input.password });
           const db = await requireDb();
+
+          // Two-factor gate — same enforcement as the standard login path.
+          if (user.twoFactorEnabled) {
+            if (!input.twoFactorCode) throw new TRPCError({ code: "UNAUTHORIZED", message: "TWO_FACTOR_CODE_REQUIRED" });
+            const ok = await verifyTwoFactor(db, user.id, user.twoFactorSecret ?? null, input.twoFactorCode);
+            if (!ok) {
+              recordFailedLogin(input.email, ip, ctx.req);
+              logSecurityEvent({ eventType: "two_factor_failed", severity: "high", ip, email: input.email, userId: user.id, userAgent: ctx.req.headers["user-agent"], details: "Admin login 2FA failure" });
+              throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid two-factor code." });
+            }
+          }
 
           // Administrators are managed entirely through the local database role.
           // On an empty installation, the first successful admin login bootstraps the role.
@@ -447,6 +1249,9 @@ export const appRouter = router({
           return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
         } catch (err: any) {
           if (err instanceof TRPCError) throw err;
+          if (err?.message === "ACCOUNT_SUSPENDED") {
+            throw new TRPCError({ code: "FORBIDDEN", message: "This workspace has been suspended by its agency administrator. Contact your agency to restore access." });
+          }
           if (err?.message === "INVALID_CREDENTIALS" || err?.message === "NO_PASSWORD") {
             recordFailedLogin(input.email, ip, ctx.req);
             throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
@@ -594,6 +1399,132 @@ export const appRouter = router({
 
         // Password reset completed
         return { success: true };
+      }),
+
+    // ── SMS magic-link login (one-time 6-digit code; env-gated on Twilio) ────
+    smsRequest: publicProcedure
+      .input(z.object({ phone: z.string().trim().min(7).max(32) }))
+      .mutation(async ({ input, ctx }) => {
+        const db = await requireDb();
+        const ip = getClientIp(ctx.req);
+        const phone = normalizePhoneToE164(input.phone);
+        // Phone-shape errors are safe to reveal before anything else happens.
+        if (!phone) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid phone number, e.g. +1 512 555 0100." });
+        }
+        // Honest global gate: SMS login is inactive until Twilio is configured.
+        // This is product configuration, not account information, so stating it
+        // does not enable enumeration.
+        if (!getSmsDeliveryStatus().configured) {
+          throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "SMS_LOGIN_NOT_CONFIGURED" });
+        }
+        // Rate limits first, silently — a dropped request looks like a sent one.
+        if (!allowSmsLoginRequest(ip, phone)) return { success: true };
+
+        const [user] = await db.select({ id: users.id, phone: users.phone })
+          .from(users).where(eq(users.phone, phone)).limit(1);
+        if (!user) return { success: true }; // silent — don't reveal if the phone belongs to an account
+
+        // Burn any earlier live codes for this user.
+        await db.update(smsLoginCodes).set({ used: true })
+          .where(and(eq(smsLoginCodes.userId, user.id), eq(smsLoginCodes.used, false)));
+
+        const code = generateSmsLoginCode();
+        const expiresAt = new Date(Date.now() + SMS_LOGIN_CODE_TTL_MS);
+        await db.insert(smsLoginCodes).values({
+          userId: user.id,
+          phone,
+          codeHash: hashSmsLoginCode(phone, code),
+          expiresAt,
+          used: false,
+        });
+
+        const smsResult = await sendSms({
+          to: phone,
+          body: `Your TrueAxis HQ sign-in code is ${code}. It expires in 10 minutes. Never share this code.`,
+        });
+        // A code only "goes out" when Twilio accepted it — otherwise the row
+        // stays unconsumed and expires harmlessly.
+        if (!wasSmsAcceptedByConfiguredTwilio(smsResult)) {
+          logSecurityEvent({ eventType: "sms_login_send_failed", severity: "medium", userId: user.id, ip, details: smsResult.error ?? "Twilio rejected the login code" });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "We couldn't send the code right now. Please try again." });
+        }
+        return { success: true };
+      }),
+
+    smsVerify: publicProcedure
+      .input(z.object({
+        phone: z.string().trim().min(7).max(32),
+        code: z.string().regex(/^\d{6}$/),
+        twoFactorCode: z.string().regex(/^[A-Za-z0-9-]{6,14}$/).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const db = await requireDb();
+        const ip = getClientIp(ctx.req);
+        const phone = normalizePhoneToE164(input.phone);
+        if (!phone) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid phone number." });
+        }
+
+        const [record] = await db.select()
+          .from(smsLoginCodes)
+          .where(and(eq(smsLoginCodes.phone, phone), eq(smsLoginCodes.used, false)))
+          .orderBy(desc(smsLoginCodes.createdAt))
+          .limit(1);
+
+        const burnInvalid = async () => {
+          if (!record) return;
+          const attempts = (record.attempts ?? 0) + 1;
+          if (attempts >= SMS_LOGIN_MAX_ATTEMPTS) {
+            await db.update(smsLoginCodes).set({ used: true, attempts }).where(eq(smsLoginCodes.id, record.id));
+          } else {
+            await db.update(smsLoginCodes).set({ attempts }).where(eq(smsLoginCodes.id, record.id));
+          }
+        };
+
+        if (!record || new Date() > record.expiresAt) {
+          await burnInvalid();
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid or expired code. Please request a new one." });
+        }
+
+        const [user] = await db.select().from(users).where(eq(users.id, record.userId)).limit(1);
+        if (!user) {
+          await burnInvalid();
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid or expired code. Please request a new one." });
+        }
+
+        if (!verifySmsLoginCodeHash(phone, input.code, record.codeHash)) {
+          await burnInvalid();
+          logSecurityEvent({ eventType: "sms_login_code_invalid", severity: "medium", userId: user.id, ip, details: `Attempt ${(record.attempts ?? 0) + 1} of ${SMS_LOGIN_MAX_ATTEMPTS}` });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid code. Please check the message and try again." });
+        }
+
+        // Atomically consume the code — this write is the single-use predicate.
+        const consumeResult = await db.update(smsLoginCodes).set({ used: true }).where(and(
+          eq(smsLoginCodes.id, record.id),
+          eq(smsLoginCodes.used, false),
+        ));
+        if (!consumeResult[0].affectedRows) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This code has already been used. Please request a new one." });
+        }
+
+        // TOTP gate — SMS proves the phone; 2FA still proves the second factor.
+        if (user.twoFactorEnabled) {
+          if (!input.twoFactorCode) throw new TRPCError({ code: "UNAUTHORIZED", message: "TWO_FACTOR_CODE_REQUIRED" });
+          const ok = await verifyTwoFactor(db, user.id, user.twoFactorSecret ?? null, input.twoFactorCode);
+          if (!ok) {
+            logSecurityEvent({ eventType: "two_factor_failed", severity: "high", ip, userId: user.id, userAgent: ctx.req.headers["user-agent"], details: "During SMS magic-link login" });
+            throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid two-factor code." });
+          }
+        }
+
+        await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
+        logSecurityEvent({ eventType: "sms_login_success", severity: "low", ip, userId: user.id, details: user.twoFactorEnabled ? "SMS login with 2FA" : "SMS login" });
+        const token = await createSessionToken(user.id, user.email ?? phone);
+        await recordSession(user.id, token, ctx.req);
+        const cookieOptions = getSessionCookieOptions(ctx.req);
+        ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+        return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
       }),
 
     changePassword: protectedProcedure
@@ -784,12 +1715,12 @@ export const appRouter = router({
         service: safeOptionalString(255),
         status: z.enum(["active", "inactive", "prospect"]).default("active"),
         notes: safeOptionalString(2000),
-        defaultRate: z.string().optional(),
+        defaultRate: safeOptionalMoney,
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const initials = input.name.split(" ").map((w: string) => w[0]).join("").toUpperCase().slice(0, 2);
-        const result = await db.insert(clients).values({
+        const [result] = await db.insert(clients).values({
           userId: ctx.user.id,
           name: input.name,
           email: input.email || null,
@@ -800,6 +1731,7 @@ export const appRouter = router({
           avatarInitials: initials,
           defaultRate: input.defaultRate || null,
         });
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.client.created", { clientId: Number((result as any).insertId), name: input.name, email: input.email ?? null });
         return { id: Number((result as any).insertId), success: true };
       }),
 
@@ -812,7 +1744,7 @@ export const appRouter = router({
         service: safeOptionalString(255),
         status: z.enum(["active", "inactive", "prospect"]).optional(),
         notes: safeOptionalString(2000),
-        defaultRate: z.string().optional(),
+        defaultRate: safeOptionalMoney,
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
@@ -826,6 +1758,21 @@ export const appRouter = router({
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        const [jobCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(jobs)
+          .where(and(eq(jobs.clientId, input.id), eq(jobs.userId, ctx.user.id)));
+        if (jobCount.count > 0) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `This client has ${jobCount.count} job${jobCount.count === 1 ? "" : "s"}. Delete or reassign those jobs first — deleting the client would leave them orphaned.`,
+          });
+        }
+        // Allowed to delete: clean up dependent rows so nothing dangles.
+        await Promise.all([
+          db.delete(customerAssets).where(and(eq(customerAssets.clientId, input.id), eq(customerAssets.userId, ctx.user.id))),
+          db.delete(clientDocuments).where(and(eq(clientDocuments.clientId, input.id), eq(clientDocuments.userId, ctx.user.id))),
+          db.delete(clientCustomFieldValues).where(and(eq(clientCustomFieldValues.clientId, input.id), eq(clientCustomFieldValues.userId, ctx.user.id))),
+          db.delete(clientPortalTokens).where(and(eq(clientPortalTokens.clientId, input.id), eq(clientPortalTokens.userId, ctx.user.id))),
+        ]);
         await db.delete(clients).where(and(eq(clients.id, input.id), eq(clients.userId, ctx.user.id)));
         return { success: true };
       }),
@@ -922,7 +1869,7 @@ export const appRouter = router({
         const [client] = await db.select({ id: clients.id }).from(clients)
           .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
         if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
-        const result = await db.insert(customerAssets).values({ userId: ctx.user.id, clientId: input.clientId, name: input.name, assetTag: input.assetTag || null, functionalLocation: input.functionalLocation || null, notes: input.notes || null });
+        const [result] = await db.insert(customerAssets).values({ userId: ctx.user.id, clientId: input.clientId, name: input.name, assetTag: input.assetTag || null, functionalLocation: input.functionalLocation || null, notes: input.notes || null });
         return { id: Number((result as any).insertId), success: true };
       }),
     update: protectedProcedure
@@ -946,6 +1893,91 @@ export const appRouter = router({
         const result = await db.update(customerAssets).set({ active: input.active, updatedAt: new Date() })
           .where(and(eq(customerAssets.id, input.id), eq(customerAssets.userId, ctx.user.id)));
         if (!result[0].affectedRows) throw new TRPCError({ code: "NOT_FOUND", message: "Customer asset not found." });
+        return { success: true };
+      }),
+    // ── QR check-in labels (ServiceM8's signature feature) ──────────────────
+    // Tokens are minted lazily the first time an owner asks for a label, so
+    // existing assets need no backfill and only labeled assets are public.
+    ensureScanToken: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [asset] = await db.select().from(customerAssets)
+          .where(and(eq(customerAssets.id, input.id), eq(customerAssets.userId, ctx.user.id))).limit(1);
+        if (!asset) throw new TRPCError({ code: "NOT_FOUND", message: "Customer asset not found." });
+        if (asset.scanToken) return { token: asset.scanToken, scanUrl: assetScanUrl(asset.scanToken) };
+        // Unique by construction (64-hex from CSPRNG); retry on the (astronomically unlikely) collision.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const token = randomBytes(32).toString("hex");
+          const minted = await db.update(customerAssets).set({ scanToken: token, updatedAt: new Date() })
+            .where(and(eq(customerAssets.id, asset.id), isNull(customerAssets.scanToken)));
+          if (minted[0].affectedRows) return { token, scanUrl: assetScanUrl(token) };
+          const [again] = await db.select().from(customerAssets).where(eq(customerAssets.id, asset.id)).limit(1);
+          if (again?.scanToken) return { token: again.scanToken, scanUrl: assetScanUrl(again.scanToken) };
+        }
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not create a label token. Try again." });
+      }),
+    // QR label image for printing — mints the token on first print so owners
+    // never see a "create it first" step, then renders the scannable PNG.
+    labelQr: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), size: z.number().int().min(120).max(600).default(320) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [asset] = await db.select().from(customerAssets)
+          .where(and(eq(customerAssets.id, input.id), eq(customerAssets.userId, ctx.user.id))).limit(1);
+        if (!asset) throw new TRPCError({ code: "NOT_FOUND", message: "Customer asset not found." });
+        let scanToken = asset.scanToken;
+        if (!scanToken) {
+          for (let attempt = 0; attempt < 3 && !scanToken; attempt++) {
+            const token = randomBytes(32).toString("hex");
+            const minted = await db.update(customerAssets).set({ scanToken: token, updatedAt: new Date() })
+              .where(and(eq(customerAssets.id, asset.id), isNull(customerAssets.scanToken)));
+            if (minted[0].affectedRows) scanToken = token;
+          }
+          if (!scanToken) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not create the label. Try again." });
+        }
+        const dataUrl = await QRCode.toDataURL(assetScanUrl(scanToken), { width: input.size, margin: 2 });
+        return { dataUrl, scanUrl: assetScanUrl(scanToken) };
+      }),
+    scanStats: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [asset] = await db.select({ id: customerAssets.id, lastScanAt: customerAssets.lastScanAt, scanToken: customerAssets.scanToken })
+          .from(customerAssets).where(and(eq(customerAssets.id, input.id), eq(customerAssets.userId, ctx.user.id))).limit(1);
+        if (!asset) throw new TRPCError({ code: "NOT_FOUND", message: "Customer asset not found." });
+        return { hasLabel: Boolean(asset.scanToken), lastScanAt: asset.lastScanAt };
+      }),
+    // ── Owner queue: service requests from QR scans ─────────────────────────
+    serviceRequests: protectedProcedure
+      .input(z.object({ handled: z.boolean().optional() }).optional())
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const openOnly = input?.handled !== true;
+        const rows = await db.select({
+          id: assetServiceRequests.id,
+          name: assetServiceRequests.name,
+          phone: assetServiceRequests.phone,
+          message: assetServiceRequests.message,
+          handled: assetServiceRequests.handled,
+          createdAt: assetServiceRequests.createdAt,
+          assetId: assetServiceRequests.assetId,
+          assetName: customerAssets.name,
+          assetTag: customerAssets.assetTag,
+        }).from(assetServiceRequests)
+          .leftJoin(customerAssets, eq(customerAssets.id, assetServiceRequests.assetId))
+          .where(and(eq(assetServiceRequests.userId, ctx.user.id), openOnly ? eq(assetServiceRequests.handled, false) : sql`true`))
+          .orderBy(desc(assetServiceRequests.createdAt))
+          .limit(100);
+        return rows;
+      }),
+    resolveServiceRequest: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), handled: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const result = await db.update(assetServiceRequests).set({ handled: input.handled })
+          .where(and(eq(assetServiceRequests.id, input.id), eq(assetServiceRequests.userId, ctx.user.id)));
+        if (!result[0].affectedRows) throw new TRPCError({ code: "NOT_FOUND", message: "Service request not found." });
         return { success: true };
       }),
     serviceHistory: protectedProcedure
@@ -998,7 +2030,7 @@ export const appRouter = router({
         if (new Set(input.fields.map(field => field.id)).size !== input.fields.length) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Each inspection question needs a unique field ID." });
         }
-        const result = await db.insert(assetInspectionTemplates).values({
+        const [result] = await db.insert(assetInspectionTemplates).values({
           userId: ctx.user.id,
           name: input.name,
           fields: JSON.stringify(input.fields),
@@ -1033,7 +2065,7 @@ export const appRouter = router({
           const deactivate = await tx.update(assetInspectionTemplates).set({ active: false, templateFamilyId: familyId, updatedAt: new Date() })
             .where(and(eq(assetInspectionTemplates.id, source.id), eq(assetInspectionTemplates.userId, ctx.user.id), eq(assetInspectionTemplates.active, true)));
           if (!deactivate[0].affectedRows) throw new TRPCError({ code: "CONFLICT", message: "This template was just revised. Refresh before trying again." });
-          const result = await tx.insert(assetInspectionTemplates).values({
+          const [result] = await tx.insert(assetInspectionTemplates).values({
             userId: ctx.user.id,
             templateFamilyId: familyId,
             name: input.name,
@@ -1126,7 +2158,7 @@ export const appRouter = router({
         const normalizedResponses = templateFields
           .filter(field => submittedValues.has(field.id))
           .map(field => ({ fieldId: field.id, value: submittedValues.get(field.id) ?? "" }));
-        const result = await db.insert(assetInspectionResponses).values({ userId: ctx.user.id, jobId: job.id, clientId: job.clientId, customerAssetId: asset.id, templateId: template.id, templateVersion: template.version, templateFields: JSON.stringify(templateFields), responses: JSON.stringify(normalizedResponses) });
+        const [result] = await db.insert(assetInspectionResponses).values({ userId: ctx.user.id, jobId: job.id, clientId: job.clientId, customerAssetId: asset.id, templateId: template.id, templateVersion: template.version, templateFields: JSON.stringify(templateFields), responses: JSON.stringify(normalizedResponses) });
         return { id: Number((result as any).insertId), success: true };
       }),
   }),
@@ -1144,6 +2176,35 @@ export const appRouter = router({
           .orderBy(desc(invoices.createdAt));
         if (input?.status && input.status !== "all") return all.filter(i => i.status === input.status);
         return all;
+      }),
+
+    /**
+     * Accountant-ready financial export: QuickBooks-format invoices CSV,
+     * payments-received ledger, and a monthly accrual vs. cash summary.
+     * Owner-scoped, date-ranged, hard-capped at 10k rows.
+     */
+    accountingExport: protectedProcedure
+      .input(z.object({
+        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "from must be YYYY-MM-DD").optional(),
+        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "to must be YYYY-MM-DD").optional(),
+      }).optional())
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const conditions = [eq(invoices.userId, ctx.user.id)];
+        if (input?.from) conditions.push(gte(invoices.createdAt, new Date(`${input.from}T00:00:00.000Z`)));
+        if (input?.to) conditions.push(lte(invoices.createdAt, new Date(`${input.to}T23:59:59.999Z`)));
+        const rows = await db.select().from(invoices)
+          .where(and(...conditions))
+          .orderBy(desc(invoices.createdAt))
+          .limit(10_000);
+        const stamp = new Date().toISOString().slice(0, 10);
+        return {
+          fileName: `trueaxis-accounting-${stamp}.csv`,
+          quickBooksInvoicesCsv: buildQuickBooksInvoiceCsv(rows),
+          paymentsCsv: buildPaymentsCsv(rows),
+          monthlySummaryCsv: buildMonthlySummaryCsv(rows),
+          summary: summarizeAccounting(rows),
+        } as const;
       }),
 
     create: protectedProcedure
@@ -1169,7 +2230,7 @@ export const appRouter = router({
         if (input.lineItems && input.lineItems.length > 0) {
           totalAmount = input.lineItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
         }
-        const result = await db.insert(invoices).values({
+        const [result] = await db.insert(invoices).values({
           userId: ctx.user.id,
           clientId: input.clientId || null,
           invoiceNumber,
@@ -1182,7 +2243,9 @@ export const appRouter = router({
           dueDate: input.dueDate || null,
           notes: input.notes || null,
         });
-        return { id: Number((result as any).insertId), invoiceNumber, success: true };
+        const invoiceId = Number((result as any).insertId);
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId, invoiceNumber, amount: Number(totalAmount), clientId: input.clientId ?? null, clientName: input.clientName });
+        return { id: invoiceId, invoiceNumber, success: true };
       }),
 
     update: protectedProcedure
@@ -1229,6 +2292,7 @@ export const appRouter = router({
         await db.update(invoices)
           .set({ status: "paid", paidAt, updatedAt: new Date() })
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount) });
         // Send invoice paid confirmation email to client
         if (inv.clientEmail) {
           const [user] = await db.select({ name: users.name, businessName: users.businessName })
@@ -1378,9 +2442,10 @@ export const appRouter = router({
         const amountCents = Math.round(parseFloat(String(inv.amount)) * 100);
         if (amountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
 
-        const session = await stripe.checkout.sessions.create({
+                const stripeAccountId = await requireClientPaymentsAccount(ctx.user.id); // client money -> freelancer's own connected Stripe account
+        const session = await createSessionWithMethodFallback(stripe, {
           mode: "payment",
-          payment_method_types: ["card"],
+          payment_method_types: checkoutPaymentMethodTypes("payment", "usd"),
           customer_email: inv.clientEmail || undefined,
           line_items: [{
             price_data: {
@@ -1406,7 +2471,7 @@ export const appRouter = router({
           success_url: `${origin}/dashboard?panel=invoices&payment_returned=1`,
           cancel_url: `${origin}/dashboard?panel=invoices`,
           allow_promotion_codes: true,
-        });
+        }, { stripeAccount: stripeAccountId });
 
         return { url: session.url! };
       }),
@@ -1479,7 +2544,9 @@ export const appRouter = router({
       .input(z.object({ token: z.string().min(1).max(128) }))
       .query(async ({ input }) => {
         const db = await requireDb();
-        const [inv] = await db.select({
+        // Journey continuation: one joined query brings the owner's public booking
+        // username along; the internal owner id is never selected or returned.
+        const [row] = await db.select({
           invoiceNumber: invoices.invoiceNumber,
           clientName: invoices.clientName,
           service: invoices.service,
@@ -1488,10 +2555,15 @@ export const appRouter = router({
           status: invoices.status,
           dueDate: invoices.dueDate,
           notes: invoices.notes,
-        }).from(invoices).where(eq(invoices.payLinkToken, input.token)).limit(1);
-        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
-        if (inv.status === "paid") return { invoice: inv, alreadyPaid: true };
-        return { invoice: inv, alreadyPaid: false };
+          bookingUsername: users.bookingUsername,
+        }).from(invoices)
+          .leftJoin(users, eq(users.id, invoices.userId))
+          .where(eq(invoices.payLinkToken, input.token)).limit(1);
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
+        const { bookingUsername, ...publicInvoice } = row;
+        const bookingUrl = bookingUsername ? `/book/${bookingUsername}` : null;
+        if (row.status === "paid") return { invoice: publicInvoice, alreadyPaid: true, bookingUrl };
+        return { invoice: publicInvoice, alreadyPaid: false, bookingUrl };
       }),
     createStripePaymentForToken: publicProcedure
       .input(z.object({ token: z.string().min(1).max(128), origin: z.string().url() }))
@@ -1504,9 +2576,10 @@ export const appRouter = router({
         if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
         const amountCents = Math.round(parseFloat(String(inv.amount)) * 100);
         if (amountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
+                const stripeAccountId = await requireClientPaymentsAccount(inv.userId); // client money -> freelancer's own connected Stripe account
         const stripe = getStripe();
-        const session = await stripe.checkout.sessions.create({
-          payment_method_types: ["card"],
+        const session = await createSessionWithMethodFallback(stripe, {
+          payment_method_types: checkoutPaymentMethodTypes("payment", (inv as any).currency?.toLowerCase() ?? "usd"),
           line_items: [{
             price_data: {
               currency: (inv as any).currency?.toLowerCase() ?? "usd",
@@ -1519,7 +2592,7 @@ export const appRouter = router({
           success_url: `${returnOrigin}/pay/${input.token}?payment_returned=1`,
           cancel_url: `${returnOrigin}/pay/${input.token}`,
           metadata: { invoiceId: String(inv.id), payLinkToken: input.token },
-        });
+        }, { stripeAccount: stripeAccountId });
         return { checkoutUrl: session.url };
       }),
   }),
@@ -1565,7 +2638,7 @@ export const appRouter = router({
         if (conflict.length > 0) {
           throw new TRPCError({ code: "CONFLICT", message: `You already have a booking on ${input.date} at ${input.time}. Please choose a different time slot.` });
         }
-        const result = await db.insert(bookings).values({
+        const [result] = await db.insert(bookings).values({
           userId: ctx.user.id,
           clientId: input.clientId || null,
           clientName: input.clientName,
@@ -1578,6 +2651,9 @@ export const appRouter = router({
           isPublicBooking: false,
           slotKey: `${ctx.user.id}|${input.date}|${input.time}`,
         });
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.booking.created", { bookingId: Number((result as any).insertId), clientName: input.clientName, service: input.service ?? null, date: input.date, time: input.time });
+        // Web push is best-effort: never blocks or fails the booking.
+        void sendPushToUser(ctx.user.id, "New booking created", `${input.clientName} — ${input.service ?? "booking"} on ${input.date} at ${input.time}`, "/bookings").catch(() => {});
         return { id: Number((result as any).insertId), success: true };
       }),
 
@@ -1686,7 +2762,7 @@ export const appRouter = router({
           }
         } catch (_) { /* fallback to default template */ }
 
-        const result = await db.insert(followUps).values({
+        const [result] = await db.insert(followUps).values({
           userId: ctx.user.id,
           clientId: input.clientId || null,
           clientName: input.clientName,
@@ -1756,7 +2832,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const result = await db.insert(emailTemplates).values({ userId: ctx.user.id, ...input });
+        const [result] = await db.insert(emailTemplates).values({ userId: ctx.user.id, ...input });
         return { id: Number((result as any).insertId), success: true };
       }),
 
@@ -1778,7 +2854,7 @@ export const appRouter = router({
       const u = result[0];
       return {
         ...u,
-        bookingServices: u.bookingServices ? JSON.parse(u.bookingServices) : ["Coaching Session", "Strategy Call", "Consultation"],
+        bookingServices: parseStoredBookingServices(u.bookingServices),
         bookingAvailability: getPublishedBookingSchedule(u.bookingAvailability),
       };
     }),
@@ -1804,7 +2880,7 @@ export const appRouter = router({
         active: sql<number>`SUM(CASE WHEN ${automations.active} = true THEN 1 ELSE 0 END)`,
       }).from(automations).where(eq(automations.userId, ctx.user.id));
       const email = getEmailDeliveryStatus();
-      const services = user.bookingServices ? JSON.parse(user.bookingServices) : [];
+      const services = parseStoredBookingServices(user.bookingServices);
       return buildClientExperiencePreflight({
         businessConfigured: Boolean(user.businessName && user.businessWebsite),
         businessName: user.businessName,
@@ -1817,6 +2893,41 @@ export const appRouter = router({
         automationCount: Number(automationStats?.total ?? 0),
         activeAutomationCount: Number(automationStats?.active ?? 0),
       });
+    }),
+
+    /** First-hour onboarding progress — powers the 'operational in under an hour' guarantee. */
+    firstHourProgress: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const [user] = await db.select({
+        businessName: users.businessName,
+        bookingUsername: users.bookingUsername,
+        bookingServices: users.bookingServices,
+        createdAt: users.createdAt,
+      }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
+      if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "User not found." });
+      // Sample-data rows are excluded on purpose: exploring with demo data must
+      // never satisfy the operational-in-under-an-hour guarantee.
+      const [clientCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(clients).where(and(eq(clients.userId, ctx.user.id), notLike(clients.name, `${DEMO_CLIENT_PREFIX}%`)));
+      const [jobCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(jobs).where(and(eq(jobs.userId, ctx.user.id), notLike(jobs.jobNumber, `${DEMO_JOB_PREFIX}%`)));
+      const [invoiceCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(invoices).where(and(eq(invoices.userId, ctx.user.id), notLike(invoices.clientName, `${DEMO_CLIENT_PREFIX}%`)));
+      const services = Array.isArray(user.bookingServices) ? user.bookingServices : (() => { try { return JSON.parse(user.bookingServices || "[]"); } catch { return []; } })();
+      const steps = [
+        { id: "profile", label: "Add your business name", detail: "Clients see it on invoices, proposals, and the booking page.", minutes: 2, done: Boolean(user.businessName), panel: "settings" },
+        { id: "services", label: "Add a service you offer", detail: "These become bookable on your public booking page.", minutes: 3, done: Array.isArray(services) && services.length > 0, panel: "scheduling" },
+        { id: "booking", label: "Set your booking handle", detail: user.bookingUsername ? `Live at /book/${user.bookingUsername}` : "Pick the /book/your-handle link you'll share with clients.", minutes: 2, done: Boolean(user.bookingUsername), panel: "scheduling" },
+        { id: "client", label: "Add your first client", detail: "One contact is all it takes to start the pipeline.", minutes: 3, done: Number(clientCount.count) > 0, panel: "clients" },
+        { id: "job", label: "Schedule your first job", detail: "A day-ticket or a multi-phase project — both work.", minutes: 5, done: Number(jobCount.count) > 0, panel: "scheduling" },
+        { id: "invoice", label: "Send your first invoice", detail: "Paid online or on-site — your money keeps moving.", minutes: 5, done: Number(invoiceCount.count) > 0, panel: "billing" },
+      ];
+      const doneCount = steps.filter(step => step.done).length;
+      const remainingMinutes = steps.filter(step => !step.done).reduce((sum, step) => sum + step.minutes, 0);
+      // Show the checklist only while it can genuinely help: fresh account, not yet operational.
+      const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
+      const freshAccount = user.createdAt ? Date.now() - new Date(user.createdAt).getTime() < fourteenDaysMs : true;
+      return {
+        steps, doneCount, totalSteps: steps.length, remainingMinutes,
+        showChecklist: freshAccount && doneCount < steps.length,
+      };
     }),
 
     launchReadiness: protectedProcedure.query(async ({ ctx }) => {
@@ -1836,7 +2947,7 @@ export const appRouter = router({
           sql`(${clientPortalTokens.expiresAt} IS NULL OR ${clientPortalTokens.expiresAt} > NOW())`,
         )).limit(1);
       const email = getEmailDeliveryStatus();
-      const services = user.bookingServices ? JSON.parse(user.bookingServices) : [];
+      const services = parseStoredBookingServices(user.bookingServices);
       return {
         email: { configured: email.configured, sender: email.sender, host: email.host, port: email.port, secure: email.secure, issues: email.issues },
         booking: { configured: Boolean(user.bookingUsername && Array.isArray(services) && services.length > 0), username: user.bookingUsername ?? null },
@@ -1854,7 +2965,18 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        await db.update(users).set({ ...input, updatedAt: new Date() }).where(eq(users.id, ctx.user.id));
+        // Store phones in E.164 so SMS code sign-in can match them exactly.
+        // An un-normalizable non-empty phone is rejected rather than silently
+        // stored in a form that can never receive sign-in codes.
+        let phone: string | null | undefined = input.phone;
+        if (input.phone !== undefined) {
+          const normalized = normalizePhoneToE164(input.phone);
+          if (input.phone !== "" && !normalized) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid phone number, e.g. +1 512 555 0100 or +44 20 7946 0098." });
+          }
+          phone = normalized ?? null;
+        }
+        await db.update(users).set({ ...input, phone, updatedAt: new Date() }).where(eq(users.id, ctx.user.id));
         return { success: true };
       }),
 
@@ -1882,6 +3004,7 @@ export const appRouter = router({
             durationMinutes: z.number().int().min(15).max(480),
             active: z.boolean(),
             priceGuidance: z.string().trim().max(120).nullable(),
+            depositAmountCents: z.number().int().min(50).max(500_000).nullable(),
           }),
         ])).max(20).optional(),
         bookingAvailability: z.object({
@@ -2194,7 +3317,7 @@ Only include actions when you have actually generated a complete draft. For gene
         const raw = result.choices[0]?.message?.content;
         try {
           const parsed = JSON.parse(typeof raw === "string" ? raw : JSON.stringify(raw));
-          return { suggestions: parsed.suggestions ?? [] };
+          return { suggestions: normalizeScheduleSuggestions(parsed) };
         } catch {
           return { suggestions: [] };
         }
@@ -2256,6 +3379,10 @@ Only include actions when you have actually generated a complete draft. For gene
   // ── Stripe Billing ──────────────────────────────────────────────────────────────
   billing: router({
     getPlans: publicProcedure.query(() => PLAN_LIST),
+    myEntitlements: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      return getEntitlements(db, ctx.user.id);
+    }),
 
     getSubscription: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
@@ -2293,8 +3420,9 @@ Only include actions when you have actually generated a complete draft. For gene
           : { interval: "month" as const, interval_count: 1 };
         let session;
         try {
-          session = await stripe.checkout.sessions.create({
+          session = await createSessionWithMethodFallback(stripe, {
             mode: "subscription",
+            payment_method_types: checkoutPaymentMethodTypes("subscription", "usd"),
             customer_email: ctx.user.email ?? undefined,
             allow_promotion_codes: true,
             client_reference_id: ctx.user.id.toString(),
@@ -2392,6 +3520,13 @@ Only include actions when you have actually generated a complete draft. For gene
   }),
 
   // ── Admin ─────────────────────────────────────────────────────────────────
+  // Zero-cost ops observability: in-memory request metrics (owner-only)
+  ops: router({
+    /** Owner-only system health: latencies, error rate, top/slowest routes.
+     * In-memory only — resets on restart. No PII: labels are path-normalized. */
+    metrics: ownerProcedure.query(() => getOpsMetrics()),
+  }),
+
   admin: router({
     listUsers: ownerProcedure
       .input(z.object({
@@ -2661,24 +3796,31 @@ Only include actions when you have actually generated a complete draft. For gene
           bookingServices: users.bookingServices,
           bookingAvailability: users.bookingAvailability,
           avatarUrl: users.avatarUrl,
+          planId: users.planId,
         }).from(users).where(eq(users.bookingUsername, input.username)).limit(1);
         if (!result[0]) return null;
-        const host = result[0];
+        // Agency white-label: the public page drops TrueAxis branding. planId
+        // itself never leaves the server — only the resolved boolean does.
+        const { planId: hostPlanId, ...host } = result[0];
+        const whiteLabel = (hostPlanId ?? "").trim().toLowerCase() === "agency";
         const today = new Date().toISOString().slice(0, 10);
         const publicWindowEnd = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        const bookedSlots = await db.select({ date: bookings.date, time: bookings.time })
+        // Mirrors the public submit conflict query (status NOT IN cancelled/no_show)
+        // and includes duration so the client can apply the same overlap rule.
+        const bookedSlots = await db.select({ date: bookings.date, time: bookings.time, duration: bookings.duration })
           .from(bookings)
           .where(and(
             eq(bookings.userId, host.id),
-            eq(bookings.status, "scheduled"),
+            sql`${bookings.status} NOT IN ('cancelled', 'no_show')`,
             sql`${bookings.date} >= ${today}`,
             sql`${bookings.date} < ${publicWindowEnd}`,
           ));
         const serviceCatalog = getPublishedBookingServiceCatalog(host.bookingServices).filter(service => service.active);
         return {
           ...host,
+          whiteLabel,
           bookingServices: serviceCatalog.map(service => service.name),
-          bookingServiceCatalog: serviceCatalog.map(service => ({ name: service.name, durationMinutes: service.durationMinutes, priceGuidance: service.priceGuidance })),
+          bookingServiceCatalog: serviceCatalog.map(service => ({ name: service.name, durationMinutes: service.durationMinutes, priceGuidance: service.priceGuidance, depositAmountCents: service.depositAmountCents })),
           bookingAvailability: getPublishedBookingSchedule(host.bookingAvailability),
           bookedSlots,
         };
@@ -2689,6 +3831,9 @@ Only include actions when you have actually generated a complete draft. For gene
         hostUsername: z.string().trim().min(1).max(100),
         clientName: safeString(100),
         clientEmail: safeEmail,
+        clientPhone: z.string().trim().max(32).optional(),
+        /** Express consent captured on the booking form: "Text me my confirmation and updates." */
+        smsOptIn: z.boolean().optional(),
         service: safeString(200),
         message: z.string().trim().max(1000).optional(),
         preferredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -2773,6 +3918,7 @@ Only include actions when you have actually generated a complete draft. For gene
               clientId: null,
               clientName: input.clientName,
               clientEmail: input.clientEmail,
+              clientPhone: normalizePhoneToE164(input.clientPhone) || null,
               service: input.service,
               duration: selectedService.durationMinutes,
               date: input.preferredDate,
@@ -2781,8 +3927,13 @@ Only include actions when you have actually generated a complete draft. For gene
               notes: input.message || null,
               isPublicBooking: true,
               status: "scheduled",
+              depositAmountCents: selectedService.depositAmountCents ?? null,
+              depositStatus: selectedService.depositAmountCents ? "required" : null,
             });
             newBookingId = Number((bookingResult as any).insertId);
+            await deliverWorkflowWebhookEvent(db, hostId, "app.booking.created", { bookingId: newBookingId, service: input.service, date: input.preferredDate, preferredTime: input.preferredTime });
+            // Notify the business owner's subscribed devices (best-effort).
+            void sendPushToUser(hostId, "New booking from your website", `${input.clientName} — ${input.service} on ${input.preferredDate}`, "/bookings").catch(() => {});
 
             if (input.clientEmail) {
               const initials = input.clientName
@@ -2797,6 +3948,8 @@ Only include actions when you have actually generated a complete draft. For gene
                 userId: hostId,
                 name: input.clientName,
                 email: input.clientEmail,
+                phone: normalizePhoneToE164(input.clientPhone) || null,
+                smsOptIn: input.smsOptIn === true,
                 service: input.service || null,
                 status: "active",
                 avatarInitials: initials || input.clientName[0]?.toUpperCase() || "?",
@@ -2807,6 +3960,11 @@ Only include actions when you have actually generated a complete draft. For gene
                   sessionsCount: sql`${clients.sessionsCount} + 1`,
                   lastContactedAt: new Date(),
                   updatedAt: new Date(),
+                  // Fill a missing phone, and honor a fresh opt-in — never silently revoke one.
+                  ...(normalizePhoneToE164(input.clientPhone)
+                    ? { phone: normalizePhoneToE164(input.clientPhone) }
+                    : {}),
+                  ...(input.smsOptIn === true ? { smsOptIn: true } : {}),
                 },
               });
               const [client] = await tx.select({ id: clients.id }).from(clients)
@@ -2882,6 +4040,16 @@ Only include actions when you have actually generated a complete draft. For gene
             rescheduleUrl,
           }),
         }).catch(() => {});
+        // ── SMS confirmation (only when the client ticked the opt-in box on the
+        // booking form AND provided a number — express consent, recorded on the
+        // client record). Degrades to console mode when Twilio is unset. ──────────
+        const smsTo = normalizePhoneToE164(input.clientPhone);
+        if (smsTo && input.smsOptIn === true) {
+          sendMeteredSms(db, hostId, {
+            to: smsTo,
+            body: `${freelancerName}: ${input.service} confirmed for ${input.preferredDate} at ${input.preferredTime}. ${rescheduleUrl ? `Need a change? ${rescheduleUrl}` : "Reply to this message if anything changes."}`,
+          }, "booking").catch(() => {});
+        }
         // Send welcome email to new clients
         if (isNewClient) {
           sendEmail({
@@ -2894,7 +4062,41 @@ Only include actions when you have actually generated a complete draft. For gene
             }),
           }).catch(() => {});
         }
-        return { success: true, isNewClient };
+        // ── Deposit collection: when the chosen service requires a booking deposit,
+        // start a Stripe checkout immediately so the client pays before leaving the
+        // flow. The webhook (never this return value) marks the deposit paid; if
+        // Stripe is not configured the booking still stands and the owner collects
+        // the deposit manually.
+        let depositCheckoutUrl: string | null = null;
+        if (selectedService.depositAmountCents && newBookingId) {
+          try {
+            const stripe = getStripe();
+            const stripeAccountId = await requireClientPaymentsAccount(hostId); // client money -> freelancer's own connected Stripe account
+            const session = await createSessionWithMethodFallback(stripe, {
+              payment_method_types: checkoutPaymentMethodTypes("payment", "usd"),
+              line_items: [{
+                price_data: {
+                  currency: "usd",
+                  product_data: { name: `Booking deposit — ${input.service} on ${input.preferredDate}` },
+                  unit_amount: selectedService.depositAmountCents,
+                },
+                quantity: 1,
+              }],
+              mode: "payment",
+              success_url: `${siteOrigin}/book/${host[0].bookingUsername || ""}?deposit_returned=1`,
+              cancel_url: `${siteOrigin}/book/${host[0].bookingUsername || ""}`,
+              metadata: {
+                booking_id: String(newBookingId),
+                deposit_amount_cents: String(selectedService.depositAmountCents),
+                client_name: input.clientName,
+              },
+            }, { stripeAccount: stripeAccountId });
+            depositCheckoutUrl = session.url ?? null;
+          } catch (error) {
+            console.error("[Booking deposit] Stripe checkout unavailable:", error instanceof Error ? error.message : error);
+          }
+        }
+        return { success: true, isNewClient, depositCheckoutUrl };
       }),
   }),
 
@@ -3424,9 +4626,10 @@ Only include actions when you have actually generated a complete draft. For gene
                 if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
         const portalAmountCents = Math.round(parseFloat(String(inv.amount)) * 100);
         if (portalAmountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
+                const stripeAccountId = await requireClientPaymentsAccount(portalRecord.userId); // client money -> freelancer's own connected Stripe account
         const stripe = getStripe();
-        const session = await stripe.checkout.sessions.create({
-          payment_method_types: ["card"],
+        const session = await createSessionWithMethodFallback(stripe, {
+          payment_method_types: checkoutPaymentMethodTypes("payment", "usd"),
           mode: "payment",
           line_items: [{
             price_data: {
@@ -3445,7 +4648,7 @@ Only include actions when you have actually generated a complete draft. For gene
           success_url: `${returnOrigin}/portal/${input.token}?payment_returned=1`,
           cancel_url: `${returnOrigin}/portal/${input.token}`,
           allow_promotion_codes: true,
-        });
+        }, { stripeAccount: stripeAccountId });
                 return { checkoutUrl: session.url };
       }),
 
@@ -4257,10 +5460,503 @@ Only include actions when you have actually generated a complete draft. For gene
       }),
   }),
 
+  // ── Migration / data import — the switching moat ─────────────────────────────
+  migration: router({
+    /**
+     * Full workspace export: every business table as one JSON payload, owner-scoped,
+     * capped at EXPORT_ROW_CAP rows per table with an honest truncated flag.
+     * Credential material (password hashes, tokens, API keys, secrets) is never
+     * exported — sensitive keys are redacted server-side before the row leaves.
+     */
+    exportAll: protectedProcedure
+      .query(async ({ ctx }) => {
+        const db = await requireDb();
+        const tables: Record<string, { rows: Record<string, unknown>[]; truncated: boolean }> = {};
+        for (const [key, table] of EXPORT_TABLES) {
+          const rows = await db.select().from(table as never)
+            .where(eq((table as unknown as { userId: never }).userId, ctx.user.id))
+            .limit(EXPORT_ROW_CAP + 1);
+          const truncated = rows.length > EXPORT_ROW_CAP;
+          tables[key] = {
+            rows: rows.slice(0, EXPORT_ROW_CAP).map((row: Record<string, unknown>) => redactSensitive(row)),
+            truncated,
+          };
+        }
+        const [owner] = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "workspace.exported", entityType: "workspace", entityId: 0,
+          details: JSON.stringify({ tables: Object.keys(tables).length }),
+        });
+        return {
+          generatedAt: new Date(),
+          rowCap: EXPORT_ROW_CAP,
+          owner: owner ? redactSensitive(owner as unknown as Record<string, unknown>) : null,
+          tables,
+        };
+      }),
+
+    /** Dry-run: parse, detect the source system, auto-map, and validate. Nothing is written. */
+    preview: protectedProcedure
+      .input(z.object({
+        csv: z.string().min(5).max(2_000_000),
+        target: z.enum(["clients", "services"]),
+        mapping: z.record(z.string(), z.number().int().min(0).max(999)).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const { headers, dataRows, detection } = parseImportFile(input.csv);
+        const mapping = coerceMapping(headers, input.target, input.mapping);
+        const analysis = analyzeRows(dataRows, input.target, mapping);
+
+        // Duplicate check against the owner's existing records (read-only).
+        const duplicates: { row: number; existingName: string; matchedOn: "email" | "phone" | "name" }[] = [];
+        if (input.target === "clients") {
+          const existing = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone })
+            .from(clients).where(eq(clients.userId, ctx.user.id));
+          const byEmail = new Map(existing.filter(c => c.email).map(c => [normalizeEmail(c.email!), c]));
+          const byPhone = new Map(existing.filter(c => c.phone).map(c => [normalizePhoneDigits(c.phone!), c]));
+          for (const item of analysis.valid) {
+            const record = item.record as ExtractedClientRow;
+            if (record.email && byEmail.has(record.email)) {
+              duplicates.push({ row: item.row, existingName: byEmail.get(record.email)!.name, matchedOn: "email" });
+              continue;
+            }
+            const digits = normalizePhoneDigits(record.phone);
+            if (!record.email && digits && byPhone.has(digits)) {
+              duplicates.push({ row: item.row, existingName: byPhone.get(digits)!.name, matchedOn: "phone" });
+            }
+          }
+        } else {
+          const existing = await db.select({ id: priceBookItems.id, name: priceBookItems.name })
+            .from(priceBookItems).where(eq(priceBookItems.userId, ctx.user.id));
+          const byName = new Map(existing.map(s => [s.name.toLowerCase(), s]));
+          for (const item of analysis.valid) {
+            const record = item.record as ExtractedServiceRow;
+            if (byName.has(record.name.toLowerCase())) {
+              duplicates.push({ row: item.row, existingName: byName.get(record.name.toLowerCase())!.name, matchedOn: "name" });
+            }
+          }
+        }
+
+        return {
+          source: detection.source,
+          sourceLabel: detection.label,
+          headers,
+          mapping,
+          totalRows: dataRows.length,
+          validRows: analysis.valid.length,
+          issueCount: analysis.issues.length,
+          issues: analysis.issues.slice(0, 50),
+          duplicateCount: duplicates.length,
+          duplicates: duplicates.slice(0, 50),
+          sample: analysis.valid.slice(0, 5).map(v => v.record),
+        };
+      }),
+
+    /** Commit the import. Re-parses and re-validates everything server-side — the preview is never trusted. */
+    commit: protectedProcedure
+      .input(z.object({
+        csv: z.string().min(5).max(2_000_000),
+        target: z.enum(["clients", "services"]),
+        mapping: z.record(z.string(), z.number().int().min(0).max(999)),
+        duplicateMode: z.enum(["skip", "update", "create"]).default("skip"),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const { headers, dataRows, detection } = parseImportFile(input.csv);
+        const mapping = coerceMapping(headers, input.target, input.mapping);
+        const analysis = analyzeRows(dataRows, input.target, mapping);
+
+        let created = 0, updated = 0, skipped = 0;
+        const failed = analysis.issues.slice(0, 50);
+        const skippedReasons = { duplicate: 0, emailConflict: 0, nothingToUpdate: 0 };
+
+        if (input.target === "clients") {
+          const existing = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, service: clients.service, notes: clients.notes })
+            .from(clients).where(eq(clients.userId, ctx.user.id));
+          const byEmail = new Map(existing.filter(c => c.email).map(c => [normalizeEmail(c.email!), c]));
+          const byPhone = new Map(existing.filter(c => c.phone).map(c => [normalizePhoneDigits(c.phone!), c]));
+          const toInsert: typeof clients.$inferInsert[] = [];
+
+          for (const item of analysis.valid) {
+            const record = item.record as ExtractedClientRow;
+            const match = record.email ? byEmail.get(record.email) : byPhone.get(normalizePhoneDigits(record.phone));
+            if (match) {
+              if (input.duplicateMode === "update") {
+                const patch: Partial<typeof clients.$inferInsert> = {};
+                if (!match.email && record.email) patch.email = record.email;
+                if (!match.phone && record.phone) patch.phone = record.phone;
+                if (!match.service && record.service) patch.service = record.service;
+                if (!match.notes && record.notes) patch.notes = record.notes;
+                if (Object.keys(patch).length > 0) {
+                  await db.update(clients).set(patch).where(and(eq(clients.id, match.id), eq(clients.userId, ctx.user.id)));
+                  updated++;
+                } else { skipped++; skippedReasons.nothingToUpdate++; }
+              } else if (input.duplicateMode === "create") {
+                if (match.email) { skipped++; skippedReasons.emailConflict++; }
+                else {
+                  // Phone-only match: a separate client with the same number is allowed.
+                  toInsert.push(clientInsertValues(ctx.user.id, record));
+                }
+              } else { skipped++; skippedReasons.duplicate++; }
+            } else {
+              toInsert.push(clientInsertValues(ctx.user.id, record));
+            }
+          }
+          for (let i = 0; i < toInsert.length; i += 500) {
+            await db.insert(clients).values(toInsert.slice(i, i + 500));
+          }
+          created = toInsert.length;
+        } else {
+          const existing = await db.select({ id: priceBookItems.id, name: priceBookItems.name })
+            .from(priceBookItems).where(eq(priceBookItems.userId, ctx.user.id));
+          const byName = new Map(existing.map(s => [s.name.toLowerCase(), s]));
+          const toInsert: typeof priceBookItems.$inferInsert[] = [];
+
+          for (const item of analysis.valid) {
+            const record = item.record as ExtractedServiceRow;
+            const match = byName.get(record.name.toLowerCase());
+            if (match) {
+              if (input.duplicateMode === "update") {
+                await db.update(priceBookItems).set({
+                  unitPrice: record.price,
+                  ...(record.description ? { description: record.description } : {}),
+                  unit: record.unit,
+                  category: record.category,
+                }).where(and(eq(priceBookItems.id, match.id), eq(priceBookItems.userId, ctx.user.id)));
+                updated++;
+              } else { skipped++; skippedReasons.duplicate++; }
+            } else {
+              toInsert.push({
+                userId: ctx.user.id,
+                name: record.name,
+                description: record.description ?? null,
+                unit: record.unit,
+                unitPrice: record.price,
+                category: record.category,
+                active: true,
+              });
+            }
+          }
+          for (let i = 0; i < toInsert.length; i += 500) {
+            await db.insert(priceBookItems).values(toInsert.slice(i, i + 500));
+          }
+          created = toInsert.length;
+        }
+
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id,
+          action: input.target === "clients" ? "import.clients" : "import.priceBook",
+          entityType: "import",
+          details: JSON.stringify({
+            source: detection.source,
+            created, updated, skipped, failed: analysis.issues.length,
+            duplicateMode: input.duplicateMode, skippedReasons,
+          }),
+        });
+
+        return { created, updated, skipped, failedCount: analysis.issues.length, failed, skippedReasons };
+      }),
+  }),
+
   // ── API Keys ──────────────────────────────────────────────────────────────────
+  // ── Live "on my way" tracking (opt-in, consent-first) ───────────────────────
+  subcontractors: router({
+    /** Zero-install subcontractor directory. Subs never create accounts; the owner keeps the roster. */
+    list: protectedProcedure
+      .query(async ({ ctx }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const rows = await db.select().from(subcontractors)
+          .where(eq(subcontractors.userId, ctx.user.id))
+          .orderBy(asc(subcontractors.name));
+        return rows;
+      }),
+    create: protectedProcedure
+      .input(z.object({
+        name: z.string().trim().min(1).max(255),
+        phone: z.string().trim().min(7).max(32),
+        trade: z.string().trim().max(64).nullable().optional(),
+        email: z.string().trim().email().max(255).nullable().optional(),
+        notes: z.string().trim().max(1000).nullable().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const phone = normalizePhoneToE164(input.phone);
+        if (!phone) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid phone number, e.g. +1 512 555 0100." });
+        const [row] = await db.insert(subcontractors).values({
+          userId: ctx.user.id, name: input.name, phone,
+          trade: input.trade ?? null, email: input.email ?? null, notes: input.notes ?? null,
+        });
+        return { id: row.insertId };
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number().int().positive(),
+        name: z.string().trim().min(1).max(255).optional(),
+        phone: z.string().trim().min(7).max(32).optional(),
+        trade: z.string().trim().max(64).nullable().optional(),
+        email: z.string().trim().email().max(255).nullable().optional(),
+        notes: z.string().trim().max(1000).nullable().optional(),
+        active: z.boolean().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const [existing] = await db.select().from(subcontractors)
+          .where(and(eq(subcontractors.id, input.id), eq(subcontractors.userId, ctx.user.id))).limit(1);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Subcontractor not found." });
+        const patch: Record<string, unknown> = {};
+        if (input.name !== undefined) patch.name = input.name;
+        if (input.phone !== undefined) {
+          const phone = normalizePhoneToE164(input.phone);
+          if (!phone) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid phone number, e.g. +1 512 555 0100." });
+          patch.phone = phone;
+        }
+        if (input.trade !== undefined) patch.trade = input.trade;
+        if (input.email !== undefined) patch.email = input.email;
+        if (input.notes !== undefined) patch.notes = input.notes;
+        if (input.active !== undefined) patch.active = input.active;
+        if (!Object.keys(patch).length) return { success: true };
+        await db.update(subcontractors).set(patch).where(and(eq(subcontractors.id, input.id), eq(subcontractors.userId, ctx.user.id)));
+        return { success: true };
+      }),
+    /** Removes the sub when unused; deactivates in place if history exists so audit trails stay intact. */
+    delete: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const [existing] = await db.select().from(subcontractors)
+          .where(and(eq(subcontractors.id, input.id), eq(subcontractors.userId, ctx.user.id))).limit(1);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Subcontractor not found." });
+        const assignments = await db.select({ id: jobSubcontractors.id }).from(jobSubcontractors)
+          .where(eq(jobSubcontractors.subId, input.id)).limit(1);
+        if (assignments.length) {
+          await db.update(subcontractors).set({ active: false })
+            .where(and(eq(subcontractors.id, input.id), eq(subcontractors.userId, ctx.user.id)));
+          await db.update(jobSubcontractors).set({ active: false, revokedAt: new Date() })
+            .where(and(eq(jobSubcontractors.subId, input.id), eq(jobSubcontractors.active, true)));
+          return { softDeleted: true };
+        }
+        await db.delete(subcontractors).where(and(eq(subcontractors.id, input.id), eq(subcontractors.userId, ctx.user.id)));
+        return { softDeleted: false };
+      }),
+
+    /** Invites a sub to a job. Creates a fresh token link; SMS is attempted when Twilio is configured, and the link is always returned so the owner can send it themselves. */
+    inviteToJob: protectedProcedure
+      .input(z.object({
+        jobId: z.number().int().positive(),
+        subId: z.number().int().positive(),
+        scopeNote: z.string().trim().max(2000).nullable().optional(),
+        shareClientContact: z.boolean().default(false),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const [job] = await db.select().from(jobs)
+          .where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+        if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found." });
+        const [sub] = await db.select().from(subcontractors)
+          .where(and(eq(subcontractors.id, input.subId), eq(subcontractors.userId, ctx.user.id))).limit(1);
+        if (!sub) throw new TRPCError({ code: "NOT_FOUND", message: "Subcontractor not found." });
+        if (!sub.active) throw new TRPCError({ code: "BAD_REQUEST", message: "This subcontractor is deactivated. Reactivate them first." });
+        // One live invitation per sub per job: any previous one is revoked.
+        await db.update(jobSubcontractors).set({ active: false, revokedAt: new Date() })
+          .where(and(eq(jobSubcontractors.jobId, input.jobId), eq(jobSubcontractors.subId, input.subId), eq(jobSubcontractors.active, true)));
+        const token = randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+        const [assignment] = await db.insert(jobSubcontractors).values({
+          userId: ctx.user.id, jobId: input.jobId, subId: input.subId,
+          scopeNote: input.scopeNote ?? null, shareClientContact: input.shareClientContact,
+          status: "invited", token, active: true, expiresAt,
+        });
+        const inviteUrl = `/sub/${token}`;
+        await db.insert(jobActivities).values({
+          userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: "subcontractor_invited",
+          message: `Subcontractor invited: ${sub.name}.`,
+          metadata: JSON.stringify({ assignmentId: assignment.insertId, subId: sub.id, sms: getSmsDeliveryStatus().configured }),
+        });
+        const [owner] = await db.select({ businessName: users.businessName }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
+        let smsDelivered = false;
+        if (getSmsDeliveryStatus().configured) {
+          const smsResult = await sendMeteredSms(db, ctx.user.id, {
+            to: sub.phone,
+            body: `${owner?.businessName || "A TrueAxis HQ business"} invited you to a job. Open your job link: ${inviteUrl}. It expires in 14 days.`,
+          });
+          smsDelivered = wasSmsAcceptedByConfiguredTwilio(smsResult);
+        }
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "subcontractor.invited", entityType: "job", entityId: input.jobId,
+          details: JSON.stringify({ subId: sub.id, assignmentId: assignment.insertId, smsDelivered }),
+        });
+        return { assignmentId: assignment.insertId, inviteUrl, smsDelivered, expiresAt };
+      }),
+
+    /** All invitations, optionally scoped to one job, with sub and job context plus note counts. */
+    listInvitations: protectedProcedure
+      .input(z.object({ jobId: z.number().int().positive().nullable().optional() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const conditions = [eq(jobSubcontractors.userId, ctx.user.id)];
+        if (input.jobId) conditions.push(eq(jobSubcontractors.jobId, input.jobId));
+        const rows = await db.select({
+          id: jobSubcontractors.id, jobId: jobSubcontractors.jobId, status: jobSubcontractors.status,
+          shareClientContact: jobSubcontractors.shareClientContact, active: jobSubcontractors.active,
+          scopeNote: jobSubcontractors.scopeNote, respondedAt: jobSubcontractors.respondedAt,
+          revokedAt: jobSubcontractors.revokedAt, expiresAt: jobSubcontractors.expiresAt,
+          createdAt: jobSubcontractors.createdAt,
+          subName: subcontractors.name, subPhone: subcontractors.phone, subTrade: subcontractors.trade,
+          jobTitle: jobs.title, jobNumber: jobs.jobNumber, jobStatus: jobs.status,
+        })
+          .from(jobSubcontractors)
+          .innerJoin(subcontractors, eq(subcontractors.id, jobSubcontractors.subId))
+          .innerJoin(jobs, eq(jobs.id, jobSubcontractors.jobId))
+          .where(and(...conditions))
+          .orderBy(desc(jobSubcontractors.createdAt));
+        const noteCounts = await db.select({ assignmentId: jobSubcontractorNotes.assignmentId, count: sql<number>`count(*)` })
+          .from(jobSubcontractorNotes)
+          .innerJoin(jobSubcontractors, eq(jobSubcontractors.id, jobSubcontractorNotes.assignmentId))
+          .where(eq(jobSubcontractors.userId, ctx.user.id))
+          .groupBy(jobSubcontractorNotes.assignmentId);
+        const noteCountMap = new Map(noteCounts.map(r => [r.assignmentId, Number(r.count)]));
+        return rows.map(r => ({ ...r, noteCount: noteCountMap.get(r.id) ?? 0 }));
+      }),
+
+    /** Rotates the token and re-attempts SMS. Works for pending and accepted invitations. */
+    resend: protectedProcedure
+      .input(z.object({ assignmentId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const [assignment] = await db.select().from(jobSubcontractors)
+          .where(and(eq(jobSubcontractors.id, input.assignmentId), eq(jobSubcontractors.userId, ctx.user.id))).limit(1);
+        if (!assignment) throw new TRPCError({ code: "NOT_FOUND", message: "Invitation not found." });
+        if (!assignment.active) throw new TRPCError({ code: "BAD_REQUEST", message: "This invitation was revoked. Invite the subcontractor to the job again." });
+        const [sub] = await db.select().from(subcontractors).where(and(eq(subcontractors.id, assignment.subId), eq(subcontractors.userId, ctx.user.id))).limit(1);
+        const [owner] = await db.select({ businessName: users.businessName }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
+        const token = randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+        await db.update(jobSubcontractors).set({ token, expiresAt }).where(eq(jobSubcontractors.id, assignment.id));
+        const inviteUrl = `/sub/${token}`;
+        let smsDelivered = false;
+        if (sub && getSmsDeliveryStatus().configured) {
+          const smsResult = await sendMeteredSms(db, ctx.user.id, {
+            to: sub.phone,
+            body: `${owner?.businessName || "A TrueAxis HQ business"} invited you to a job. Open your job link: ${inviteUrl}. It expires in 14 days.`,
+          });
+          smsDelivered = wasSmsAcceptedByConfiguredTwilio(smsResult);
+        }
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "subcontractor.invite_resent", entityType: "job", entityId: assignment.jobId,
+          details: JSON.stringify({ assignmentId: assignment.id, smsDelivered }),
+        });
+        return { inviteUrl, smsDelivered, expiresAt };
+      }),
+
+    revoke: protectedProcedure
+      .input(z.object({ assignmentId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "subcontractors");
+        const [assignment] = await db.select().from(jobSubcontractors)
+          .where(and(eq(jobSubcontractors.id, input.assignmentId), eq(jobSubcontractors.userId, ctx.user.id))).limit(1);
+        if (!assignment) throw new TRPCError({ code: "NOT_FOUND", message: "Invitation not found." });
+        if (!assignment.active) return { success: true };
+        await db.update(jobSubcontractors).set({ active: false, revokedAt: new Date() })
+          .where(eq(jobSubcontractors.id, assignment.id));
+        await db.insert(jobActivities).values({
+          userId: ctx.user.id, jobId: assignment.jobId, actor: "owner", eventType: "subcontractor_invite_revoked",
+          message: "Subcontractor job link revoked.",
+          metadata: JSON.stringify({ assignmentId: assignment.id }),
+        });
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "subcontractor.invite_revoked", entityType: "job", entityId: assignment.jobId,
+          details: JSON.stringify({ assignmentId: assignment.id }),
+        });
+        return { success: true };
+      }),
+  }),
+
+  tracking: router({
+    /** Owner explicitly starts a live tracking link for a single visit. Nothing is ever shared without this action. */
+    start: protectedProcedure
+      .input(z.object({ visitId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "liveTracking");
+        const [visit] = await db.select().from(serviceVisits)
+          .where(and(eq(serviceVisits.id, input.visitId), eq(serviceVisits.userId, ctx.user.id))).limit(1);
+        if (!visit) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
+        if (visit.status !== "scheduled" && visit.status !== "en_route") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `Live tracking can only start while a visit is scheduled or en route. Current status: ${visit.status.replaceAll("_", " ")}.` });
+        }
+        const token = randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+        await db.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
+          .where(and(eq(serviceVisitTrackLinks.visitId, visit.id), eq(serviceVisitTrackLinks.active, true)));
+        await db.insert(serviceVisitTrackLinks).values({ userId: ctx.user.id, visitId: visit.id, token, active: true, expiresAt });
+        if (visit.status === "scheduled") {
+          await db.update(serviceVisits).set({ status: "en_route" })
+            .where(and(eq(serviceVisits.id, visit.id), eq(serviceVisits.userId, ctx.user.id)));
+          await db.insert(jobActivities).values({
+            userId: ctx.user.id, jobId: visit.jobId, actor: "owner", eventType: "service_visit_status_changed",
+            message: "Service visit marked en route (owner shared live tracking).",
+            metadata: JSON.stringify({ visitId: visit.id, status: "en_route", trackingShared: true }),
+          });
+          await deliverWorkflowWebhookEvent(db, ctx.user.id, "service_visit.status_changed", { visitId: visit.id, jobId: visit.jobId, previousStatus: "scheduled", status: "en_route" });
+        }
+        await db.insert(auditLogs).values({ userId: ctx.user.id, action: "tracking.link_created", entityType: "serviceVisit", entityId: visit.id, details: JSON.stringify({ expiresAt: expiresAt.toISOString() }) });
+        return { token, trackUrl: `/track/${token}`, expiresAt };
+      }),
+    /** A field device reports its position for the active, explicitly shared tracking link. */
+    ping: protectedProcedure
+      .input(z.object({ visitId: z.number().int().positive(), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(5000).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "liveTracking");
+        const [visit] = await db.select().from(serviceVisits)
+          .where(and(eq(serviceVisits.id, input.visitId), eq(serviceVisits.userId, ctx.user.id))).limit(1);
+        if (!visit) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
+        const [link] = await db.select().from(serviceVisitTrackLinks)
+          .where(and(eq(serviceVisitTrackLinks.visitId, visit.id), eq(serviceVisitTrackLinks.active, true))).limit(1);
+        if (!link || link.revokedAt || link.expiresAt.getTime() < Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "No active tracking link for this visit." });
+        if (visit.status !== "en_route") throw new TRPCError({ code: "BAD_REQUEST", message: "Position reporting is only allowed while the visit is en route." });
+        await db.update(serviceVisitTrackLinks)
+          .set({ lastLat: input.lat, lastLng: input.lng, lastAccuracy: input.accuracy ?? null, lastPingAt: new Date() })
+          .where(eq(serviceVisitTrackLinks.id, link.id));
+        return { success: true };
+      }),
+    /** Immediately revoke the active tracking link for a visit. */
+    stop: protectedProcedure
+      .input(z.object({ visitId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "liveTracking");
+        const result = await db.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
+          .where(and(eq(serviceVisitTrackLinks.visitId, input.visitId), eq(serviceVisitTrackLinks.userId, ctx.user.id), eq(serviceVisitTrackLinks.active, true)));
+        await db.insert(auditLogs).values({ userId: ctx.user.id, action: "tracking.link_stopped", entityType: "serviceVisit", entityId: input.visitId, details: "{}" });
+        return { success: true, stopped: result[0].affectedRows > 0 };
+      }),
+    /** The current active tracking link for a visit, if one exists. */
+    active: protectedProcedure
+      .input(z.object({ visitId: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "liveTracking");
+        const [link] = await db.select().from(serviceVisitTrackLinks)
+          .where(and(eq(serviceVisitTrackLinks.visitId, input.visitId), eq(serviceVisitTrackLinks.userId, ctx.user.id), eq(serviceVisitTrackLinks.active, true))).limit(1);
+        if (!link || link.revokedAt) return null;
+        return { token: link.token, trackUrl: `/track/${link.token}`, expiresAt: link.expiresAt, lastPingAt: link.lastPingAt };
+      }),
+  }),
+
   apiKeys: router({
     list: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "restApi");
       const rows = await db.select({
         id: userApiKeys.id,
         name: userApiKeys.name,
@@ -4279,6 +5975,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .input(z.object({ name: z.string().trim().min(1).max(128) }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "restApi");
         // Generate a secure random API key
         const crypto = await import("crypto");
         const rawKey = `sk_live_${crypto.randomBytes(24).toString("hex")}`;
@@ -4299,6 +5996,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .input(z.object({ id: z.number() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "restApi");
         await db.update(userApiKeys)
           .set({ active: false })
           .where(and(eq(userApiKeys.id, input.id), eq(userApiKeys.userId, ctx.user.id)));
@@ -4517,7 +6215,403 @@ Only include actions when you have actually generated a complete draft. For gene
       }),
   }),
 
-  // ── Client Tags ───────────────────────────────────────────────────────────────
+  // ── Inventory & Purchase Orders (truck-level tracking) ───────────────────────
+  inventory: router({
+    listItems: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const [items, totals] = await Promise.all([
+        db.select().from(inventoryItems).where(eq(inventoryItems.userId, ctx.user.id)).orderBy(inventoryItems.name),
+        db.select({ itemId: inventoryMovements.itemId, total: sql<string>`COALESCE(SUM(${inventoryMovements.quantity}), 0)` })
+          .from(inventoryMovements).where(eq(inventoryMovements.userId, ctx.user.id)).groupBy(inventoryMovements.itemId),
+      ]);
+      const onHand = new Map(totals.map(row => [row.itemId, Number(row.total)]));
+      return items.map(item => ({ ...item, totalOnHand: onHand.get(item.id) ?? 0, lowStock: Number(item.reorderPoint) > 0 && (onHand.get(item.id) ?? 0) <= Number(item.reorderPoint) }));
+    }),
+
+    itemStock: protectedProcedure
+      .input(z.object({ itemId: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const rows = await db.select({ locationId: inventoryMovements.locationId, onHand: sql<string>`COALESCE(SUM(${inventoryMovements.quantity}), 0)` })
+          .from(inventoryMovements).where(and(eq(inventoryMovements.userId, ctx.user.id), eq(inventoryMovements.itemId, input.itemId)))
+          .groupBy(inventoryMovements.locationId);
+        const locations = await db.select().from(inventoryLocations).where(eq(inventoryLocations.userId, ctx.user.id));
+        const locationMap = new Map(locations.map(location => [location.id, location]));
+        return rows.map(row => ({ locationId: row.locationId, locationName: locationMap.get(row.locationId)?.name ?? "Unknown", locationType: locationMap.get(row.locationId)?.type ?? "warehouse", onHand: Number(row.onHand) }))
+          .filter(row => locationMap.has(row.locationId));
+      }),
+
+    listMovements: protectedProcedure
+      .input(z.object({ itemId: z.number().int().positive().optional() }).optional())
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const filters = [eq(inventoryMovements.userId, ctx.user.id)];
+        if (input?.itemId) filters.push(eq(inventoryMovements.itemId, input.itemId));
+        return db.select({
+          id: inventoryMovements.id, type: inventoryMovements.type, quantity: inventoryMovements.quantity,
+          note: inventoryMovements.note, createdAt: inventoryMovements.createdAt,
+          itemName: inventoryItems.name, locationName: inventoryLocations.name, locationType: inventoryLocations.type,
+        }).from(inventoryMovements)
+          .innerJoin(inventoryItems, and(eq(inventoryMovements.itemId, inventoryItems.id), eq(inventoryItems.userId, ctx.user.id)))
+          .innerJoin(inventoryLocations, and(eq(inventoryMovements.locationId, inventoryLocations.id), eq(inventoryLocations.userId, ctx.user.id)))
+          .where(and(...filters)).orderBy(desc(inventoryMovements.createdAt)).limit(100);
+      }),
+
+    createItem: protectedProcedure
+      .input(z.object({ name: safeString(255), sku: safeOptionalString(64), unit: safeOptionalString(16), unitCost: z.number().min(0).max(1_000_000).default(0), unitPrice: z.number().min(0).max(1_000_000).default(0), reorderPoint: z.number().min(0).max(1_000_000).default(0) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        try {
+          const [result] = await db.insert(inventoryItems).values({ userId: ctx.user.id, name: input.name, sku: input.sku || null, unit: input.unit || "each", unitCost: String(input.unitCost), unitPrice: String(input.unitPrice), reorderPoint: String(input.reorderPoint) });
+          return { id: Number(result.insertId) };
+        } catch (error) {
+          if (error instanceof Error && /Duplicate entry/.test(error.message)) throw new TRPCError({ code: "BAD_REQUEST", message: "An item with that SKU already exists." });
+          throw error;
+        }
+      }),
+
+    updateItem: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), name: safeOptionalString(255), sku: safeOptionalString(64), unit: safeOptionalString(16), unitCost: z.number().min(0).max(1_000_000).optional(), unitPrice: z.number().min(0).max(1_000_000).optional(), reorderPoint: z.number().min(0).max(1_000_000).optional(), active: z.boolean().optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const updates: Record<string, unknown> = {};
+        if (input.name !== undefined) updates.name = input.name;
+        if (input.sku !== undefined) updates.sku = input.sku || null;
+        if (input.unit !== undefined) updates.unit = input.unit || "each";
+        if (input.unitCost !== undefined) updates.unitCost = String(input.unitCost);
+        if (input.unitPrice !== undefined) updates.unitPrice = String(input.unitPrice);
+        if (input.reorderPoint !== undefined) updates.reorderPoint = String(input.reorderPoint);
+        if (input.active !== undefined) updates.active = input.active;
+        if (Object.keys(updates).length > 0) {
+          try {
+            await db.update(inventoryItems).set(updates).where(and(eq(inventoryItems.id, input.id), eq(inventoryItems.userId, ctx.user.id)));
+          } catch (error) {
+            if (error instanceof Error && /Duplicate entry/.test(error.message)) throw new TRPCError({ code: "BAD_REQUEST", message: "An item with that SKU already exists." });
+            throw error;
+          }
+        }
+        return { success: true };
+      }),
+
+    listLocations: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      return db.select().from(inventoryLocations).where(eq(inventoryLocations.userId, ctx.user.id)).orderBy(inventoryLocations.type, inventoryLocations.name);
+    }),
+
+    createLocation: protectedProcedure
+      .input(z.object({ name: safeString(100), type: z.enum(["warehouse", "truck"]).default("warehouse") }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        try {
+          const [result] = await db.insert(inventoryLocations).values({ userId: ctx.user.id, name: input.name, type: input.type });
+          return { id: Number(result.insertId) };
+        } catch (error) {
+          if (error instanceof Error && /Duplicate entry/.test(error.message)) throw new TRPCError({ code: "BAD_REQUEST", message: "A location with that name already exists." });
+          throw error;
+        }
+      }),
+
+    updateLocation: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), name: safeOptionalString(100), active: z.boolean().optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const updates: Record<string, unknown> = {};
+        if (input.name !== undefined) updates.name = input.name;
+        if (input.active !== undefined) updates.active = input.active;
+        if (Object.keys(updates).length > 0) {
+          try {
+            await db.update(inventoryLocations).set(updates).where(and(eq(inventoryLocations.id, input.id), eq(inventoryLocations.userId, ctx.user.id)));
+          } catch (error) {
+            if (error instanceof Error && /Duplicate entry/.test(error.message)) throw new TRPCError({ code: "BAD_REQUEST", message: "A location with that name already exists." });
+            throw error;
+          }
+        }
+        return { success: true };
+      }),
+
+    receiveStock: protectedProcedure
+      .input(z.object({ itemId: z.number().int().positive(), locationId: z.number().int().positive(), quantity: z.number().positive().max(1_000_000), unitCost: z.number().min(0).max(1_000_000).optional(), note: safeOptionalString(255) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requireOwnedStockTargets(db, ctx.user.id, input.itemId, input.locationId);
+        await db.insert(inventoryMovements).values({ userId: ctx.user.id, itemId: input.itemId, locationId: input.locationId, type: "receive", quantity: String(input.quantity), note: input.note || null });
+        if (input.unitCost !== undefined) await db.update(inventoryItems).set({ unitCost: String(input.unitCost) }).where(and(eq(inventoryItems.id, input.itemId), eq(inventoryItems.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    adjustStock: protectedProcedure
+      .input(z.object({ itemId: z.number().int().positive(), locationId: z.number().int().positive(), quantity: z.number().min(-1_000_000).max(1_000_000).refine(value => value !== 0, "An adjustment must change the quantity."), note: safeString(255) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requireOwnedStockTargets(db, ctx.user.id, input.itemId, input.locationId);
+        await db.insert(inventoryMovements).values({ userId: ctx.user.id, itemId: input.itemId, locationId: input.locationId, type: "adjust", quantity: String(input.quantity), note: input.note });
+        return { success: true };
+      }),
+
+    consumeForJob: protectedProcedure
+      .input(z.object({ itemId: z.number().int().positive(), locationId: z.number().int().positive(), jobId: z.number().int().positive(), quantity: z.number().positive().max(1_000_000) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+        if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found." });
+        const [item] = await db.select({ name: inventoryItems.name, unitCost: inventoryItems.unitCost }).from(inventoryItems).where(and(eq(inventoryItems.id, input.itemId), eq(inventoryItems.userId, ctx.user.id))).limit(1);
+        if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Inventory item not found." });
+        const [location] = await db.select({ id: inventoryLocations.id }).from(inventoryLocations).where(and(eq(inventoryLocations.id, input.locationId), eq(inventoryLocations.userId, ctx.user.id))).limit(1);
+        if (!location) throw new TRPCError({ code: "NOT_FOUND", message: "Stock location not found." });
+        await db.insert(inventoryMovements).values({ userId: ctx.user.id, itemId: input.itemId, locationId: input.locationId, jobId: input.jobId, type: "consume", quantity: String(-input.quantity), unitCostAt: item.unitCost, note: `Used on job #${input.jobId}` });
+        await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: "material_used", message: `Material used from stock: ${input.quantity} ${item.name}.` });
+        return { success: true };
+      }),
+
+    listPurchaseOrders: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const [orders, lines, locations, linkedJobs] = await Promise.all([
+        db.select().from(purchaseOrders).where(eq(purchaseOrders.userId, ctx.user.id)).orderBy(desc(purchaseOrders.createdAt)).limit(100),
+        db.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.userId, ctx.user.id)),
+        db.select().from(inventoryLocations).where(eq(inventoryLocations.userId, ctx.user.id)),
+        db.select({ id: jobs.id, jobNumber: jobs.jobNumber, title: jobs.title }).from(jobs).where(eq(jobs.userId, ctx.user.id)),
+      ]);
+      const locationMap = new Map(locations.map(location => [location.id, location.name]));
+      const jobMap = new Map(linkedJobs.map(job => [job.id, job]));
+      return orders.map(order => ({ ...order, locationName: locationMap.get(order.locationId) ?? "Unknown", job: order.jobId ? jobMap.get(order.jobId) ?? null : null, items: lines.filter(line => line.purchaseOrderId === order.id) }));
+    }),
+
+    createPurchaseOrder: protectedProcedure
+      .input(z.object({ supplierName: safeString(255), locationId: z.number().int().positive(), jobId: z.number().int().positive().optional(), expectedDate: safeOptionalString(32), notes: safeOptionalString(2000), items: z.array(z.object({ inventoryItemId: z.number().int().positive().optional(), description: safeString(255), quantity: z.number().positive().max(1_000_000), unitCost: z.number().min(0).max(1_000_000).default(0) })).min(1).max(50) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [location] = await db.select({ id: inventoryLocations.id }).from(inventoryLocations).where(and(eq(inventoryLocations.id, input.locationId), eq(inventoryLocations.userId, ctx.user.id))).limit(1);
+        if (!location) throw new TRPCError({ code: "NOT_FOUND", message: "Receive-to location not found." });
+        if (input.jobId) {
+          const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+          if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found for this purchase order." });
+        }
+        const existing = await db.select({ id: purchaseOrders.id }).from(purchaseOrders).where(eq(purchaseOrders.userId, ctx.user.id));
+        const poNumber = `PO-${String(existing.length + 1).padStart(4, "0")}`;
+        const total = input.items.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
+        const values = { userId: ctx.user.id, supplierName: input.supplierName, locationId: input.locationId, jobId: input.jobId ?? null, expectedDate: input.expectedDate || null, notes: input.notes || null, totalAmount: String(total) };
+        let order: { insertId: number | bigint } | null = null;
+        let assignedNumber = poNumber;
+        for (let attempt = 0; attempt < 3 && !order; attempt++) {
+          try {
+            [order] = await db.insert(purchaseOrders).values({ ...values, poNumber: assignedNumber });
+          } catch (error) {
+            // Two drafts created at once can race on the sequential number — step forward and retry.
+            if (!(error instanceof Error) || !/Duplicate entry/.test(error.message)) throw error;
+            assignedNumber = `PO-${String(existing.length + 2 + attempt).padStart(4, "0")}`;
+          }
+        }
+        if (!order) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not assign a purchase order number. Try again." });
+        await db.insert(purchaseOrderItems).values(input.items.map(line => ({ userId: ctx.user.id, purchaseOrderId: Number(order.insertId), inventoryItemId: line.inventoryItemId ?? null, description: line.description, quantity: String(line.quantity), unitCost: String(line.unitCost) })));
+        return { id: Number(order.insertId), poNumber: assignedNumber };
+      }),
+
+    updatePurchaseOrder: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), supplierName: safeOptionalString(255), jobId: z.number().int().positive().nullable().optional(), expectedDate: safeOptionalString(32), notes: safeOptionalString(2000) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
+        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+        if (order.status !== "draft") throw new TRPCError({ code: "BAD_REQUEST", message: "Only draft purchase orders can be edited." });
+        if (input.jobId) {
+          const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+          if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found for this purchase order." });
+        }
+        const updates: Record<string, unknown> = {};
+        if (input.jobId !== undefined) updates.jobId = input.jobId;
+        if (input.supplierName !== undefined) updates.supplierName = input.supplierName;
+        if (input.expectedDate !== undefined) updates.expectedDate = input.expectedDate || null;
+        if (input.notes !== undefined) updates.notes = input.notes || null;
+        if (Object.keys(updates).length > 0) await db.update(purchaseOrders).set(updates).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    submitPurchaseOrder: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
+        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+        if (order.status !== "draft") throw new TRPCError({ code: "BAD_REQUEST", message: "Only draft purchase orders can be submitted." });
+        await db.update(purchaseOrders).set({ status: "ordered" }).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    receivePurchaseOrder: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
+        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+        if (order.status !== "ordered") throw new TRPCError({ code: "BAD_REQUEST", message: "Only ordered purchase orders can be received." });
+        const lines = await db.select().from(purchaseOrderItems).where(and(eq(purchaseOrderItems.purchaseOrderId, input.id), eq(purchaseOrderItems.userId, ctx.user.id)));
+        for (const line of lines) {
+          if (!line.inventoryItemId) continue; // freeform lines carry no stock
+          await db.insert(inventoryMovements).values({ userId: ctx.user.id, itemId: line.inventoryItemId, locationId: order.locationId, purchaseOrderId: order.id, type: "receive", quantity: String(line.quantity), note: `Received on ${order.poNumber}` });
+          await db.update(purchaseOrderItems).set({ receivedQuantity: line.quantity }).where(and(eq(purchaseOrderItems.id, line.id), eq(purchaseOrderItems.userId, ctx.user.id)));
+          if (Number(line.unitCost) > 0) {
+            await db.update(inventoryItems).set({ unitCost: line.unitCost }).where(and(eq(inventoryItems.id, line.inventoryItemId), eq(inventoryItems.userId, ctx.user.id)));
+          }
+        }
+        await db.update(purchaseOrders).set({ status: "received" }).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        if (order.jobId) {
+          // The received total now lands in this job's materials cost line.
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: order.jobId, actor: "owner", eventType: "material_received", message: `Purchase order ${order.poNumber} received ($${Number(order.totalAmount).toFixed(2)}) from ${order.supplierName}.` });
+        }
+        return { success: true };
+      }),
+
+    cancelPurchaseOrder: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
+        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+        if (order.status === "received" || order.status === "cancelled") throw new TRPCError({ code: "BAD_REQUEST", message: "Received or cancelled purchase orders cannot change." });
+        await db.update(purchaseOrders).set({ status: "cancelled" }).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        return { success: true };
+      }),
+  }),
+
+  // ── Custom report builder ───────────────────────────────────────────────────
+  reports: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "customReports");
+      return db.select().from(customReports).where(eq(customReports.userId, ctx.user.id)).orderBy(desc(customReports.updatedAt));
+    }),
+
+    create: protectedProcedure
+      .input(z.object({ name: safeString(120), config: reportConfigSchema }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "customReports");
+        const [result] = await db.insert(customReports).values({
+          userId: ctx.user.id, name: input.name,
+          dataset: input.config.dataset, metric: input.config.metric, groupBy: input.config.groupBy,
+          filters: JSON.stringify(input.config.filters),
+        });
+        return { id: Number(result.insertId) };
+      }),
+
+    update: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), name: safeOptionalString(120), config: reportConfigSchema.optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "customReports");
+        const [report] = await db.select().from(customReports).where(and(eq(customReports.id, input.id), eq(customReports.userId, ctx.user.id))).limit(1);
+        if (!report) throw new TRPCError({ code: "NOT_FOUND", message: "Report not found." });
+        const updates: Record<string, unknown> = {};
+        if (input.name !== undefined) updates.name = input.name;
+        if (input.config !== undefined) {
+          updates.dataset = input.config.dataset;
+          updates.metric = input.config.metric;
+          updates.groupBy = input.config.groupBy;
+          updates.filters = JSON.stringify(input.config.filters);
+        }
+        if (Object.keys(updates).length > 0) await db.update(customReports).set(updates).where(and(eq(customReports.id, input.id), eq(customReports.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    delete: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "customReports");
+        await db.delete(customReports).where(and(eq(customReports.id, input.id), eq(customReports.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    /** Runs a saved report. Reports are computed live — no stale snapshots. */
+    run: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "customReports");
+        const [report] = await db.select().from(customReports).where(and(eq(customReports.id, input.id), eq(customReports.userId, ctx.user.id))).limit(1);
+        if (!report) throw new TRPCError({ code: "NOT_FOUND", message: "Report not found." });
+        let filters: Record<string, unknown> = {};
+        try { filters = JSON.parse(report.filters); } catch { filters = {}; }
+        const result = await runReportConfig(db, ctx.user.id, { dataset: report.dataset, metric: report.metric, groupBy: report.groupBy, filters: filters as ReportConfig["filters"] });
+        return { id: report.id, name: report.name, dataset: report.dataset, metric: report.metric, groupBy: report.groupBy, filters, ...result };
+      }),
+
+    /** Runs an unsaved configuration from the builder, so you see it before you save. */
+    preview: protectedProcedure
+      .input(z.object({ config: reportConfigSchema }))
+      .query(async ({ ctx, input }) => await runReportConfig(await requireDb(), ctx.user.id, input.config as ReportConfig)),
+  }),
+
+  priceBook: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "priceBook");
+      return db.select().from(priceBookItems)
+        .where(eq(priceBookItems.userId, ctx.user.id))
+        .orderBy(priceBookItems.category, priceBookItems.name);
+    }),
+
+    create: protectedProcedure
+      .input(z.object({
+        name: z.string().trim().min(1).max(255),
+        description: z.string().trim().max(1024).optional(),
+        category: z.string().trim().min(1).max(64).default("service"),
+        unit: z.enum(["job", "hour", "day", "sq_ft", "linear_ft", "each", "month", "visit"]).default("job"),
+        unitPrice: z.number().min(0).max(10_000_000),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "priceBook");
+        const [row] = await db.insert(priceBookItems).values({
+          userId: ctx.user.id,
+          name: input.name,
+          description: input.description,
+          category: input.category,
+          unit: input.unit,
+          unitPrice: input.unitPrice.toFixed(2),
+        });
+        return { id: row.insertId };
+      }),
+
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number().int().positive(),
+        name: z.string().trim().min(1).max(255).optional(),
+        description: z.string().trim().max(1024).nullable(),
+        category: z.string().trim().min(1).max(64).optional(),
+        unit: z.enum(["job", "hour", "day", "sq_ft", "linear_ft", "each", "month", "visit"]).optional(),
+        unitPrice: z.number().min(0).max(10_000_000).optional(),
+        active: z.boolean().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "priceBook");
+        const updates: Record<string, unknown> = {};
+        if (input.name !== undefined) updates.name = input.name;
+        if (input.description !== undefined) updates.description = input.description ?? null;
+        if (input.category !== undefined) updates.category = input.category;
+        if (input.unit !== undefined) updates.unit = input.unit;
+        if (input.unitPrice !== undefined) updates.unitPrice = input.unitPrice.toFixed(2);
+        if (input.active !== undefined) updates.active = input.active;
+        if (!Object.keys(updates).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
+        const result = await db.update(priceBookItems).set(updates)
+          .where(and(eq(priceBookItems.id, input.id), eq(priceBookItems.userId, ctx.user.id)));
+        if (!result[0]?.affectedRows) throw new TRPCError({ code: "NOT_FOUND" });
+        return { ok: true };
+      }),
+
+    remove: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "priceBook");
+        const result = await db.delete(priceBookItems)
+          .where(and(eq(priceBookItems.id, input.id), eq(priceBookItems.userId, ctx.user.id)));
+        if (!result[0]?.affectedRows) throw new TRPCError({ code: "NOT_FOUND" });
+        return { ok: true };
+      }),
+  }),
+
   tags: router({
     listForClient: protectedProcedure
       .input(z.object({ clientId: z.number().int().positive() }))
@@ -4562,6 +6656,81 @@ Only include actions when you have actually generated a complete draft. For gene
   }),
 
   // ── Testimonials ──────────────────────────────────────────────────────────────
+  reviews: router({
+    /** Owner's review-link settings + honest delivery states + recent ask log. */
+    status: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const [settings] = await db.select().from(reviewSettings).where(eq(reviewSettings.userId, ctx.user.id)).limit(1);
+      const log = await reviewLogWithClientNames(db, ctx.user.id);
+      return {
+        settings: settings ? { reviewSiteUrl: settings.reviewSiteUrl, autoAfterCompletion: settings.autoAfterCompletion } : null,
+        smsConfigured: getSmsDeliveryStatus().configured,
+        emailConfigured: getEmailDeliveryStatus().configured,
+        recentRequests: log,
+        cooldownDays: REVIEW_REQUEST_COOLDOWN_DAYS,
+      } as const;
+    }),
+
+    saveSettings: protectedProcedure
+      .input(z.object({
+        reviewSiteUrl: z.string().trim().max(512),
+        autoAfterCompletion: z.boolean(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const check = validateReviewSiteUrl(input.reviewSiteUrl);
+        if (!check.ok || !check.url) throw new TRPCError({ code: "BAD_REQUEST", message: check.reason ?? "Invalid review link." });
+        await db.insert(reviewSettings).values({
+          userId: ctx.user.id, reviewSiteUrl: check.url, autoAfterCompletion: input.autoAfterCompletion,
+        }).onDuplicateKeyUpdate({
+          set: { reviewSiteUrl: check.url, autoAfterCompletion: input.autoAfterCompletion, updatedAt: new Date() },
+        });
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "reviews.settings.saved", entityType: "reviews", entityId: null,
+          details: JSON.stringify({ autoAfterCompletion: input.autoAfterCompletion }),
+        });
+        return { success: true } as const;
+      }),
+
+    /** One-tap ask for a specific client (optionally tied to a completed job). */
+    sendRequest: protectedProcedure
+      .input(z.object({
+        clientId: z.number().int().positive(),
+        jobId: z.number().int().positive().nullish(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [settings] = await db.select().from(reviewSettings).where(eq(reviewSettings.userId, ctx.user.id)).limit(1);
+        const check = validateReviewSiteUrl(settings?.reviewSiteUrl);
+        if (!check.ok || !check.url) throw new TRPCError({ code: "BAD_REQUEST", message: check.reason ?? "Invalid review link." });
+        const [client] = await db.select().from(clients)
+          .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+        if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        if (input.jobId) {
+          const [job] = await db.select({ id: jobs.id }).from(jobs)
+            .where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+          if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found." });
+        }
+        const result = await sendReviewRequest({
+          db, userId: ctx.user.id,
+          clientId: input.clientId, jobId: input.jobId ?? null,
+          reviewSiteUrl: check.url,
+          clientName: client.name, clientEmail: client.email, clientPhone: client.phone,
+          smsOptIn: client.smsOptIn, serviceName: client.service ?? "your recent service",
+        });
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "reviews.request.sent", entityType: "client", entityId: input.clientId,
+          details: JSON.stringify({ jobId: input.jobId ?? null, status: result.status, channel: result.channel }),
+        });
+        return result;
+      }),
+
+    listRequests: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      return { requests: await reviewLogWithClientNames(db, ctx.user.id) } as const;
+    }),
+  }),
+
   testimonials: router({
     // Owner: list all testimonials
     list: protectedProcedure.query(async ({ ctx }) => {
@@ -4886,9 +7055,9 @@ Only include actions when you have actually generated a complete draft. For gene
     // Get connection status
     status: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
-      const [token] = await db.select({ syncEnabled: googleCalendarTokens.syncEnabled, calendarId: googleCalendarTokens.calendarId, createdAt: googleCalendarTokens.createdAt })
+      const [token] = await db.select({ syncEnabled: googleCalendarTokens.syncEnabled, calendarId: googleCalendarTokens.calendarId, createdAt: googleCalendarTokens.createdAt, lastSyncedAt: googleCalendarTokens.lastSyncedAt, lastError: googleCalendarTokens.lastError, lastErrorKind: googleCalendarTokens.lastErrorKind, lastErrorAt: googleCalendarTokens.lastErrorAt })
         .from(googleCalendarTokens).where(eq(googleCalendarTokens.userId, ctx.user.id)).limit(1);
-      return { connected: !!token, syncEnabled: token?.syncEnabled ?? false, calendarId: token?.calendarId ?? null, connectedAt: token?.createdAt ?? null };
+      return { connected: !!token, syncEnabled: token?.syncEnabled ?? false, calendarId: token?.calendarId ?? null, connectedAt: token?.createdAt ?? null, lastSyncedAt: token?.lastSyncedAt ?? null, lastError: token?.lastError ?? null, lastErrorKind: token?.lastErrorKind ?? null, lastErrorAt: token?.lastErrorAt ?? null };
     }),
 
     // Get OAuth URL
@@ -4922,6 +7091,19 @@ Only include actions when you have actually generated a complete draft. For gene
       const db = await requireDb();
       await db.delete(googleCalendarTokens).where(eq(googleCalendarTokens.userId, ctx.user.id));
       return { ok: true };
+    }),
+
+    // Trigger an immediate sync for the signed-in owner; surfaces provider errors verbatim.
+    syncNow: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      const outcome = await runGoogleCalendarSyncForUser({ userId: ctx.user.id, db });
+      if (outcome.status === "synced") {
+        return { ok: true, status: "synced" as const, created: outcome.created, updated: outcome.updated, deleted: outcome.deleted };
+      }
+      if (outcome.status === "not_connected") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Google Calendar authorization is not connected." });
+      }
+      return { ok: false, status: outcome.status, message: outcome.message };
     }),
 
       // Toggle sync
@@ -4975,6 +7157,11 @@ Only include actions when you have actually generated a complete draft. For gene
         .from(recurringInvoices).where(eq(recurringInvoices.userId, uid)).limit(1);
       const hasRecurring = !!recurringRow;
 
+      // Check first automation
+      const [automationRow] = await db.select({ id: automations.id })
+        .from(automations).where(eq(automations.userId, uid)).limit(1);
+      const hasAutomation = !!automationRow;
+
       return {
         profile: profileComplete,
         client: hasClient,
@@ -4982,6 +7169,7 @@ Only include actions when you have actually generated a complete draft. For gene
         booking: bookingSetup,
         followup: hasFollowUp,
         recurring: hasRecurring,
+        automation: hasAutomation,
       };
     }),
 
@@ -5025,6 +7213,116 @@ Only include actions when you have actually generated a complete draft. For gene
         if (toInsert.length) await db.insert(services).values(toInsert.map(service => ({ userId: ctx.user.id, name: service.name, description: service.description, price: "0", durationMinutes: service.durationMinutes, category: "fast_start", active: true })));
         return { added: toInsert.length, skipped: selectedServices.length - toInsert.length };
       }),
+
+    /** Reports whether sample data is currently seeded (drives the Import panel card). */
+    demoStatus: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const [row] = await db.select({ count: sql<number>`COUNT(*)` })
+        .from(clients)
+        .where(and(eq(clients.userId, ctx.user.id), like(clients.name, `${DEMO_CLIENT_PREFIX}%`)));
+      return { seeded: Number(row.count) > 0, sampleClients: Number(row.count) };
+    }),
+
+    /** One-click sample data: four prefixed clients, three jobs, four bookings,
+     *  three invoices — realistic enough to explore every dashboard, clearly
+     *  marked so it can never be mistaken for real work, and removable with a
+     *  single click. Idempotent: a second call is an honest no-op. */
+    seedDemoData: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      const uid = ctx.user.id;
+
+      const [existing] = await db.select({ id: clients.id }).from(clients)
+        .where(and(eq(clients.userId, uid), like(clients.name, `${DEMO_CLIENT_PREFIX}%`))).limit(1);
+      if (existing) return { alreadySeeded: true, clients: 0, jobs: 0, bookings: 0, invoices: 0 };
+
+      const demoClients = [
+        { name: `${DEMO_CLIENT_PREFIX}Rivera Home Remodel`, email: "sample.rivera@example.com", phone: "+15125550101", service: "Kitchen remodel", status: "active" as const },
+        { name: `${DEMO_CLIENT_PREFIX}Chen Landscaping`, email: "sample.chen@example.com", phone: "+15125550102", service: "Weekly maintenance", status: "active" as const },
+        { name: `${DEMO_CLIENT_PREFIX}Okafor Design Studio`, email: "sample.okafor@example.com", phone: "+15125550103", service: "Brand refresh", status: "active" as const },
+        { name: `${DEMO_CLIENT_PREFIX}Midtown Coffee Co.`, email: "sample.midtown@example.com", phone: "+15125550104", service: "POS installation", status: "prospect" as const },
+      ].map(client => ({ ...client, userId: uid }));
+      // Multi-row insert: mysql2 returns ONE OkPacket whose insertId is the
+      // first row's id; the rest are sequential by construction (single statement).
+      const [inserted] = await db.insert(clients).values(demoClients);
+      const firstClientId = Number((inserted as any).insertId);
+      const clientIds = demoClients.map((_, i) => firstClientId + i);
+
+      const day = (offsetDays: number) => {
+        const d = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
+        return d.toISOString().slice(0, 10);
+      };
+
+      const demoJobs = [
+        { clientId: clientIds[0], jobNumber: `${DEMO_JOB_PREFIX}1`, title: `${DEMO_CLIENT_PREFIX}Kitchen cabinet install`, status: "scheduled" as const, priority: "normal" as const, startDate: day(3), description: "Sample job — scheduled work to explore the dashboard. Remove with one click from the Import panel." },
+        { clientId: clientIds[1], jobNumber: `${DEMO_JOB_PREFIX}2`, title: `${DEMO_CLIENT_PREFIX}Weekly grounds maintenance`, status: "in_progress" as const, priority: "low" as const, startDate: day(0), description: "Sample job — in-progress work to explore the dashboard. Remove with one click from the Import panel." },
+        { clientId: clientIds[2], jobNumber: `${DEMO_JOB_PREFIX}3`, title: `${DEMO_CLIENT_PREFIX}Signage package install`, status: "completed" as const, priority: "normal" as const, startDate: day(-4), description: "Sample job — completed work to explore the dashboard. Remove with one click from the Import panel." },
+      ].map(job => ({
+        ...job, userId: uid,
+        completedAt: job.status === "completed" ? new Date() : null,
+      }));
+      await db.insert(jobs).values(demoJobs);
+
+      await db.insert(bookings).values([
+        { userId: uid, clientId: clientIds[0], clientName: demoClients[0].name, service: "Site walkthrough", date: day(2), time: "09:00", duration: 60, status: "scheduled" as const, isPublicBooking: false },
+        { userId: uid, clientId: clientIds[1], clientName: demoClients[1].name, service: "Weekly service visit", date: day(5), time: "14:00", duration: 90, status: "scheduled" as const, isPublicBooking: false },
+        { userId: uid, clientId: clientIds[2], clientName: demoClients[2].name, service: "Design review", date: day(8), time: "11:00", duration: 60, status: "scheduled" as const, isPublicBooking: false },
+        { userId: uid, clientId: clientIds[3], clientName: demoClients[3].name, service: "Estimate visit", date: day(10), time: "10:30", duration: 45, status: "scheduled" as const, isPublicBooking: false },
+      ]);
+
+      await db.insert(invoices).values([
+        { userId: uid, clientId: clientIds[0], invoiceNumber: `${DEMO_INVOICE_PREFIX}001`, clientName: demoClients[0].name, clientEmail: demoClients[0].email, service: "Kitchen remodel — deposit", amount: "2500.00", status: "sent" as const, dueDate: day(14), notes: "Sample invoice — explores your billing views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Remodel deposit", qty: 1, unitPrice: 2500 }]) },
+        { userId: uid, clientId: clientIds[1], invoiceNumber: `${DEMO_INVOICE_PREFIX}002`, clientName: demoClients[1].name, clientEmail: demoClients[1].email, service: "Monthly maintenance retainer", amount: "480.00", status: "paid" as const, dueDate: day(-2), paidAt: new Date(), notes: "Sample invoice (paid) — explores your revenue views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Weekly maintenance (4 visits)", qty: 4, unitPrice: 120 }]) },
+        { userId: uid, clientId: clientIds[2], invoiceNumber: `${DEMO_INVOICE_PREFIX}003`, clientName: demoClients[2].name, clientEmail: demoClients[2].email, service: "Brand refresh — phase 2", amount: "1200.00", status: "draft" as const, dueDate: day(21), notes: "Sample draft invoice — explores your billing views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Design phase 2", qty: 1, unitPrice: 1200 }]) },
+      ]);
+
+      await db.insert(auditLogs).values({
+        userId: uid, action: "onboarding.demo.seeded", entityType: "onboarding", entityId: 0,
+        details: JSON.stringify({ clients: 4, jobs: 3, bookings: 4, invoices: 3 }),
+      });
+      return { alreadySeeded: false, clients: 4, jobs: 3, bookings: 4, invoices: 3 };
+    }),
+
+    /** Removes every sample row this account owns — and only sample rows. Real
+     *  clients, jobs, bookings, and invoices are never matched by the prefixes. */
+    clearDemoData: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      const uid = ctx.user.id;
+
+      const sampleClients = await db.select({ id: clients.id }).from(clients)
+        .where(and(eq(clients.userId, uid), like(clients.name, `${DEMO_CLIENT_PREFIX}%`)));
+      const sampleClientIds = sampleClients.map(row => row.id);
+
+      const inSampleClients = sampleClientIds.length ? inArray(bookings.clientId, sampleClientIds) : sql`FALSE`;
+      const bookingResult = await db.delete(bookings).where(and(
+        eq(bookings.userId, uid),
+        or(like(bookings.clientName, `${DEMO_CLIENT_PREFIX}%`), inSampleClients),
+      ));
+      const bookingsDeleted = Number((bookingResult as any)[0]?.affectedRows ?? 0);
+
+      const jobResult = await db.delete(jobs).where(and(
+        eq(jobs.userId, uid),
+        or(like(jobs.jobNumber, `${DEMO_JOB_PREFIX}%`), sampleClientIds.length ? inArray(jobs.clientId, sampleClientIds) : sql`FALSE`),
+      ));
+      const jobsDeleted = Number((jobResult as any)[0]?.affectedRows ?? 0);
+
+      const invoiceResult = await db.delete(invoices).where(and(
+        eq(invoices.userId, uid),
+        or(like(invoices.clientName, `${DEMO_CLIENT_PREFIX}%`), like(invoices.invoiceNumber, `${DEMO_INVOICE_PREFIX}%`), sampleClientIds.length ? inArray(invoices.clientId, sampleClientIds) : sql`FALSE`),
+      ));
+      const invoicesDeleted = Number((invoiceResult as any)[0]?.affectedRows ?? 0);
+
+      const clientResult = await db.delete(clients).where(and(
+        eq(clients.userId, uid),
+        like(clients.name, `${DEMO_CLIENT_PREFIX}%`),
+      ));
+      const clientsDeleted = Number((clientResult as any)[0]?.affectedRows ?? 0);
+
+      await db.insert(auditLogs).values({
+        userId: uid, action: "onboarding.demo.cleared", entityType: "onboarding", entityId: 0,
+        details: JSON.stringify({ clients: clientsDeleted, jobs: jobsDeleted, bookings: bookingsDeleted, invoices: invoicesDeleted }),
+      });
+      return { clients: clientsDeleted, jobs: jobsDeleted, bookings: bookingsDeleted, invoices: invoicesDeleted };
+    }),
   }),
 
   // ── Global Search ─────────────────────────────────────────────────────────
@@ -5337,7 +7635,24 @@ Only include actions when you have actually generated a complete draft. For gene
           ));
         }
         const { declineReason: _declineReason, ...publicProposal } = row;
-        return publicProposal;
+
+        // Journey continuation for a signed proposal the client revisits: surface
+        // the linked invoice's pay link and the owner's self-booking page so the
+        // client can always reach the next step, not just at signing time.
+        let continuation: { payUrl: string | null; paid: boolean; invoiceNumber: string | null; bookingUrl: string | null } | null = null;
+        if (row.status === "signed" && row.linkedInvoiceId) {
+          const [linkedInvoice] = await db.select({
+            payLinkToken: invoices.payLinkToken,
+            status: invoices.status,
+            invoiceNumber: invoices.invoiceNumber,
+          }).from(invoices).where(eq(invoices.id, row.linkedInvoiceId)).limit(1);
+          const [owner] = await db.select({ bookingUsername: users.bookingUsername }).from(users).where(eq(users.id, row.userId)).limit(1);
+          const payUrl = linkedInvoice?.payLinkToken ? `/pay/${linkedInvoice.payLinkToken}` : null;
+          const paid = linkedInvoice?.status === "paid";
+          const bookingUrl = owner?.bookingUsername ? `/book/${owner.bookingUsername}` : null;
+          if (payUrl || bookingUrl) continuation = { payUrl, paid, invoiceNumber: linkedInvoice?.invoiceNumber ?? null, bookingUrl };
+        }
+        return { ...publicProposal, continuation };
       }),
 
     create: protectedProcedure
@@ -5514,7 +7829,7 @@ Only include actions when you have actually generated a complete draft. For gene
         const selectedLineItems = selectedPackage ? normalizeProposalLineItems(selectedPackage.lineItems) : null;
         const selectedSubtotal = selectedPackage ? getProposalPackageSubtotal(selectedPackage) : null;
         const selectedTotal = selectedSubtotal === null ? null : Math.round(selectedSubtotal * (1 + Number(row.taxRate ?? 0) / 100) * 100) / 100;
-        await db.update(proposals).set({
+        const [signatureClaim] = await db.update(proposals).set({
           status: "signed",
           signedAt: new Date(),
           signatureName: input.signatureName,
@@ -5526,12 +7841,51 @@ Only include actions when you have actually generated a complete draft. For gene
             total: String(selectedTotal),
           } : {}),
         }).where(and(eq(proposals.id, row.id), eq(proposals.token, input.token), eq(proposals.status, row.status)));
+        // Atomic claim: a concurrent signature or replay must never create a second invoice.
+        if (!signatureClaim || signatureClaim.affectedRows !== 1) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This proposal has already been signed." });
+        }
+
+        await deliverWorkflowWebhookEvent(db, row.userId, "app.proposal.signed", { proposalId: row.id, signatureName: input.signatureName, total: Number(selectedTotal ?? row.total ?? 0) });
+
+        // ── Quote-to-cash continuation ──────────────────────────────────────
+        // The signature claim owns this proposal: create the linked invoice once
+        // (with a payment token) so the client can pay immediately, and surface
+        // the owner's booking link when self-scheduling is configured.
+        let invoiceNumber: string | null = null;
+        let payUrl: string | null = null;
+        if (!row.linkedInvoiceId) {
+          const nextInvoiceNumber = generateInvoiceNumber();
+          const payToken = randomBytes(32).toString("hex");
+          const [createdInvoice] = await db.insert(invoices).values({
+            userId: row.userId,
+            clientId: row.clientId ?? null,
+            invoiceNumber: nextInvoiceNumber,
+            clientName: row.clientName,
+            clientEmail: row.clientEmail || null,
+            service: row.title,
+            amount: String(selectedTotal ?? row.total),
+            status: "draft",
+            lineItems: row.lineItems,
+            payLinkToken: payToken,
+            notes: row.notes,
+          });
+          const invoiceId = Number(createdInvoice.insertId);
+          await db.update(proposals).set({ linkedInvoiceId: invoiceId }).where(eq(proposals.id, row.id));
+          invoiceNumber = nextInvoiceNumber;
+          payUrl = `/pay/${payToken}`;
+        }
+
+        let bookingUrl: string | null = null;
+        const [owner] = await db.select({ bookingUsername: users.bookingUsername }).from(users).where(eq(users.id, row.userId)).limit(1);
+        if (owner?.bookingUsername) bookingUrl = `/book/${owner.bookingUsername}`;
+
         // Notify the owner
         notifyOwner({
           title: `Proposal Signed: ${row.title}`,
-          content: `${row.clientName} signed your proposal "${row.title}"${selectedPackage ? ` after selecting ${selectedPackage.name}` : ""} for $${(selectedTotal ?? parseFloat(String(row.total))).toLocaleString()}.`,
+          content: `${row.clientName} signed your proposal "${row.title}"${selectedPackage ? ` after selecting ${selectedPackage.name}` : ""} for $${(selectedTotal ?? parseFloat(String(row.total))).toLocaleString()}.${invoiceNumber ? ` Draft invoice ${invoiceNumber} is ready in Billing.` : ""}`,
         }).catch(() => {});
-        return { success: true, selectedPackageId: selectedPackage?.id ?? null, total: selectedTotal ?? Number(row.total) };
+        return { success: true, selectedPackageId: selectedPackage?.id ?? null, total: selectedTotal ?? Number(row.total), invoiceNumber, payUrl, bookingUrl };
       }),
 
     decline: publicProcedure
@@ -6848,7 +9202,41 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             .where(and(eq(serviceVisits.userId, input.ownerUserId), eq(serviceVisits.teamMemberId, membership.teamMemberId)))
             .orderBy(serviceVisits.scheduledStart),
         ]);
-        return { membership, assignments, visits };
+        // Owner consent boundary: a visit only accepts field positions while the owner has an active tracking link for it.
+        const activeLinks = await db.select({ visitId: serviceVisitTrackLinks.visitId })
+          .from(serviceVisitTrackLinks)
+          .where(and(eq(serviceVisitTrackLinks.userId, input.ownerUserId), eq(serviceVisitTrackLinks.active, true)));
+        const trackedVisitIds = new Set(activeLinks.map(l => l.visitId));
+        return { membership, assignments, visits: visits.map(visit => ({ ...visit, trackingActive: trackedVisitIds.has(visit.id) })) };
+      }),
+
+    /** Field device reports its position for a visit — only while the OWNER explicitly started a live tracking link for it and the visit is en route. */
+    reportVisitPosition: staffProcedure
+      .input(z.object({
+        ownerUserId: z.number().int().positive(),
+        visitId: z.number().int().positive(),
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        accuracy: z.number().min(0).max(5000).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const membership = await requireActiveStaffMembership(db, ctx.user.id, input.ownerUserId);
+        const [visit] = await db.select({ id: serviceVisits.id, teamMemberId: serviceVisits.teamMemberId, status: serviceVisits.status })
+          .from(serviceVisits)
+          .where(and(eq(serviceVisits.id, input.visitId), eq(serviceVisits.userId, input.ownerUserId))).limit(1);
+        if (!visit || visit.teamMemberId !== membership.teamMemberId) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
+        if (visit.status !== "en_route") throw new TRPCError({ code: "BAD_REQUEST", message: "Positions are only accepted while the visit is en route." });
+        const [link] = await db.select({ id: serviceVisitTrackLinks.id })
+          .from(serviceVisitTrackLinks)
+          .where(and(eq(serviceVisitTrackLinks.visitId, input.visitId), eq(serviceVisitTrackLinks.userId, input.ownerUserId), eq(serviceVisitTrackLinks.active, true)))
+          .limit(1);
+        // Fail closed: no owner-started link, no position is ever stored.
+        if (!link) throw new TRPCError({ code: "BAD_REQUEST", message: "The owner has not started live tracking for this visit." });
+        await db.update(serviceVisitTrackLinks)
+          .set({ lastLat: input.lat, lastLng: input.lng, lastAccuracy: input.accuracy ?? null, lastPingAt: new Date() })
+          .where(eq(serviceVisitTrackLinks.id, link.id));
+        return { success: true };
       }),
 
     updateAssignmentStatus: staffProcedure
@@ -7195,6 +9583,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         scheduledEnd: serviceVisits.scheduledEnd,
         status: serviceVisits.status,
         siteLabel: serviceVisits.siteLabel,
+        routeOrder: serviceVisits.routeOrder,
         dispatchNote: serviceVisits.dispatchNote,
         clientVisible: serviceVisits.clientVisible,
         clientUpdate: serviceVisits.clientUpdate,
@@ -7208,11 +9597,169 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         db.select({ teamMemberId: staffAvailabilityBlocks.teamMemberId, startsAt: staffAvailabilityBlocks.startsAt, endsAt: staffAvailabilityBlocks.endsAt })
           .from(staffAvailabilityBlocks).where(eq(staffAvailabilityBlocks.userId, ctx.user.id)),
       ]);
-      return visits.map(visit => ({
-        ...visit,
-        availabilityConflict: visit.status !== "cancelled" && visit.teamMemberId !== null && availabilityBlocks.some(block => block.teamMemberId === visit.teamMemberId && block.startsAt < visit.scheduledEnd && block.endsAt > visit.scheduledStart),
-      }));
+      const [activeLinks] = await Promise.all([
+        db.select({ visitId: serviceVisitTrackLinks.visitId, token: serviceVisitTrackLinks.token, expiresAt: serviceVisitTrackLinks.expiresAt })
+          .from(serviceVisitTrackLinks)
+          .where(and(eq(serviceVisitTrackLinks.userId, ctx.user.id), eq(serviceVisitTrackLinks.active, true))),
+      ]).then(r => r);
+      const linksByVisit = new Map(activeLinks.map(l => [l.visitId, l]));
+      return visits.map(visit => {
+        const link = linksByVisit.get(visit.id);
+        const trackingActive = !!link && link.expiresAt.getTime() > Date.now();
+        return {
+          ...visit,
+          availabilityConflict: visit.status !== "cancelled" && visit.teamMemberId !== null && availabilityBlocks.some(block => block.teamMemberId === visit.teamMemberId && block.startsAt < visit.scheduledEnd && block.endsAt > visit.scheduledStart),
+          trackingActive,
+          trackingUrl: trackingActive ? `/track/${link!.token}` : null,
+          trackingExpiresAt: trackingActive ? link!.expiresAt : null,
+        };
+      });
     }),
+
+    /**
+     * Resolves dispatch site labels to coordinates on explicit owner action.
+     * Cache-first; uncached labels hit the free Nominatim service (throttled,
+     * keyless). Nothing is geocoded unless the owner asks for this day.
+     */
+    geocodeSites: protectedProcedure
+      .input(z.object({ labels: z.array(z.string()).min(1).max(GEOCODE_BATCH_LIMIT) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "routeOptimizer");
+        const normalized = new Map<string, string>();
+        for (const label of input.labels) {
+          const key = normalizeGeocodeLabel(label);
+          if (key) normalized.set(key, label);
+        }
+        if (normalized.size === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "No resolvable site labels provided." });
+        const keys = Array.from(normalized.keys());
+        const cached = await db.select().from(geocodeCache)
+          .where(and(eq(geocodeCache.userId, ctx.user.id), inArray(geocodeCache.labelKey, keys)));
+        const byKey = new Map(cached.map(entry => [entry.labelKey, entry]));
+        const results: Array<{ label: string; status: "resolved" | "not_found" | "unavailable"; lat?: number; lng?: number; source?: string }> = [];
+        let serviceDegraded = false;
+        for (const key of keys) {
+          const original = normalized.get(key)!;
+          const hit = byKey.get(key);
+          if (hit) {
+            results.push({ label: original, status: "resolved", lat: hit.lat, lng: hit.lng, source: hit.source });
+            continue;
+          }
+          const outcome = await geocodeLabelWithNominatim(original);
+          if (outcome.status === "resolved") {
+            await db.insert(geocodeCache).values({ userId: ctx.user.id, labelKey: key, lat: outcome.lat, lng: outcome.lng, source: "nominatim" })
+              .onDuplicateKeyUpdate({ set: { lat: outcome.lat, lng: outcome.lng, source: "nominatim" } });
+            results.push({ label: original, status: "resolved", lat: outcome.lat, lng: outcome.lng, source: "nominatim" });
+          } else if (outcome.status === "not_found") {
+            results.push({ label: original, status: "not_found" });
+          } else {
+            serviceDegraded = true;
+            results.push({ label: original, status: "unavailable" });
+          }
+        }
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "dispatch.geocode_sites", entityType: "dispatch", entityId: 0,
+          details: JSON.stringify({ requested: keys.length, resolved: results.filter(r => r.status === "resolved").length, degraded: serviceDegraded }),
+        });
+        return { results, serviceDegraded };
+      }),
+
+    /**
+     * Persists the owner-approved private stop order for a set of visits.
+     * Planning data only: this never dispatches, notifies, or changes any
+     * client-facing field. Every visit must belong to the owner.
+     */
+    setRouteOrder: protectedProcedure
+      .input(z.object({
+        visitIds: z.array(z.number().int().positive()).min(1).max(12),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "routeOptimizer");
+        if (new Set(input.visitIds).size !== input.visitIds.length) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Each visit may appear only once in the stop order." });
+        }
+        const owned = await db.select({ id: serviceVisits.id }).from(serviceVisits)
+          .where(and(eq(serviceVisits.userId, ctx.user.id), inArray(serviceVisits.id, input.visitIds)));
+        if (owned.length !== input.visitIds.length) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "One or more visits do not belong to this workspace." });
+        }
+        for (let index = 0; index < input.visitIds.length; index += 1) {
+          await db.update(serviceVisits).set({ routeOrder: index + 1 }).where(and(eq(serviceVisits.id, input.visitIds[index]), eq(serviceVisits.userId, ctx.user.id)));
+        }
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "dispatch.route_order_saved", entityType: "dispatch", entityId: 0,
+          details: JSON.stringify({ visitIds: input.visitIds }),
+        });
+        return { saved: input.visitIds.length };
+      }),
+
+    /**
+     * Forward 14-day capacity forecast per active team member. A private
+     * planning aid: daily capacity is the member's weekly capacity averaged
+     * over five workdays, and blocked minutes come from private availability
+     * blocks. No attendance, payroll, GPS, or client-facing claims.
+     */
+    capacityForecast: protectedProcedure
+      .input(z.object({ days: z.union([z.literal(7), z.literal(14)]).default(14) }).optional())
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "capacityForecast");
+        const horizonDays = input?.days ?? 14;
+        const now = new Date();
+        const rangeStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        const rangeEnd = new Date(rangeStart.getTime() + horizonDays * 24 * 60 * 60 * 1000);
+        const [members, visits, blocks] = await Promise.all([
+          db.select().from(teamMembers).where(and(eq(teamMembers.userId, ctx.user.id), eq(teamMembers.active, true))).orderBy(teamMembers.name),
+          db.select({
+            teamMemberId: serviceVisits.teamMemberId,
+            scheduledStart: serviceVisits.scheduledStart,
+            scheduledEnd: serviceVisits.scheduledEnd,
+          }).from(serviceVisits).where(and(
+            eq(serviceVisits.userId, ctx.user.id),
+            inArray(serviceVisits.status, ["scheduled", "en_route", "in_progress"]),
+            lt(serviceVisits.scheduledStart, rangeEnd),
+            gt(serviceVisits.scheduledEnd, rangeStart),
+          )),
+          db.select({ teamMemberId: staffAvailabilityBlocks.teamMemberId, startsAt: staffAvailabilityBlocks.startsAt, endsAt: staffAvailabilityBlocks.endsAt })
+            .from(staffAvailabilityBlocks).where(and(
+              eq(staffAvailabilityBlocks.userId, ctx.user.id),
+              lt(staffAvailabilityBlocks.startsAt, rangeEnd),
+              gt(staffAvailabilityBlocks.endsAt, rangeStart),
+            )),
+        ]);
+        const days: Array<{ dateKey: string; members: Array<{
+          teamMemberId: number; name: string; color: string;
+          dailyCapacityMinutes: number; scheduledMinutes: number; blockedMinutes: number;
+          utilization: number; overCapacity: boolean;
+        }>; unassignedVisitCount: number }> = [];
+        for (let offset = 0; offset < horizonDays; offset += 1) {
+          const dayStart = new Date(rangeStart.getTime() + offset * 24 * 60 * 60 * 1000);
+          const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+          const dayMinutes = (start: Date, end: Date) =>
+            Math.max(0, Math.round((Math.min(end.getTime(), dayEnd.getTime()) - Math.max(start.getTime(), dayStart.getTime())) / 60_000));
+          days.push({
+            dateKey: dayStart.toISOString().slice(0, 10),
+            members: members.map(member => {
+              const dailyCapacityMinutes = Math.max(60, Math.round(member.weeklyCapacityMinutes / 5));
+              const scheduledMinutes = visits
+                .filter(visit => visit.teamMemberId === member.id && visit.scheduledStart < dayEnd && visit.scheduledEnd > dayStart)
+                .reduce((sum, visit) => sum + dayMinutes(visit.scheduledStart, visit.scheduledEnd), 0);
+              const blockedMinutes = blocks
+                .filter(block => block.teamMemberId === member.id && block.startsAt < dayEnd && block.endsAt > dayStart)
+                .reduce((sum, block) => sum + dayMinutes(block.startsAt, block.endsAt), 0);
+              return {
+                teamMemberId: member.id, name: member.name, color: member.color,
+                dailyCapacityMinutes, scheduledMinutes, blockedMinutes,
+                utilization: Math.min(1, scheduledMinutes / dailyCapacityMinutes),
+                overCapacity: scheduledMinutes > dailyCapacityMinutes,
+              };
+            }),
+            unassignedVisitCount: visits.filter(visit => visit.teamMemberId === null && visit.scheduledStart < dayEnd && visit.scheduledEnd > dayStart).length,
+          });
+        }
+        return { days, generatedAt: now };
+      }),
 
     listAvailabilityBlocks: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
@@ -7241,7 +9788,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const [overlap] = await db.select({ id: staffAvailabilityBlocks.id }).from(staffAvailabilityBlocks)
           .where(and(eq(staffAvailabilityBlocks.userId, ctx.user.id), eq(staffAvailabilityBlocks.teamMemberId, input.teamMemberId), lt(staffAvailabilityBlocks.startsAt, input.endsAt), gt(staffAvailabilityBlocks.endsAt, input.startsAt))).limit(1);
         if (overlap) throw new TRPCError({ code: "CONFLICT", message: "This overlaps an existing private availability block for the selected team member." });
-        const result = await db.insert(staffAvailabilityBlocks).values({ userId: ctx.user.id, teamMemberId: input.teamMemberId, startsAt: input.startsAt, endsAt: input.endsAt, reason: input.reason || null });
+        const [result] = await db.insert(staffAvailabilityBlocks).values({ userId: ctx.user.id, teamMemberId: input.teamMemberId, startsAt: input.startsAt, endsAt: input.endsAt, reason: input.reason || null });
         return { id: Number((result as any).insertId), success: true };
       }),
 
@@ -7441,6 +9988,11 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             metadata: JSON.stringify({ visitId: visit.id, status: input.status }),
           });
           await deliverWorkflowWebhookEvent(db, ctx.user.id, "service_visit.status_changed", { visitId: visit.id, jobId: visit.jobId, previousStatus: visit.status, status: input.status });
+          // Live tracking links live only while a visit is en route; leaving that state revokes them immediately.
+          if (input.status !== "en_route") {
+            await db.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
+              .where(and(eq(serviceVisitTrackLinks.visitId, visit.id), eq(serviceVisitTrackLinks.active, true)));
+          }
         }
         return { success: true };
       }),
@@ -7631,6 +10183,111 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
   }),
 
   // ── Integration Readiness ──────────────────────────────────────────────────
+  // ── SMS (Twilio, env-gated) ──────────────────────────────────────────────────
+  sms: router({
+    /** Anonymous-safe: the login page uses this to decide whether to offer the SMS tab.
+     *  Reveals only whether SMS login is configured — never numbers, plan, or usage. */
+    publicStatus: publicProcedure.query(async () => {
+      const { configured } = getSmsDeliveryStatus();
+      return { configured };
+    }),
+
+    /** Owner-facing delivery status: "console" (not configured) vs "twilio" (live). */
+    status: protectedProcedure.query(async ({ ctx }) => {
+      const { configured } = getSmsDeliveryStatus();
+      const db = await requireDb();
+      const overview = await getSmsAllowanceOverview(db, ctx.user.id, ctx.user.planId ?? null);
+      return {
+        configured,
+        mode: configured ? ("twilio" as const) : ("console" as const),
+        from: configured ? ENV.twilioFromNumber : null,
+        ...overview,
+      };
+    }),
+
+    /** Sends one test message so the owner can verify their Twilio setup end to end. */
+    sendTest: protectedProcedure
+      .input(z.object({
+        to: z.string().trim().min(7).max(32),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const to = normalizePhoneToE164(input.to);
+        if (!to) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid phone number, e.g. +1 512 555 0100." });
+        }
+        const result = await sendMeteredSms(db, ctx.user.id, {
+          to,
+          body: `TrueAxis HQ test message — SMS is working for ${to}.`,
+        }, "test");
+        if (!result.success) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: result.error ?? "Twilio rejected the message." });
+        }
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id,
+          action: "sms.test",
+          entityType: "integration",
+          details: JSON.stringify({ to, mode: result.mode, id: result.id }),
+        });
+        return { mode: result.mode, id: result.id };
+      }),
+  }),
+
+  push: router({
+    /** Public VAPID key for the browser's PushManager.subscribe(). */
+    vapidPublicKey: protectedProcedure
+      .query(async () => {
+        const keys = await getVapidKeys();
+        return { publicKey: keys?.publicKey ?? null };
+      }),
+
+    status: protectedProcedure
+      .query(async ({ ctx }) => {
+        const db = await requireDb();
+        const rows = await db.select().from(pushSubscriptions)
+          .where(eq(pushSubscriptions.userId, ctx.user.id));
+        return { subscribed: rows.length > 0, devices: rows.length };
+      }),
+
+    subscribe: protectedProcedure
+      .input(z.object({
+        endpoint: z.string().url().max(512),
+        keys: z.object({ p256dh: z.string().min(1).max(255), auth: z.string().min(1).max(255) }),
+        userAgent: z.string().max(255).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await db.insert(pushSubscriptions)
+          .values({
+            userId: ctx.user.id,
+            endpoint: input.endpoint,
+            p256dh: input.keys.p256dh,
+            auth: input.keys.auth,
+            userAgent: input.userAgent ?? null,
+          })
+          .onDuplicateKeyUpdate({
+            set: { userId: ctx.user.id, p256dh: input.keys.p256dh, auth: input.keys.auth, updatedAt: new Date() },
+          });
+        return { ok: true as const };
+      }),
+
+    unsubscribe: protectedProcedure
+      .input(z.object({ endpoint: z.string().url().max(512) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await db.delete(pushSubscriptions)
+          .where(and(eq(pushSubscriptions.endpoint, input.endpoint), eq(pushSubscriptions.userId, ctx.user.id)));
+        return { ok: true as const };
+      }),
+
+    /** Owner-visible proof it works. */
+    sendTest: protectedProcedure
+      .mutation(async ({ ctx }) => {
+        const result = await sendPushToUser(ctx.user.id, "TrueAxis HQ", "Test notification — push is working.", "/status");
+        return result;
+      }),
+  }),
+
   integrations: router({
     list: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
@@ -7655,6 +10312,51 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         };
       });
     }),
+
+    /**
+     * QBO sync demand gate. Native QuickBooks Online sync is deliberately
+     * deferred until QBO_SYNC_DEMAND_THRESHOLD paying companies ask; this
+     * registers this company's request (idempotent — one request per company)
+     * with the plan at request time snapshotted so "paying" is measurable.
+     * QuickBooks-format CSV export works today, no request needed.
+     */
+    requestQuickBooksSync: protectedProcedure
+      .mutation(async ({ ctx }) => {
+        const db = await requireDb();
+        const [existing] = await db.select({ id: qboSyncRequests.id, planId: qboSyncRequests.planId, businessName: qboSyncRequests.businessName, createdAt: qboSyncRequests.createdAt })
+          .from(qboSyncRequests).where(eq(qboSyncRequests.userId, ctx.user.id)).limit(1);
+        if (existing) {
+          return { registered: true as const, alreadyRequested: true as const, requestedAt: existing.createdAt };
+        }
+        await db.insert(qboSyncRequests).values({
+          userId: ctx.user.id,
+          planId: ctx.user.planId ?? "unknown",
+          businessName: ctx.user.businessName ?? "Unknown company",
+        });
+        return { registered: true as const, alreadyRequested: false as const, requestedAt: new Date() };
+      }),
+
+    /**
+     * The honest demand counter, visible to every owner: how many companies
+     * (and how many paying ones) have asked for native QBO sync, against the
+     * published threshold. Never exposes who asked — only counts.
+     */
+    quickBooksSyncDemand: protectedProcedure
+      .query(async ({ ctx }) => {
+        const db = await requireDb();
+        const rows = await db.select({ planId: qboSyncRequests.planId }).from(qboSyncRequests);
+        const [mine] = await db.select({ id: qboSyncRequests.id, createdAt: qboSyncRequests.createdAt })
+          .from(qboSyncRequests).where(eq(qboSyncRequests.userId, ctx.user.id)).limit(1);
+        const byPlan: Record<string, number> = {};
+        for (const row of rows) byPlan[row.planId] = (byPlan[row.planId] ?? 0) + 1;
+        const payingRequests = rows.filter(row => (QBO_PAYING_PLANS as readonly string[]).includes(row.planId)).length;
+        return {
+          threshold: QBO_SYNC_DEMAND_THRESHOLD,
+          totalRequests: rows.length,
+          payingRequests,
+          myRequest: mine ? { requestedAt: mine.createdAt } : null,
+        } as const;
+      }),
 
     prepare: protectedProcedure
       .input(z.object({ provider: z.enum(INTEGRATION_PROVIDERS), configurationNote: safeOptionalString(1000) }))
@@ -7703,6 +10405,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
   webhooks: router({
     list: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "webhooks");
       const hooks = await db.select({
         id: workflowWebhooks.id,
         name: workflowWebhooks.name,
@@ -7720,6 +10423,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
 
     deliveries: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
+      await requirePlanFeature(db, ctx.user.id, "webhooks");
       return db.select({
         id: workflowWebhookDeliveries.id,
         webhookId: workflowWebhookDeliveries.webhookId,
@@ -7745,7 +10449,11 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
 
     processDue: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(25).default(10) }).optional())
-      .mutation(async ({ ctx, input }) => processDueWorkflowWebhookDeliveries(await requireDb(), ctx.user.id, input?.limit ?? 10)),
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "webhooks");
+        return processDueWorkflowWebhookDeliveries(db, ctx.user.id, input?.limit ?? 10);
+      }),
 
     create: protectedProcedure
       .input(z.object({
@@ -7755,6 +10463,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        await requirePlanFeature(db, ctx.user.id, "webhooks");
         const existing = await db.select({ id: workflowWebhooks.id }).from(workflowWebhooks).where(eq(workflowWebhooks.userId, ctx.user.id));
         if (existing.length >= 3) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "You can keep up to three webhook endpoints per workspace." });
         let endpointUrl: string;
@@ -7828,7 +10537,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           priority: jobs.priority, targetDate: jobs.targetDate, budgetAmount: jobs.budgetAmount,
           clientId: jobs.clientId, clientName: clients.name, clientEmail: clients.email,
           createdAt: jobs.createdAt, updatedAt: jobs.updatedAt,
-        }).from(jobs).innerJoin(clients, eq(jobs.clientId, clients.id)).where(and(...filters)).orderBy(desc(jobs.updatedAt));
+        }).from(jobs).innerJoin(clients, and(eq(jobs.clientId, clients.id), eq(clients.userId, ctx.user.id))).where(and(...filters)).orderBy(desc(jobs.updatedAt));
       }),
 
     get: protectedProcedure
@@ -7843,22 +10552,37 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const [invoice] = job.invoiceId ? await db.select().from(invoices).where(and(eq(invoices.id, job.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1) : [];
         const [proposal] = job.proposalId ? await db.select().from(proposals).where(and(eq(proposals.id, job.proposalId), eq(proposals.userId, ctx.user.id))).limit(1) : [];
         const [contract] = job.contractId ? await db.select().from(contracts).where(and(eq(contracts.id, job.contractId), eq(contracts.userId, ctx.user.id))).limit(1) : [];
-        const [tasks, activities, photos, entries, approvals, jobExpenses] = await Promise.all([
+        const [tasks, activities, photos, entries, approvals, jobExpenses, phases] = await Promise.all([
           db.select().from(jobTasks).where(and(eq(jobTasks.jobId, job.id), eq(jobTasks.userId, ctx.user.id))).orderBy(jobTasks.sortOrder, desc(jobTasks.createdAt)),
           db.select().from(jobActivities).where(and(eq(jobActivities.jobId, job.id), eq(jobActivities.userId, ctx.user.id))).orderBy(desc(jobActivities.createdAt)).limit(100),
           db.select().from(jobPhotos).where(and(eq(jobPhotos.jobId, job.id), eq(jobPhotos.userId, ctx.user.id))).orderBy(jobPhotos.sortOrder, desc(jobPhotos.createdAt)),
           db.select().from(timeEntries).where(and(eq(timeEntries.jobId, job.id), eq(timeEntries.userId, ctx.user.id))).orderBy(desc(timeEntries.startedAt)),
           db.select().from(clientApprovalRequests).where(and(eq(clientApprovalRequests.jobId, job.id), eq(clientApprovalRequests.userId, ctx.user.id), eq(clientApprovalRequests.clientId, job.clientId))).orderBy(desc(clientApprovalRequests.createdAt)),
           db.select().from(expenses).where(and(eq(expenses.jobId, job.id), eq(expenses.userId, ctx.user.id))).orderBy(desc(expenses.createdAt)),
+          db.select().from(jobPhases).where(and(eq(jobPhases.jobId, job.id), eq(jobPhases.userId, ctx.user.id))).orderBy(jobPhases.position, jobPhases.id),
         ]);
         const receiptCost = photos.filter(photo => photo.photoType === "receipt").reduce((sum, photo) => sum + Number(photo.lineItemAmount ?? 0), 0);
         const laborCost = entries.reduce((sum, entry) => sum + ((entry.durationMinutes ?? 0) / 60) * Number(entry.hourlyRate ?? 0), 0);
         const expenseCost = jobExpenses.reduce((sum, expense) => sum + Number(expense.amount ?? 0), 0);
         const revenue = Number(invoice?.amount ?? job.budgetAmount ?? 0);
+        // Materials: received job-linked purchase orders + stock consumed onto
+        // this job from inventory (movements via a PO are excluded — a job-linked
+        // PO's total is already counted once, and non-job stock that is later
+        // consumed lands here through its consume movement with no PO attached).
+        const [jobOrders, consumeMovements] = await Promise.all([
+          db.select({ totalAmount: purchaseOrders.totalAmount, poNumber: purchaseOrders.poNumber, supplierName: purchaseOrders.supplierName }).from(purchaseOrders)
+            .where(and(eq(purchaseOrders.jobId, job.id), eq(purchaseOrders.userId, ctx.user.id), eq(purchaseOrders.status, "received"))),
+          db.select({ quantity: inventoryMovements.quantity, unitCost: sql<string>`COALESCE(${inventoryMovements.unitCostAt}, ${inventoryItems.unitCost}, 0)`, itemName: inventoryItems.name }).from(inventoryMovements)
+            .innerJoin(inventoryItems, and(eq(inventoryItems.id, inventoryMovements.itemId), eq(inventoryItems.userId, ctx.user.id)))
+            .where(and(eq(inventoryMovements.jobId, job.id), eq(inventoryMovements.userId, ctx.user.id), eq(inventoryMovements.type, "consume"), isNull(inventoryMovements.purchaseOrderId))),
+        ]);
+        const poCost = jobOrders.reduce((sum, order) => sum + Number(order.totalAmount ?? 0), 0);
+        const stockCost = consumeMovements.reduce((sum, movement) => sum + Math.abs(Number(movement.quantity ?? 0)) * Number(movement.unitCost ?? 0), 0);
         return {
           job, client, booking: booking ?? null, invoice: invoice ?? null, proposal: proposal ?? null, contract: contract ?? null,
-          tasks, activities, photos, entries, approvals, expenses: jobExpenses,
-          financials: calculateJobCosting({ revenue, receiptCost, laborCost, expenseCost }),
+          tasks, activities, photos, entries, approvals, expenses: jobExpenses, phases,
+          materialOrders: jobOrders, materialMovements: consumeMovements,
+          financials: calculateJobCosting({ revenue, receiptCost, laborCost, expenseCost, materialCost: poCost + stockCost }),
         };
       }),
 
@@ -8013,6 +10737,9 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         await db.update(jobs).set(updates).where(and(eq(jobs.id, id), eq(jobs.userId, ctx.user.id), eq(jobs.clientId, current.clientId)));
         if (input.status && input.status !== current.status) {
           await deliverWorkflowWebhookEvent(db, ctx.user.id, "job.status_changed", { jobId: id, jobNumber: current.jobNumber, previousStatus: current.status, status: input.status });
+          if (input.status === "completed") {
+            await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.job.completed", { jobId: id, jobNumber: current.jobNumber, title: current.title });
+          }
         }
         return { success: true };
       }),
@@ -8029,11 +10756,16 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       }),
 
     updateTask: protectedProcedure
-      .input(z.object({ id: z.number().int().positive(), status: z.enum(["todo", "in_progress", "done"]).optional(), title: safeOptionalString(255), dueDate: safeOptionalString(32), clientVisible: z.boolean().optional() }))
+      .input(z.object({ id: z.number().int().positive(), status: z.enum(["todo", "in_progress", "done"]).optional(), title: safeOptionalString(255), dueDate: safeOptionalString(32), clientVisible: z.boolean().optional(), phaseId: z.number().int().positive().nullable().optional() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const [task] = await db.select().from(jobTasks).where(and(eq(jobTasks.id, input.id), eq(jobTasks.userId, ctx.user.id))).limit(1);
         if (!task) throw new TRPCError({ code: "NOT_FOUND" });
+        // A phase assignment must reference a phase of the same job and owner.
+        if (input.phaseId !== undefined && input.phaseId !== null) {
+          const [phase] = await db.select({ id: jobPhases.id }).from(jobPhases).where(and(eq(jobPhases.id, input.phaseId), eq(jobPhases.userId, ctx.user.id), eq(jobPhases.jobId, task.jobId))).limit(1);
+          if (!phase) throw new TRPCError({ code: "BAD_REQUEST", message: "That phase does not belong to this job." });
+        }
         const { id, ...inputUpdates } = input;
         const updates: Record<string, unknown> = { ...inputUpdates };
         if (input.status === "done" && task.status !== "done") updates.completedAt = new Date();
@@ -8051,14 +10783,99 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         return { success: true };
       }),
 
-    addUpdate: protectedProcedure
-      .input(z.object({ jobId: z.number().int().positive(), message: safeString(5000), visibleToClient: z.boolean().default(false) }))
+    // ─── Hybrid workflows: project phases ───────────────────────────────────
+    // Jobs without phases are day-tickets; adding phases turns the same job
+    // record into a multi-phase project. One client, one evidence trail.
+    addPhase: protectedProcedure
+      .input(z.object({ jobId: z.number().int().positive(), name: safeString(100), scheduledDate: safeOptionalString(32), notes: safeOptionalString(2000) }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
         if (!job) throw new TRPCError({ code: "NOT_FOUND" });
-        const [result] = await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: input.visibleToClient ? "client_update" : "internal_note", message: input.message, metadata: JSON.stringify({ visibleToClient: input.visibleToClient }) });
-        return { id: Number(result.insertId) };
+        const existing = await db.select({ position: jobPhases.position }).from(jobPhases).where(and(eq(jobPhases.jobId, input.jobId), eq(jobPhases.userId, ctx.user.id)));
+        const position = existing.reduce((max, phase) => Math.max(max, phase.position), 0) + 1;
+        const [result] = await db.insert(jobPhases).values({ userId: ctx.user.id, jobId: input.jobId, name: input.name, position, scheduledDate: input.scheduledDate ?? null, notes: input.notes ?? null });
+        await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: "phase_added", message: `Added project phase: ${input.name}.` });
+        return { id: Number(result.insertId), position };
+      }),
+
+    updatePhase: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), name: safeOptionalString(100), status: z.enum(["planned", "in_progress", "done"]).optional(), scheduledDate: safeOptionalString(32), notes: safeOptionalString(2000) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [phase] = await db.select().from(jobPhases).where(and(eq(jobPhases.id, input.id), eq(jobPhases.userId, ctx.user.id))).limit(1);
+        if (!phase) throw new TRPCError({ code: "NOT_FOUND" });
+        const updates: Record<string, unknown> = {};
+        if (input.name !== undefined) updates.name = input.name;
+        if (input.status !== undefined) updates.status = input.status;
+        if (input.scheduledDate !== undefined) updates.scheduledDate = input.scheduledDate ?? null;
+        if (input.notes !== undefined) updates.notes = input.notes ?? null;
+        if (Object.keys(updates).length > 0) await db.update(jobPhases).set(updates).where(and(eq(jobPhases.id, input.id), eq(jobPhases.userId, ctx.user.id)));
+        if (input.status !== undefined && input.status !== phase.status) {
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: phase.jobId, actor: "owner", eventType: "phase_status_changed", message: `Project phase “${input.name ?? phase.name}” marked ${input.status.replaceAll("_", " ")}.` });
+        }
+        return { success: true };
+      }),
+
+    deletePhase: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [phase] = await db.select({ id: jobPhases.id, jobId: jobPhases.jobId }).from(jobPhases).where(and(eq(jobPhases.id, input.id), eq(jobPhases.userId, ctx.user.id))).limit(1);
+        if (!phase) throw new TRPCError({ code: "NOT_FOUND" });
+        // Removing a phase never destroys work: its tasks are unlinked, not deleted.
+        await db.update(jobTasks).set({ phaseId: null }).where(and(eq(jobTasks.phaseId, input.id), eq(jobTasks.userId, ctx.user.id)));
+        await db.delete(jobPhases).where(and(eq(jobPhases.id, input.id), eq(jobPhases.userId, ctx.user.id)));
+        await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: phase.jobId, actor: "owner", eventType: "phase_removed", message: `Removed project phase. Its checklist items were kept and unassigned.` });
+        return { success: true };
+      }),
+
+    reorderPhases: protectedProcedure
+      .input(z.object({ jobId: z.number().int().positive(), phaseIds: z.array(z.number().int().positive()).min(1).max(50) }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+        if (!job) throw new TRPCError({ code: "NOT_FOUND" });
+        const phases = await db.select({ id: jobPhases.id }).from(jobPhases).where(and(eq(jobPhases.jobId, input.jobId), eq(jobPhases.userId, ctx.user.id)));
+        const knownIds = new Set(phases.map(phase => phase.id));
+        if (new Set(input.phaseIds).size !== input.phaseIds.length || input.phaseIds.some(id => !knownIds.has(id))) throw new TRPCError({ code: "BAD_REQUEST", message: "The phase order must list this job's phases exactly once." });
+        let position = 1;
+        for (const phaseId of input.phaseIds) {
+          await db.update(jobPhases).set({ position }).where(and(eq(jobPhases.id, phaseId), eq(jobPhases.userId, ctx.user.id)));
+          position += 1;
+        }
+        return { success: true };
+      }),
+
+    addUpdate: protectedProcedure
+      .input(z.object({ jobId: z.number().int().positive(), message: safeString(5000), visibleToClient: z.boolean().default(false), clientRequestId: z.string().min(8).max(64).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+        if (!job) throw new TRPCError({ code: "NOT_FOUND" });
+        // Idempotent replay: an offline client retrying the same queued update
+        // (e.g. the server committed but the response was lost) must never
+        // double-post. A clientRequestId matches the original row instead.
+        if (input.clientRequestId) {
+          const [existing] = await db.select({ id: jobActivities.id }).from(jobActivities)
+            .where(and(eq(jobActivities.userId, ctx.user.id), eq(jobActivities.clientRequestId, input.clientRequestId)))
+            .limit(1);
+          if (existing) return { id: Number(existing.id), replayed: true };
+        }
+        try {
+          const [result] = await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: input.visibleToClient ? "client_update" : "internal_note", message: input.message, metadata: JSON.stringify({ visibleToClient: input.visibleToClient }), clientRequestId: input.clientRequestId ?? null });
+          return { id: Number(result.insertId), replayed: false };
+        } catch (error) {
+          // Concurrent replay raced past the SELECT: the unique index makes the
+          // second insert fail — return the winner's row so both callers succeed.
+          if (input.clientRequestId && error instanceof Error && /Duplicate entry/.test(error.message)) {
+            const [existing] = await db.select({ id: jobActivities.id }).from(jobActivities)
+              .where(and(eq(jobActivities.userId, ctx.user.id), eq(jobActivities.clientRequestId, input.clientRequestId)))
+              .limit(1);
+            if (existing) return { id: Number(existing.id), replayed: true };
+          }
+          throw error;
+        }
       }),
 
     createApprovalRequest: protectedProcedure
@@ -8125,6 +10942,144 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: job.id, actor: "owner", eventType: "photo_linked", message: `Linked a ${photo.photoType === "wip" ? "work-in-progress" : photo.photoType} photo.` });
         return { success: true };
       }),
+  }),
+
+  // ── Owner action cards (next-best-actions surfaced from live data) ─────────
+  dashboard: router({
+    actionCards: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const todayKey = new Date().toISOString().slice(0, 10);
+
+      const [actionableInvoices, awaitingSignature, awaitingClientJobs, pendingApprovals, todaysBookings] = await Promise.all([
+        db.select({ id: invoices.id, clientName: invoices.clientName, amount: invoices.amount, status: invoices.status })
+          .from(invoices)
+          .where(and(eq(invoices.userId, ctx.user.id), inArray(invoices.status, ["overdue", "draft"])))
+          .orderBy(desc(invoices.amount))
+          .limit(100),
+        db.select({ id: proposals.id, title: proposals.title, clientName: proposals.clientName, validUntil: proposals.validUntil, total: proposals.total, sentAt: proposals.sentAt })
+          .from(proposals)
+          .where(and(eq(proposals.userId, ctx.user.id), inArray(proposals.status, ["sent", "viewed"])))
+          .orderBy(desc(proposals.sentAt))
+          .limit(50),
+        db.select({ id: jobs.id, title: jobs.title, client: clients.name })
+          .from(jobs)
+          .leftJoin(clients, and(eq(jobs.clientId, clients.id), eq(clients.userId, ctx.user.id)))
+          .where(and(eq(jobs.userId, ctx.user.id), eq(jobs.status, "awaiting_client")))
+          .orderBy(desc(jobs.updatedAt))
+          .limit(20),
+        db.select({ id: clientApprovalRequests.id, title: clientApprovalRequests.title })
+          .from(clientApprovalRequests)
+          .where(and(eq(clientApprovalRequests.userId, ctx.user.id), eq(clientApprovalRequests.status, "pending")))
+          .orderBy(desc(clientApprovalRequests.createdAt))
+          .limit(20),
+        db.select({ id: bookings.id, clientName: bookings.clientName, service: bookings.service, time: bookings.time })
+          .from(bookings)
+          .where(and(eq(bookings.userId, ctx.user.id), eq(bookings.status, "scheduled"), or(eq(bookings.date, todayKey), eq(bookings.date, new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })))))
+          .orderBy(bookings.time)
+          .limit(20),
+      ]);
+
+      type ActionCard = {
+        id: string;
+        priority: number;
+        title: string;
+        detail: string;
+        count: number;
+        target: ActivePanelTarget;
+      };
+      const cards: ActionCard[] = [];
+      const overdueInvoices = actionableInvoices.filter(inv => inv.status === "overdue");
+      const draftInvoices = actionableInvoices.filter(inv => inv.status === "draft");
+
+      if (overdueInvoices.length) {
+        const total = overdueInvoices.reduce((sum, inv) => sum + parseFloat(String(inv.amount ?? 0)), 0);
+        cards.push({
+          id: "overdue_invoices",
+          priority: 1,
+          title: `Collect ${overdueInvoices.length} overdue ${overdueInvoices.length === 1 ? "invoice" : "invoices"}`,
+          detail: `$${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} outstanding — top: ${overdueInvoices[0].clientName}`,
+          count: overdueInvoices.length,
+          target: "billing",
+        });
+      }
+
+      const expiring = awaitingSignature
+        .map(p => ({ proposal: p, daysLeft: daysUntilProposalExpiry(p.validUntil) }))
+        .filter(p => p.daysLeft !== null && p.daysLeft >= 0 && p.daysLeft <= 3)
+        .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
+
+      if (expiring.length) {
+        const soonest = expiring[0];
+        cards.push({
+          id: "quotes_expiring",
+          priority: 0,
+          title: `${expiring.length} ${expiring.length === 1 ? "quote expires" : "quotes expire"} within 3 days`,
+          detail: soonest.daysLeft === 0
+            ? `"${soonest.proposal.title}" for ${soonest.proposal.clientName} expires today`
+            : `"${soonest.proposal.title}" expires in ${soonest.daysLeft} ${soonest.daysLeft === 1 ? "day" : "days"}`,
+          count: expiring.length,
+          target: "proposals",
+        });
+      }
+
+      if (awaitingSignature.length) {
+        cards.push({
+          id: "awaiting_signature",
+          priority: 2,
+          title: `${awaitingSignature.length} ${awaitingSignature.length === 1 ? "proposal is" : "proposals are"} awaiting signature`,
+          detail: `Top: "${awaitingSignature[0].title}" for ${awaitingSignature[0].clientName}`,
+          count: awaitingSignature.length,
+          target: "proposals",
+        });
+      }
+
+      if (awaitingClientJobs.length) {
+        cards.push({
+          id: "jobs_awaiting_client",
+          priority: 3,
+          title: `${awaitingClientJobs.length} ${awaitingClientJobs.length === 1 ? "job" : "jobs"} waiting on client`,
+          detail: `Top: "${awaitingClientJobs[0].title}"${awaitingClientJobs[0].client ? ` — ${awaitingClientJobs[0].client}` : ""}`,
+          count: awaitingClientJobs.length,
+          target: "jobs",
+        });
+      }
+
+      if (pendingApprovals.length) {
+        cards.push({
+          id: "pending_approvals",
+          priority: 4,
+          title: `${pendingApprovals.length} pending client ${pendingApprovals.length === 1 ? "approval" : "approvals"}`,
+          detail: `Top: "${pendingApprovals[0].title}"`,
+          count: pendingApprovals.length,
+          target: "jobs",
+        });
+      }
+
+      if (draftInvoices.length) {
+        cards.push({
+          id: "draft_invoices",
+          priority: 5,
+          title: `Send ${draftInvoices.length} draft ${draftInvoices.length === 1 ? "invoice" : "invoices"}`,
+          detail: `Top: ${draftInvoices[0].clientName}`,
+          count: draftInvoices.length,
+          target: "billing",
+        });
+      }
+
+      if (todaysBookings.length) {
+        cards.push({
+          id: "todays_bookings",
+          priority: 6,
+          title: `${todaysBookings.length} ${todaysBookings.length === 1 ? "job" : "jobs"} on today's schedule`,
+          detail: `First: ${todaysBookings[0].time} — ${todaysBookings[0].clientName}`,
+          count: todaysBookings.length,
+          target: "scheduling",
+        });
+      }
+
+      cards.sort((a, b) => a.priority - b.priority);
+      return { cards: cards.slice(0, 6), generatedAt: new Date().toISOString() };
+    }),
   }),
 });
 export type AppRouter = typeof appRouter;

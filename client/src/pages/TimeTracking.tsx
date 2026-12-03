@@ -67,12 +67,17 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkInvoicing, setBulkInvoicing] = useState(false);
 
-  // Keep elapsed in sync with running entry
+  // Keep elapsed in sync with running entry. Depend on primitives, not the
+  // query object: reset only when the running entry (or its start time)
+  // actually changes, not on every background refetch.
+  const runningEntryId = runningEntry?.id ?? null;
+  const runningEntryStartedAt = runningEntry?.startedAt ?? null;
   useEffect(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
-    if (runningEntry) {
+    if (runningEntryStartedAt) {
+      const startedAt = runningEntryStartedAt;
       const update = () => {
-        setElapsed(Math.floor((Date.now() - new Date(runningEntry.startedAt).getTime()) / 1000));
+        setElapsed(Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
       };
       update();
       intervalRef.current = setInterval(update, 1000);
@@ -80,7 +85,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       setElapsed(0);
     }
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [runningEntry?.id]);
+  }, [runningEntryId, runningEntryStartedAt]);
 
   const startTimer = trpc.time.start.useMutation({
     onSuccess: () => {
@@ -244,8 +249,8 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-[#1A1A1A]">Time Tracking</h2>
-          <p className="text-sm text-[rgba(26,26,26,0.50)] mt-0.5">Track billable hours and generate invoices instantly</p>
+          <h2 className="text-xl font-bold text-[var(--foreground)]">Time Tracking</h2>
+          <p className="text-sm text-[color-mix(in oklab, var(--foreground) 50%, transparent)] mt-0.5">Track billable hours and generate invoices instantly</p>
         </div>
         <Button
           onClick={() => setShowForm(!showForm)}
@@ -258,26 +263,26 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Hours", value: totalHours + "h", icon: Clock, color: "#6366F1" },
+          { label: "Total Hours", value: totalHours + "h", icon: Clock, color: "#1b2d4f" },
           { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "#D4922A" },
-          { label: "Sessions Today", value: String(todayCount), icon: Timer, color: "#10B981" },
-          { label: "Avg Rate/hr", value: avgRate !== null ? formatCurrency(avgRate) : "—", icon: TrendingUp, color: "#FF6B6B" },
+          { label: "Sessions Today", value: String(todayCount), icon: Timer, color: "#1E6B45" },
+          { label: "Avg Rate/hr", value: avgRate !== null ? formatCurrency(avgRate) : "—", icon: TrendingUp, color: "#C0392B" },
         ].map(c => (
-          <div key={c.label} className="bg-white rounded-xl p-4 shadow-sm border border-[#DDDBD7]">
+          <div key={c.label} className="bg-white rounded-xl p-4 shadow-sm border border-[var(--border)]">
             <div className="flex items-center gap-2 mb-2">
               <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: c.color + "15" }}>
                 <c.icon className="w-4 h-4" style={{ color: c.color }} />
               </div>
             </div>
-            <p className="text-xl font-bold text-[#1A1A1A]">{c.value}</p>
-            <p className="text-xs text-[rgba(26,26,26,0.50)] mt-0.5">{c.label}</p>
+            <p className="text-xl font-bold text-[var(--foreground)]">{c.value}</p>
+            <p className="text-xs text-[color-mix(in oklab, var(--foreground) 50%, transparent)] mt-0.5">{c.label}</p>
           </div>
         ))}
       </div>
 
       {/* Live Timer */}
-      <div className="bg-white rounded-xl p-5 shadow-sm border border-[#DDDBD7]">
-        <h3 className="font-bold text-sm text-[#1A1A1A] mb-4 flex items-center gap-2">
+      <div className="bg-white rounded-xl p-5 shadow-sm border border-[var(--border)]">
+        <h3 className="font-bold text-sm text-[var(--foreground)] mb-4 flex items-center gap-2">
           <Timer className="w-4 h-4 text-[#D4922A]" />
           Live Timer
           {runningEntry && (
@@ -287,7 +292,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
           )}
         </h3>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="text-4xl font-mono font-bold text-[#1A1A1A] tabular-nums min-w-[148px]">
+          <div className="text-4xl font-mono font-bold text-[var(--foreground)] tabular-nums min-w-[148px]">
             {formatDuration(elapsed)}
           </div>
           <div className="flex-1 space-y-2 w-full">
@@ -347,8 +352,8 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               </>
             ) : (
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-[#1A1A1A]">{runningEntry.description || "Timer running…"}</p>
-                {runningEntry.clientName && <p className="text-xs text-[rgba(26,26,26,0.40)]">{runningEntry.clientName}</p>}
+                <p className="text-sm font-semibold text-[var(--foreground)]">{runningEntry.description || "Timer running…"}</p>
+                {runningEntry.clientName && <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)]">{runningEntry.clientName}</p>}
               </div>
             )}
           </div>
@@ -378,11 +383,11 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
 
       {/* Manual Entry Form */}
       {showForm && (
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-[#DDDBD7]">
-          <h3 className="font-bold text-sm text-[#1A1A1A] mb-4">Add Manual Entry</h3>
+        <div className="bg-white rounded-xl p-5 shadow-sm border border-[var(--border)]">
+          <h3 className="font-bold text-sm text-[var(--foreground)] mb-4">Add Manual Entry</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[rgba(26,26,26,0.60)] mb-1.5">Client</label>
+              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Client</label>
               <select
                 value={form.clientId}
                 onChange={e => {
@@ -401,7 +406,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[rgba(26,26,26,0.60)] mb-1.5">Job <span className="font-normal">(optional)</span></label>
+              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Job <span className="font-normal">(optional)</span></label>
               <select
                 value={form.jobId}
                 onChange={e => {
@@ -416,7 +421,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[rgba(26,26,26,0.60)] mb-1.5">Date *</label>
+              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Date *</label>
               <input
                 type="date"
                 value={form.date}
@@ -425,7 +430,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[rgba(26,26,26,0.60)] mb-1.5">Duration (hours) *</label>
+              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Duration (hours) *</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -437,7 +442,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[rgba(26,26,26,0.60)] mb-1.5">Hourly Rate ($)</label>
+              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Hourly Rate ($)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -449,7 +454,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[rgba(26,26,26,0.60)] mb-1.5">Description</label>
+              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Description</label>
               <input
                 value={form.description}
                 onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
@@ -467,7 +472,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                 onChange={e => setForm(p => ({ ...p, billable: e.target.checked }))}
                 className="w-4 h-4 accent-[#D4922A]"
               />
-              <label htmlFor="billable" className="text-sm text-[rgba(26,26,26,0.70)] cursor-pointer">Billable</label>
+              <label htmlFor="billable" className="text-sm text-[color-mix(in oklab, var(--foreground) 70%, transparent)] cursor-pointer">Billable</label>
             </div>
           </div>
           <div className="flex gap-2 mt-4">
@@ -485,12 +490,12 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       )}
 
       {/* Entries List */}
-      <div className="bg-white rounded-xl shadow-sm border border-[#DDDBD7] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#DDDBD7] flex items-center justify-between gap-3 flex-wrap">
+      <div className="bg-white rounded-xl shadow-sm border border-[var(--border)] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
-            <h3 className="font-bold text-sm text-[#1A1A1A]">Recent Entries</h3>
+            <h3 className="font-bold text-sm text-[var(--foreground)]">Recent Entries</h3>
             {(entries?.length ?? 0) > 0 && (
-              <span className="text-xs text-[rgba(26,26,26,0.40)]">{entries!.length} entries</span>
+              <span className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)]">{entries!.length} entries</span>
             )}
           </div>
           {/* Bulk action bar */}
@@ -498,7 +503,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
             <div className="flex items-center gap-2 flex-wrap">
               {selectedIds.size > 0 ? (
                 <>
-                  <span className="text-xs text-[rgba(26,26,26,0.60)]">
+                  <span className="text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">
                     {selectedIds.size} selected · {formatCurrency(selectedTotal)}
                   </span>
                   <Button
@@ -512,7 +517,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                   </Button>
                   <button
                     onClick={clearSelection}
-                    className="text-xs text-[rgba(26,26,26,0.40)] hover:text-[rgba(26,26,26,0.70)] transition-colors"
+                    className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 70%, transparent)] transition-colors"
                   >
                     Clear
                   </button>
@@ -536,8 +541,8 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
         ) : !entries || entries.length === 0 ? (
           <div className="p-10 text-center">
             <Clock className="w-10 h-10 text-white/10 mx-auto mb-3" />
-            <p className="text-sm font-semibold text-[rgba(26,26,26,0.50)]">No time entries yet</p>
-            <p className="text-xs text-[rgba(26,26,26,0.40)] mt-1">Start the timer or add a manual entry above</p>
+            <p className="text-sm font-semibold text-[color-mix(in oklab, var(--foreground) 50%, transparent)]">No time entries yet</p>
+            <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mt-1">Start the timer or add a manual entry above</p>
           </div>
         ) : (
           <div className="divide-y divide-white/5">
@@ -574,20 +579,20 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
 
                   {/* Status icon */}
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                    entry.invoiced ? "bg-green-500/15" : isRunning ? "bg-green-500/15" : "bg-[#6366F1]/10"
+                    entry.invoiced ? "bg-green-500/15" : isRunning ? "bg-green-500/15" : "bg-[#1b2d4f]/10"
                   }`}>
                     {entry.invoiced
                       ? <CheckCircle2 className="w-4 h-4 text-green-400" />
                       : isRunning
                         ? <Play className="w-4 h-4 text-green-400" />
-                        : <Clock className="w-4 h-4 text-[#6366F1]" />
+                        : <Clock className="w-4 h-4 text-[#1b2d4f]" />
                     }
                   </div>
 
                   {/* Description + client */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-semibold text-[#1A1A1A] truncate">
+                      <p className="text-sm font-semibold text-[var(--foreground)] truncate">
                         {entry.description || "Untitled session"}
                         {isRunning && <span className="ml-2 text-xs text-green-400 font-medium">● Running</span>}
                       </p>
@@ -597,15 +602,15 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[rgba(26,26,26,0.40)] mt-0.5">
+                    <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mt-0.5">
                       {entry.clientName || "No client"} · {new Date(entry.startedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                      {rate > 0 && !isRunning && <span className="ml-1 text-[rgba(26,26,26,0.30)]">· ${rate}/hr</span>}
+                      {rate > 0 && !isRunning && <span className="ml-1 text-[color-mix(in oklab, var(--foreground) 30%, transparent)]">· ${rate}/hr</span>}
                     </p>
                   </div>
 
                   {/* Duration + billable amount */}
                   <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold text-[#1A1A1A]">{isRunning ? "Running" : hours + "h"}</p>
+                    <p className="text-sm font-bold text-[var(--foreground)]">{isRunning ? "Running" : hours + "h"}</p>
                     {billableAmount !== null && !isRunning && (
                       <p className="text-xs text-green-400 font-medium">{formatCurrency(billableAmount)}</p>
                     )}
@@ -647,7 +652,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
 
       {/* Invoice generation hint */}
       {bulkEligible.length > 0 && selectedIds.size === 0 && (
-        <p className="text-xs text-[rgba(26,26,26,0.40)] text-center pb-2">
+        <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] text-center pb-2">
           Click <span className="font-semibold text-[#D4922A]">Invoice</span> on a single entry, or select multiple entries to create a consolidated invoice.
         </p>
       )}

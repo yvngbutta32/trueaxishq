@@ -13,6 +13,7 @@ import { Loader2 } from "lucide-react";
 
 // Lazy-load pages for better performance and code splitting
 const Home = lazy(() => import("./pages/Home"));
+const AssetScan = lazy(() => import("./pages/AssetScan"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Admin = lazy(() => import("./pages/Admin"));
@@ -24,6 +25,10 @@ const About = lazy(() => import("./pages/About"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Help = lazy(() => import("./pages/Help"));
+const Security = lazy(() => import("./pages/Security"));
+const Status = lazy(() => import("./pages/Status"));
+const Changelog = lazy(() => import("./pages/Changelog"));
+const Compare = lazy(() => import("./pages/Compare"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
@@ -31,6 +36,8 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ClientPortal = lazy(() => import("./pages/ClientPortal"));
 const TestimonialSubmit = lazy(() => import("./pages/TestimonialSubmit"));
+const TrackVisit = lazy(() => import("./pages/TrackVisit"));
+const SubJobPage = lazy(() => import("./pages/SubJobPage"));
 const BookingCancel = lazy(() => import("./pages/BookingCancel"));
 const ProposalSign = lazy(() => import("./pages/ProposalSign"));
 const IntakeFormPage = lazy(() => import("./pages/IntakeFormPage"));
@@ -47,7 +54,7 @@ function PageLoader() {
       aria-label="Loading page"
     >
       <div className="text-center">
-        <div className="w-12 h-12 rounded-2xl bg-[#D4922A]/10 flex items-center justify-center mx-auto mb-4">
+        <div className="w-12 h-12 rounded-lg bg-[#D4922A]/10 flex items-center justify-center mx-auto mb-4">
           <Loader2 className="w-6 h-6 text-[#D4922A] animate-spin" aria-hidden="true" />
         </div>
         <p className="text-sm font-medium text-muted-foreground">Loading…</p>
@@ -80,6 +87,7 @@ function Router() {
         <Route path="/pay/:token" component={PublicInvoicePayment} />
         <Route path="/success" component={CheckoutSuccess} />
         <Route path="/staff-access" component={StaffAccess} />
+        <Route path="/asset/:token" component={AssetScan} />
 
         {/* Authenticated user routes */}
         <Route path="/dashboard"><OwnerWorkspaceRoute><Dashboard /></OwnerWorkspaceRoute></Route>
@@ -98,6 +106,10 @@ function Router() {
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
         <Route path="/help" component={Help} />
+        <Route path="/security" component={Security} />
+        <Route path="/status" component={Status} />
+        <Route path="/changelog" component={Changelog} />
+        <Route path="/compare" component={Compare} />
         <Route path="/contact" component={Contact} />
 
         {/* Client Portal — public, token-gated */}
@@ -105,6 +117,10 @@ function Router() {
 
         {/* Testimonial submission — public, token-gated */}
         <Route path="/testimonial/:token" component={TestimonialSubmit} />
+
+        {/* Live visit tracking — public, token-gated */}
+        <Route path="/track/:token" component={TrackVisit} />
+        <Route path="/sub/:token" component={SubJobPage} />
 
         {/* Booking cancel/reschedule — public, token-gated */}
         <Route path="/booking/manage/:token" component={BookingCancel} />
@@ -133,7 +149,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="light" switchable={false}>
+      <ThemeProvider defaultTheme="light" switchable>
         <AppProvider>
           <TooltipProvider>
             {/* Accessibility: skip link */}

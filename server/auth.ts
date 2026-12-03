@@ -18,7 +18,7 @@ import { ENV } from "./_core/env";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { ForbiddenError, UnauthorizedError } from "@shared/_core/errors";
 import type { User } from "../drizzle/schema";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -29,12 +29,30 @@ const DUMMY_HASH = "$2a$12$dummyhashfortimingnormalizationXXXXXXXXXXXXXXXXXXXXXX
 
 // ─── Session token helpers ────────────────────────────────────────────────────
 
+/**
+ * Production startup guard: refuses to run with a fallback session secret.
+ * Throws only in production; development keeps its documented fallback with a warning.
+ */
+export function assertSessionSecretConfigured(): void {
+  if (ENV.isProduction && !ENV.cookieSecret) {
+    throw new Error(
+      "[Auth] JWT_SECRET is not configured. Refusing to start in production — " +
+      "session tokens would be forgeable with a known fallback secret."
+    );
+  }
+}
+
 function getSessionSecret() {
   const secret = ENV.cookieSecret;
-  if (!secret && process.env.NODE_ENV !== "production") {
+  if (!secret) {
+    if (ENV.isProduction) {
+      // Defense-in-depth: even if the startup guard is bypassed, never sign with the fallback in production.
+      throw new Error("[Auth] JWT_SECRET is not configured — refusing to sign session tokens in production.");
+    }
     console.warn("[Auth] WARNING: JWT_SECRET not set — using insecure fallback. Set JWT_SECRET in production.");
+    return new TextEncoder().encode("fallback-dev-secret-change-in-prod");
   }
-  return new TextEncoder().encode(secret || "fallback-dev-secret-change-in-prod");
+  return new TextEncoder().encode(secret);
 }
 
 export async function createSessionToken(userId: number, email: string): Promise<string> {
@@ -43,13 +61,17 @@ export async function createSessionToken(userId: number, email: string): Promise
   const expiresInMs = ONE_YEAR_MS;
   const expirationSeconds = Math.floor((issuedAt + expiresInMs) / 1000);
 
+  // Oct 8 2026: unique JWT ID per token — without it, two logins issued in the same
+  // second produce byte-identical tokens (same exp precision), and the userSessions
+  // unique tokenHash then rejects the second login with an opaque 500 (ER_DUP_ENTRY).
   return new SignJWT({ userId, email, type: "email_password" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setJti(randomBytes(16).toString("hex"))
     .setExpirationTime(expirationSeconds)
     .sign(secretKey);
 }
 
-function hashSessionToken(token: string): string {
+export function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -64,6 +86,17 @@ export async function recordSession(userId: number, token: string, req: Request)
     isActive: true,
     expiresAt: new Date(Date.now() + ONE_YEAR_MS),
   });
+}
+
+/** Revokes EVERY active session for a user — used when an Agency parent
+ *  suspends a sub-account or resets its password: the parent's decision must
+ *  stop access NOW, not at the next sign-in. */
+export async function revokeAllSessionsForUser(userId: number, reason: "admin_revoke" | "password_changed"): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(userSessions)
+    .set({ isActive: false, invalidatedAt: new Date(), invalidationReason: reason })
+    .where(and(eq(userSessions.userId, userId), eq(userSessions.isActive, true)));
 }
 
 export async function revokeSession(token: string | undefined | null, reason: "logout" | "password_changed" | "admin_revoke" = "logout"): Promise<void> {
@@ -106,6 +139,8 @@ export async function registerUser(data: {
   name: string;
   email: string;
   password: string;
+  /** Only used by the first-run bootstrap: the very first account becomes the owner. */
+  role?: "admin";
 }): Promise<User> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -130,6 +165,7 @@ export async function registerUser(data: {
     email,
     loginMethod: "email",
     passwordHash,
+    role: data.role ?? "user",
     lastSignedIn: new Date(),
   });
 
@@ -163,6 +199,10 @@ export async function loginUser(data: {
 
   const valid = await verifyPassword(data.password, user.passwordHash);
   if (!valid) throw new Error("INVALID_CREDENTIALS");
+
+  // Suspended Agency sub-accounts keep their data but cannot sign in —
+  // the parent operator decides when access resumes.
+  if (user.subSuspended === true) throw new Error("ACCOUNT_SUSPENDED");
 
   // Update lastSignedIn
   await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
