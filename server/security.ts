@@ -254,8 +254,8 @@ export function securityMiddleware(req: Request, res: Response, next: NextFuncti
   const ip = getClientIp(req);
   const now = Date.now();
   const scriptSource = process.env.NODE_ENV === "production"
-    ? "script-src 'self' 'unsafe-inline' https://js.stripe.com https://fonts.googleapis.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://fonts.googleapis.com";
+    ? "script-src 'self' 'unsafe-inline' https://js.stripe.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com";
 
   // 1. Permanent manual blocklist
   if (blocklist.has(ip)) {
@@ -275,10 +275,10 @@ export function securityMiddleware(req: Request, res: Response, next: NextFuncti
     [
       "default-src 'self'",
       scriptSource,
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https://api.stripe.com https://fonts.googleapis.com https://d2xsxph8kpxj0f.cloudfront.net https://api.manus.im https://*.manus.space https://*.manus.computer wss: ws: https:",
+      "connect-src 'self' https://api.stripe.com wss: ws: https:",
       "frame-src https://js.stripe.com https://hooks.stripe.com",
       "frame-ancestors 'self' https://*.manus.space https://*.manus.computer https://*.trueaxishq.com https://trueaxishq.com https://www.trueaxishq.com https://*.trueaxishq.com",
       "base-uri 'self'",
@@ -332,6 +332,54 @@ export function securityMiddleware(req: Request, res: Response, next: NextFuncti
   }
 
   next();
+}
+
+// ─── CSRF origin validation (defense-in-depth beyond SameSite=Lax) ──────────
+// Browser cross-site POSTs cannot attach our SameSite=Lax cookie — that is the
+// primary CSRF defense. This guard is the second layer: state-changing requests
+// to the cookie-authenticated surfaces (tRPC + uploads) are rejected when an
+// Origin header is present and does not belong to this deployment. Requests
+// WITHOUT an Origin header (curl, server-to-server, mobile apps) pass — they
+// carry no ambient browser credentials. Non-browser clients presenting a stolen
+// cookie plus a foreign Origin get blocked here even if SameSite were ever
+// weakened by a proxy or browser change.
+const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const LOCAL_ORIGIN_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+function originHostname(origin: string): string | null {
+  try { return new URL(origin).hostname; } catch { return null; }
+}
+
+export function isAllowedRequestOrigin(origin: string, req: Request): boolean {
+  // Exact configured origins first (SITE_ORIGIN e.g. https://trueaxishq.com).
+  const configured = [process.env.SITE_ORIGIN, process.env.VITE_SITE_URL]
+    .filter((v): v is string => typeof v === "string" && v.length > 0);
+  if (configured.includes(origin)) return true;
+  const host = originHostname(origin);
+  if (!host) return false;
+  // Same-origin by definition: the request's own host (SPA + API share it).
+  if (host === (req.hostname || "")) return true;
+  // Deployments behind a proxy may see a rewritten Host — allow origins whose
+  // hostname matches a configured origin's hostname (covers www/apex variants).
+  for (const cfg of configured) {
+    const cfgHost = originHostname(cfg);
+    if (cfgHost && cfgHost === host) return true;
+  }
+  // Development boots (NODE_ENV unset/non-production): localhost origins are fine.
+  if (process.env.NODE_ENV !== "production" && LOCAL_ORIGIN_HOSTS.has(host)) return true;
+  return false;
+}
+
+export function csrfOriginMiddleware(req: Request, res: Response, next: NextFunction) {
+  if (SAFE_HTTP_METHODS.has(req.method)) return next();
+  const origin = req.headers.origin;
+  if (!origin || typeof origin !== "string") return next(); // non-browser client
+  if (isAllowedRequestOrigin(origin, req)) return next();
+  const ip = getClientIp(req);
+  const details = `${req.method} ${req.path} from Origin: ${origin} | UA: ${req.headers["user-agent"] ?? "unknown"}`;
+  logSecurityEvent({ eventType: "csrf_origin_rejected", severity: "high", ip, details, userAgent: req.headers["user-agent"] });
+  recordViolation(ip, req, "cross-origin state-changing request rejected");
+  return res.status(403).json({ error: "Cross-origin request rejected." });
 }
 
 // ─── Exported log helper for use in routers ──────────────────────────────────

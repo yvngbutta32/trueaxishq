@@ -7,13 +7,15 @@ import { TRUEAXIS_LOGO_URL } from "@shared/const";
 
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { useLocation } from "wouter";
+import { Reveal } from "@/components/Reveal";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import {
   Zap, Calendar, FileText, Mail, BarChart3, Users,
   ArrowRight, CheckCircle, Star, Menu, X, Sparkles,
   TrendingUp, Brain, Activity, Target, Briefcase, Shield
-} from "lucide-react";
+, Timer, ArrowRightLeft} from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 // ─── Animated Counter ────────────────────────────────────────────────────────
 function AnimatedCounter({ end, suffix = "", duration = 2000 }: { end: number; suffix?: string; duration?: number }) {
@@ -22,21 +24,27 @@ function AnimatedCounter({ end, suffix = "", duration = 2000 }: { end: number; s
   const started = useRef(false);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    // Reduced motion: respect the OS setting and land on the final value immediately.
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setCount(end);
+      return;
+    }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && !started.current) {
         started.current = true;
         const startTime = Date.now();
-        const timer = setInterval(() => {
+        timer = setInterval(() => {
           const elapsed = Date.now() - startTime;
           const progress = Math.min(elapsed / duration, 1);
           const eased = 1 - Math.pow(1 - progress, 3);
           setCount(Math.floor(eased * end));
-          if (progress >= 1) { setCount(end); clearInterval(timer); }
+          if (progress >= 1) { setCount(end); if (timer) clearInterval(timer); }
         }, 16);
       }
     }, { threshold: 0.3 });
     if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
+    return () => { if (timer) clearInterval(timer); observer.disconnect(); };
   }, [end, duration]);
 
   return <span ref={ref} aria-label={`${end.toLocaleString()}${suffix}`}>{count.toLocaleString()}{suffix}</span>;
@@ -74,7 +82,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, [open]);
 
   if (!open) return null;
@@ -110,9 +118,9 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
               aria-required="true"
               aria-invalid={!!errors.name}
               className="form-input"
-              style={errors.name ? { borderColor: "#C85A3A" } : {}}
+              style={errors.name ? { borderColor: "#C0392B" } : {}}
             />
-            {errors.name && <p role="alert" className="text-xs mt-1" style={{ color: "#C85A3A" }}>{errors.name}</p>}
+            {errors.name && <p role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>{errors.name}</p>}
           </div>
           <div>
             <label htmlFor="ob-email" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#D4922A" }}>
@@ -128,9 +136,9 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
               aria-required="true"
               aria-invalid={!!errors.email}
               className="form-input"
-              style={errors.email ? { borderColor: "#C85A3A" } : {}}
+              style={errors.email ? { borderColor: "#C0392B" } : {}}
             />
-            {errors.email && <p role="alert" className="text-xs mt-1" style={{ color: "#C85A3A" }}>{errors.email}</p>}
+            {errors.email && <p role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>{errors.email}</p>}
           </div>
         </div>
       ),
@@ -183,20 +191,20 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
       subtitle: "Your TrueAxis HQ command center is ready.",
       content: (
         <div className="text-center py-4 space-y-5">
-          <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto" style={{ background: "rgba(232,160,32,0.12)", border: "1px solid rgba(232,160,32,0.25)" }}>
+          <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto" style={{ background: "rgba(212,146,42,0.12)", border: "1px solid rgba(212,146,42,0.25)" }}>
             <CheckCircle className="w-8 h-8" style={{ color: "#D4922A" }} />
           </div>
           <div>
-            <p className="font-bold text-lg" style={{ color: "#1A1A1A" }}>
+            <p className="font-bold text-lg" style={{ color: "var(--foreground)" }}>
               Welcome{form.name ? `, ${form.name.split(" ")[0]}` : ""}!
             </p>
-            <p className="text-sm mt-1" style={{ color: "rgba(26,26,26,0.75)" }}>
+            <p className="text-sm mt-1" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
               Create a workspace to explore your core business tools
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             {["Client CRM", "AI Scheduling", "Smart Invoices", "Client Pulse AI"].map(f => (
-              <div key={f} className="rounded p-2 text-center flex items-center justify-center gap-1.5" style={{ background: "rgba(232,160,32,0.07)", border: "1px solid rgba(232,160,32,0.15)", color: "#D4922A" }}>
+              <div key={f} className="rounded p-2 text-center flex items-center justify-center gap-1.5" style={{ background: "rgba(212,146,42,0.07)", border: "1px solid rgba(212,146,42,0.15)", color: "#D4922A" }}>
                 <CheckCircle className="w-3 h-3" />
                 {f}
               </div>
@@ -227,7 +235,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ob-title">
       <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.80)", backdropFilter: "blur(8px)" }} onClick={onClose} aria-hidden="true" />
-      <div ref={modalRef} className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl" style={{ background: "#F7F6F3", border: "1px solid rgba(232,160,32,0.20)", boxShadow: "0 32px 80px rgba(0,0,0,0.60)" }}>
+      <div ref={modalRef} className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl" style={{ background: "var(--background)", border: "1px solid rgba(212,146,42,0.20)", boxShadow: "0 32px 80px rgba(0,0,0,0.60)" }}>
         {/* Top accent line */}
         <div className="h-0.5 w-full" style={{ background: "linear-gradient(90deg, transparent, #D4922A, transparent)" }} />
 
@@ -235,20 +243,20 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
         <div className="flex items-start justify-between p-6 pb-0">
           <div>
             <div className="section-label mb-2">Step {step + 1} of {steps.length}</div>
-            <h2 id="ob-title" style={{ color: "#1A1A1A", fontSize: "1.25rem", fontWeight: 700 }}>
+            <h2 id="ob-title" style={{ color: "var(--foreground)", fontSize: "1.25rem", fontWeight: 700 }}>
               {current.title}
             </h2>
-            <p className="text-sm mt-1" style={{ color: "rgba(26,26,26,0.75)" }}>{current.subtitle}</p>
+            <p className="text-sm mt-1" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>{current.subtitle}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded" style={{ color: "rgba(26,26,26,0.35)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }} aria-label="Close">
+          <button onClick={onClose} className="p-1.5 rounded" style={{ color: "color-mix(in oklab, var(--foreground) 35%, transparent)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }} aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Progress */}
         <div className="px-6 pt-4">
-          <div className="h-1 rounded-full" style={{ background: "rgba(26,26,26,0.06)" }}>
-            <div className="h-1 rounded-full transition-all duration-500" style={{ width: `${((step + 1) / steps.length) * 100}%`, background: "linear-gradient(90deg, #D4922A, #F5C842)" }} />
+          <div className="h-1 rounded-full" style={{ background: "color-mix(in oklab, var(--foreground) 6%, transparent)" }}>
+            <div className="h-1 rounded-full transition-all duration-500" style={{ width: `${((step + 1) / steps.length) * 100}%`, background: "linear-gradient(90deg, #D4922A, #e1c07e)" }} />
           </div>
         </div>
 
@@ -335,7 +343,7 @@ function Nav({ onCTA }: { onCTA: () => void }) {
                 key={l.label}
                 onClick={() => handleLink(l.href)}
                 className="animated-underline text-sm font-medium"
-                style={{ color: scrolled ? "rgba(255,255,255,0.80)" : "rgba(26,26,26,0.65)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }}
+                style={{ color: scrolled ? "rgba(255,255,255,0.80)" : "color-mix(in oklab, var(--foreground) 65%, transparent)", background: "none", border: "none", minHeight: "auto", minWidth: "auto", padding: "0.625rem 0.25rem" }}
               >
                 {l.label}
               </button>
@@ -344,10 +352,11 @@ function Nav({ onCTA }: { onCTA: () => void }) {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-3">
+            <ThemeToggle />
             <button
               onClick={() => navigate("/login")}
               className="text-sm font-medium"
-              style={{ color: "rgba(26,26,26,0.50)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }}
+              style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)", background: "none", border: "none", minHeight: "auto", minWidth: "auto", padding: "0.625rem 0.25rem" }}
             >
               Sign In
             </button>
@@ -362,7 +371,7 @@ function Nav({ onCTA }: { onCTA: () => void }) {
             onClick={() => setMobileOpen(o => !o)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
-            style={{ color: "#1A1A1A", background: "none", border: "none" }}
+            style={{ color: "var(--foreground)", background: "none", border: "none" }}
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -373,7 +382,7 @@ function Nav({ onCTA }: { onCTA: () => void }) {
       <div
         style={{
           background: "rgba(247,246,243,0.98)",
-          borderTop: mobileOpen ? "1px solid rgba(232,160,32,0.12)" : "none",
+          borderTop: mobileOpen ? "1px solid rgba(212,146,42,0.12)" : "none",
           maxHeight: mobileOpen ? "400px" : "0",
           overflow: "hidden",
           transition: "max-height 0.28s cubic-bezier(0.4,0,0.2,1), border-top 0.28s ease",
@@ -386,12 +395,12 @@ function Nav({ onCTA }: { onCTA: () => void }) {
               key={l.label}
               onClick={() => handleLink(l.href)}
               className="text-left py-3 px-2 text-sm font-medium rounded"
-              style={{ color: "rgba(26,26,26,0.70)", background: "none", border: "none", minHeight: "auto" }}
+              style={{ color: "color-mix(in oklab, var(--foreground) 70%, transparent)", background: "none", border: "none", minHeight: "auto" }}
             >
               {l.label}
             </button>
           ))}
-          <div className="pt-3 flex flex-col gap-2" style={{ borderTop: "1px solid rgba(232,160,32,0.10)" }}>
+          <div className="pt-3 flex flex-col gap-2" style={{ borderTop: "1px solid rgba(212,146,42,0.10)" }}>
             <button onClick={() => { setMobileOpen(false); navigate("/login"); }} className="btn-ghost w-full" style={{ fontSize: "0.875rem" }}>
               Sign In
             </button>
@@ -409,34 +418,61 @@ function Nav({ onCTA }: { onCTA: () => void }) {
 function Hero({ onCTA }: { onCTA: () => void }) {
   const [, navigate] = useLocation();
 
+  // The three honest claims, presented as ledger rows — ruled lines and mono
+  // numerals instead of the icon-bubble card stack every template ships.
+  const ledgerRows = [
+    {
+      icon: Sparkles,
+      title: "One operational record",
+      detail: "Clients · Jobs · Proof · Billing · Follow-ups",
+      accent: "#175537",
+    },
+    {
+      icon: Timer,
+      title: "Operational in under an hour",
+      detail: "A guided first-hour checklist walks you from signup to your first invoice — no consultants, no implementation calls.",
+      accent: "#8a5e10",
+    },
+    {
+      icon: ArrowRightLeft,
+      title: "Switching from Jobber, Housecall Pro, or ServiceTitan?",
+      detail: "A guided import wizard brings your client list and price book over from a CSV export — you approve the preview before anything is saved. No migration fees, no sales calls, no password for your old system.",
+      accent: "#8a5e10",
+    },
+  ];
+
   return (
     <section className="trueaxis-hero relative min-h-[min(100dvh,980px)] flex items-center overflow-hidden" style={{ paddingTop: "4rem" }} aria-labelledby="hero-heading">
-      <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse 70% 60% at 78% 32%, rgba(0,168,143,0.16) 0%, transparent 68%), radial-gradient(ellipse 55% 45% at 8% 82%, rgba(255,107,107,0.10) 0%, transparent 70%)" }} />
+      {/* Ruled-paper ground — the page reads as a ledger, not a gradient poster */}
+      <div className="absolute inset-0 pointer-events-none" style={{ background: "repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in oklab, var(--foreground) 4.5%, transparent) 31px 32px)" }} />
       {/* Bottom fade */}
-      <div className="absolute bottom-0 left-0 right-0 h-40 pointer-events-none" style={{ background: "linear-gradient(to bottom, transparent, #F7F6F3)" }} />
+      <div className="absolute bottom-0 left-0 right-0 h-40 pointer-events-none" style={{ background: "linear-gradient(to bottom, transparent, var(--background))" }} />
 
       <div className="container relative z-10">
-        <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center py-12 sm:py-16 lg:py-20">
-          {/* Left — copy */}
-          <div>
-            <div className="pill-retro mb-6 inline-flex">
-              <Sparkles className="w-3 h-3" />
-              The service-business operating system
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center py-12 sm:py-16 lg:py-20">
+          {/* Left — copy, seven of twelve columns */}
+          <div className="lg:col-span-7">
+            <div className="flex items-center gap-4 mb-8">
+              <span className="h-px w-10" style={{ background: "color-mix(in oklab, var(--foreground) 30%, transparent)" }} />
+              <span className="ledger-label flex items-center gap-2">
+                <Sparkles className="w-3 h-3" style={{ color: "#8A5E10" }} />
+                The service-business operating system
+              </span>
             </div>
 
             <h1
               id="hero-heading"
-              className="mb-6"
+              className="display-type mb-6"
               style={{
-                fontWeight: 800,
-                fontSize: "clamp(2.4rem, 5vw, 3.75rem)",
-                lineHeight: 1.05,
-                letterSpacing: "-0.03em",
-                color: "#1A1A1A",
+                fontWeight: 700,
+                fontSize: "clamp(2.6rem, 5.4vw, 4.125rem)",
+                lineHeight: 1.04,
+                letterSpacing: "-0.02em",
+                color: "var(--foreground)",
               }}
             >
               Make every client
-              <span className="block" style={{ color: "#007A68" }}>next step visible.</span>
+              <span className="block" style={{ color: "#175537" }}>next step visible.</span>
             </h1>
 
             <p className="mb-8 max-w-lg" style={{ fontSize: "1.125rem", color: "#4A4A4A", lineHeight: 1.7 }}>
@@ -456,48 +492,57 @@ function Hero({ onCTA }: { onCTA: () => void }) {
               </button>
             </div>
 
-            {/* Product scope */}
-            <div className="flex items-center gap-3 mb-6 p-3 rounded-xl" style={{ background: "rgba(0,168,143,0.07)", border: "1px solid rgba(0,168,143,0.18)" }}>
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: "rgba(0,168,143,0.14)", color: "#007A68" }}>
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold" style={{ color: "#1A1A1A" }}>One operational record</p>
-                <p className="text-[10px]" style={{ color: "#4A4A4A" }}>Clients · Jobs · Proof · Billing · Follow-ups</p>
-              </div>
+            {/* Ledger rows — the honest claims, ruled like an account book */}
+            <div className="border-t mb-8" style={{ borderColor: "color-mix(in oklab, var(--foreground) 14%, transparent)" }}>
+              {ledgerRows.map((row, i) => (
+                <div
+                  key={row.title}
+                  className="flex items-start gap-4 py-3.5 border-b"
+                  style={{ borderColor: "color-mix(in oklab, var(--foreground) 14%, transparent)" }}
+                >
+                  <span className="ledger-num text-xs pt-0.5 w-6 flex-shrink-0" style={{ color: "#8A5E10" }}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{row.title}</p>
+                    <p className="text-[10px] mt-0.5" style={{ color: "#4A4A4A", lineHeight: 1.55 }}>{row.detail}</p>
+                  </div>
+                  <row.icon className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: row.accent }} aria-hidden="true" />
+                </div>
+              ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: "#4A4A4A" }}>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs" style={{ color: "#4A4A4A" }}>
               {["Owner-reviewed workflows", "Workspace-scoped data", "Field-ready operations"].map(t => (
                 <span key={t} className="flex items-center gap-1.5">
-                  <CheckCircle className="w-3.5 h-3.5" style={{ color: "#007A68" }} />
+                  <CheckCircle className="w-3.5 h-3.5" style={{ color: "#175537" }} />
                   {t}
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Right — dashboard preview */}
-          <div className="relative mt-2 lg:mt-0">
-            <div className="absolute inset-0 rounded-2xl opacity-30 blur-xl" style={{ background: "linear-gradient(135deg, rgba(0,168,143,0.40), rgba(255,107,107,0.30))" }} />
-            <div className="relative rounded-xl overflow-hidden" style={{ background: "#F7F6F3", border: "1px solid rgba(212,146,42,0.20)", boxShadow: "0 24px 60px rgba(0,0,0,0.55)" }}>
-              {/* Window bar */}
-              <div className="flex items-center gap-2 px-4 py-3" style={{ background: "#EEECEA", borderBottom: "1px solid rgba(232,160,32,0.10)" }}>
-                <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#C85A3A" }} />
+          {/* Right — workspace preview, five of twelve columns */}
+          <div className="relative mt-2 lg:mt-0 lg:col-span-5">
+            <div className="relative rounded-lg overflow-hidden" style={{ background: "var(--background)", border: "1px solid color-mix(in oklab, var(--foreground) 16%, transparent)" }}>
+              {/* Window bar — mono label, drafting corner ticks */}
+              <div className="flex items-center gap-2 px-4 py-3" style={{ background: "var(--muted)", borderBottom: "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)" }}>
+                <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#C0392B" }} />
                 <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#D4922A" }} />
-                <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#7A9A8A" }} />
-                <span className="ml-3 text-xs font-mono" style={{ color: "rgba(26,26,26,0.55)" }}>TrueAxis HQ — Example workspace</span>
+                <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#1E6B45" }} />
+                <span className="ml-3 text-xs font-mono" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>TrueAxis HQ — Example workspace</span>
               </div>
+
 
               <div className="p-4 space-y-3">
                 {/* Revenue sparkline + stats row */}
-                <div className="rounded-lg p-3" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.10)" }}>
+                <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.10)" }}>
                   <div className="flex items-center justify-between mb-2">
                     <div>
-                      <div className="text-xs" style={{ color: "rgba(26,26,26,0.55)" }}>Revenue overview</div>
-                      <div className="font-bold text-base" style={{ color: "#1A1A1A", letterSpacing: "-0.02em" }}>Your data</div>
+                      <div className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>Revenue overview</div>
+                      <div className="font-bold text-base" style={{ color: "var(--foreground)", letterSpacing: "-0.02em" }}>Your data</div>
                     </div>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{ background: "rgba(30,107,69,0.15)", color: "#4ADE80" }}>Workspace preview</span>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{ background: "rgba(30,107,69,0.15)", color: "#1E6B45" }}>Workspace preview</span>
                   </div>
                   {/* SVG sparkline */}
                   <svg viewBox="0 0 160 36" className="w-full" style={{ height: 36 }} aria-hidden="true">
@@ -519,34 +564,34 @@ function Hero({ onCTA }: { onCTA: () => void }) {
                     { label: "Invoiced", value: "—", change: "Your cash" },
                     { label: "Pulse", value: "—", change: "Your signals" },
                   ].map(s => (
-                    <div key={s.label} className="rounded-lg p-2.5" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.08)" }}>
-                      <div className="text-[10px] mb-0.5" style={{ color: "rgba(26,26,26,0.55)" }}>{s.label}</div>
-                      <div className="font-bold text-sm" style={{ color: "#1A1A1A" }}>{s.value}</div>
+                    <div key={s.label} className="rounded-lg p-2.5" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.08)" }}>
+                      <div className="text-[10px] mb-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>{s.label}</div>
+                      <div className="font-bold text-sm" style={{ color: "var(--foreground)" }}>{s.value}</div>
                       <div className="text-[10px] mt-0.5" style={{ color: "#D4922A" }}>{s.change}</div>
                     </div>
                   ))}
                 </div>
 
                 {/* Upcoming booking */}
-                <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.10)" }}>
+                <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.10)" }}>
                   <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0" style={{ background: "rgba(27,45,79,0.60)", border: "1px solid rgba(212,146,42,0.18)" }}>
                     <Calendar className="w-4 h-4" style={{ color: "#D4922A" }} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-semibold" style={{ color: "#1A1A1A" }}>Upcoming appointment</div>
-                    <div className="text-[10px] mt-0.5" style={{ color: "rgba(26,26,26,0.50)" }}>Client-selected time · calendar-ready</div>
+                    <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>Upcoming appointment</div>
+                    <div className="text-[10px] mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Client-selected time · calendar-ready</div>
                   </div>
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(30,107,69,0.15)", color: "#4ADE80" }}>Confirmed</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(30,107,69,0.15)", color: "#1E6B45" }}>Confirmed</span>
                 </div>
 
                 {/* Recent invoice */}
-                <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.10)" }}>
+                <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.10)" }}>
                   <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0" style={{ background: "rgba(27,45,79,0.60)", border: "1px solid rgba(212,146,42,0.18)" }}>
                     <FileText className="w-4 h-4" style={{ color: "#D4922A" }} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-semibold" style={{ color: "#1A1A1A" }}>Invoice status</div>
-                    <div className="text-[10px] mt-0.5" style={{ color: "rgba(26,26,26,0.50)" }}>Track balances, due dates, and payments</div>
+                    <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>Invoice status</div>
+                    <div className="text-[10px] mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Track balances, due dates, and payments</div>
                   </div>
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A" }}>Pending</span>
                 </div>
@@ -556,7 +601,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
                   <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#D4922A" }} />
                   <div>
                     <div className="text-[10px] font-bold mb-0.5" style={{ color: "#D4922A" }}>AI workflow prompt</div>
-                    <div className="text-[10px]" style={{ color: "rgba(26,26,26,0.50)" }}>Review activity signals and draft the next appropriate client follow-up.</div>
+                    <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Review activity signals and draft the next appropriate client follow-up.</div>
                   </div>
                 </div>
               </div>
@@ -580,12 +625,12 @@ function TickerBar() {
   return (
     <div
       className="relative overflow-hidden py-3"
-      style={{ background: "rgba(232,160,32,0.05)", borderTop: "1px solid rgba(232,160,32,0.10)", borderBottom: "1px solid rgba(232,160,32,0.10)" }}
+      style={{ background: "rgba(212,146,42,0.05)", borderTop: "1px solid rgba(212,146,42,0.10)", borderBottom: "1px solid rgba(212,146,42,0.10)" }}
       aria-hidden="true"
     >
       <div className="marquee-track">
         {doubled.map((item, i) => (
-          <span key={i} className="flex items-center gap-3 px-6 whitespace-nowrap text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(232,160,32,0.60)" }}>
+          <span key={i} className="flex items-center gap-3 px-6 whitespace-nowrap text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(212,146,42,0.60)" }}>
             <span style={{ color: "#D4922A" }}>◆</span>
             {item}
           </span>
@@ -607,17 +652,19 @@ function StatsBar() {
   return (
     <section className="py-12" style={{ background: "#F2F0EC" }}>
       <div className="container">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-px rounded-xl overflow-hidden" style={{ background: "rgba(232,160,32,0.08)" }}>
+        <Reveal cascade>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px rounded-xl overflow-hidden" style={{ background: "rgba(212,146,42,0.08)" }}>
           {stats.map((s, i) => (
-            <div key={i} className="flex flex-col items-center justify-center py-10 px-6 text-center" style={{ background: "#F7F6F3" }}>
+            <div key={i} className="flex flex-col items-center justify-center py-10 px-6 text-center" style={{ background: "var(--background)" }}>
               <div className="stat-number text-xl md:text-2xl mb-2">{s.value}</div>
-              <div className="text-xs uppercase tracking-widest font-semibold" style={{ color: "rgba(26,26,26,0.65)" }}>
+              <div className="text-xs uppercase tracking-widest font-semibold" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>
                 {s.label}
               </div>
-              <div className="mt-1 text-[10px]" style={{ color: "rgba(26,26,26,0.45)" }}>{s.detail}</div>
+              <div className="mt-1 text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>{s.detail}</div>
             </div>
           ))}
         </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -627,7 +674,7 @@ function StatsBar() {
 function FeaturesSection() {
   const features = [
     { icon: Users, title: "Client CRM", description: "Full client profiles with notes, history, revenue tracking, and custom tags. Everything in one place.", tag: "Core", highlight: false },
-    { icon: Calendar, title: "Smart Scheduling", description: "Public booking page, calendar management, and automated reminders. Clients book themselves.", tag: "Core", highlight: false },
+    { icon: Calendar, title: "Smart Scheduling", description: "Public booking page, calendar management, automated reminders, and a subscription calendar feed with compatible calendar apps. Clients book themselves.", tag: "Core", highlight: false },
     { icon: FileText, title: "Invoicing", description: "Create, send, and track invoices. Mark paid, export PDFs, and see overdue alerts instantly.", tag: "Core", highlight: false },
     { icon: Mail, title: "AI Follow-Ups", description: "LLM-generated personalized follow-up emails for every client. Review and send in one click.", tag: "AI", highlight: false },
     { icon: BarChart3, title: "Live Analytics", description: "MRR, ARR, booking trends, and revenue forecasts. Real-time charts from your actual data.", tag: "Core", highlight: false },
@@ -635,51 +682,56 @@ function FeaturesSection() {
   ];
 
   return (
-    <section id="features" className="py-16" style={{ background: "#F7F6F3" }}>
+    <section id="features" className="py-16" style={{ background: "var(--background)" }}>
       <div className="container">
+        <Reveal>
         <div className="text-center mb-10">
           <div className="section-label mb-3">Platform Features</div>
-          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "#1A1A1A", letterSpacing: "-0.025em" }}>
+          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
             Stop juggling five different tools.
           </h2>
-          <p className="mt-4 max-w-xl mx-auto" style={{ color: "rgba(26,26,26,0.75)", fontSize: "1.0625rem" }}>
+          <p className="mt-4 max-w-xl mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem" }}>
             TrueAxis HQ replaces your scheduling app, invoicing software, CRM, and email tool — in one platform.
           </p>
         </div>
+        </Reveal>
 
+        <Reveal cascade>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {features.map((f, i) => (
             <div
               key={i}
               className={`retro-card card-lift p-6 ${f.highlight ? "glow-amber-sm" : ""}`}
-              style={f.highlight ? { borderColor: "rgba(232,160,32,0.28)", background: "rgba(232,160,32,0.03)" } : {}}
+              style={f.highlight ? { borderColor: "rgba(212,146,42,0.28)", background: "rgba(212,146,42,0.03)" } : {}}
             >
               <div className="flex items-start justify-between mb-4">
-                <div className="w-10 h-10 rounded flex items-center justify-center" style={{ background: f.highlight ? "rgba(232,160,32,0.12)" : "rgba(26,26,26,0.05)", border: `1px solid ${f.highlight ? "rgba(232,160,32,0.22)" : "rgba(26,26,26,0.08)"}` }}>
-                  <f.icon className="w-5 h-5" style={{ color: f.highlight ? "#D4922A" : "rgba(26,26,26,0.55)" }} />
+                <div className="w-10 h-10 rounded flex items-center justify-center" style={{ background: f.highlight ? "rgba(212,146,42,0.12)" : "color-mix(in oklab, var(--foreground) 5%, transparent)", border: `1px solid ${f.highlight ? "rgba(212,146,42,0.22)" : "color-mix(in oklab, var(--foreground) 8%, transparent)"}` }}>
+                  <f.icon className="w-5 h-5" style={{ color: f.highlight ? "#D4922A" : "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }} />
                 </div>
                 <span
                   className="tag"
                   style={
                     f.tag === "Exclusive"
-                      ? { background: "rgba(232,160,32,0.12)", color: "#D4922A", border: "1px solid rgba(232,160,32,0.25)" }
+                      ? { background: "rgba(212,146,42,0.12)", color: "#D4922A", border: "1px solid rgba(212,146,42,0.25)" }
                       : f.tag === "AI"
-                      ? { background: "rgba(90,122,106,0.12)", color: "#7A9A8A", border: "1px solid rgba(90,122,106,0.25)" }
-                      : { background: "rgba(26,26,26,0.05)", color: "rgba(26,26,26,0.65)", border: "1px solid rgba(26,26,26,0.10)" }
+                      ? { background: "rgba(30,107,69,0.12)", color: "#1E6B45", border: "1px solid rgba(30,107,69,0.25)" }
+                      : { background: "color-mix(in oklab, var(--foreground) 5%, transparent)", color: "color-mix(in oklab, var(--foreground) 65%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)" }
                   }
                 >
                   {f.tag}
                 </span>
               </div>
-              <h3 className="font-bold mb-2" style={{ color: "#1A1A1A", fontSize: "1.0625rem" }}>
+              <div className="ledger-label mb-2" aria-hidden="true">{String(i + 1).padStart(2, "0")}</div>
+              <h3 className="font-bold mb-2" style={{ color: "var(--foreground)", fontSize: "1.0625rem" }}>
                 {f.title}
               </h3>
-              <p className="text-sm leading-relaxed" style={{ color: "rgba(26,26,26,0.75)" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
                 {f.description}
               </p>
             </div>
           ))}
         </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -715,22 +767,22 @@ function HowItWorksSection() {
       body: "Share your booking link. Clients pick a service, choose a time, and confirm — no back-and-forth emails, no scheduling tools to manage.",
       panel: (
         <div className="space-y-3">
-          <div className="rounded-lg p-3" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.12)" }}>
-            <div className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: "rgba(26,26,26,0.45)" }}>This Week</div>
+          <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>This Week</div>
             {[
-              { day: "Mon", time: "10:00 AM", client: "Sarah Chen", service: "Strategy Session", status: "Confirmed", statusColor: "#4ADE80" },
+              { day: "Mon", time: "10:00 AM", client: "Sarah Chen", service: "Strategy Session", status: "Confirmed", statusColor: "#1E6B45" },
               { day: "Wed", time: "2:00 PM", client: "Marcus Lee", service: "Consulting Call", status: "Pending", statusColor: "#D4922A" },
-              { day: "Fri", time: "11:30 AM", client: "Priya Patel", service: "Design Review", status: "Confirmed", statusColor: "#4ADE80" },
+              { day: "Fri", time: "11:30 AM", client: "Priya Patel", service: "Design Review", status: "Confirmed", statusColor: "#1E6B45" },
             ].map((b, i) => (
               <div key={i} className="flex items-center gap-3 py-2" style={{ borderBottom: i < 2 ? "1px solid rgba(212,146,42,0.06)" : "none" }}>
                 <div className="w-10 text-center">
-                  <div className="text-[10px]" style={{ color: "rgba(26,26,26,0.40)" }}>{b.day}</div>
+                  <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 40%, transparent)" }}>{b.day}</div>
                   <div className="text-xs font-bold" style={{ color: "#D4922A" }}>{b.time.split(" ")[0]}</div>
-                  <div className="text-[9px]" style={{ color: "rgba(26,26,26,0.40)" }}>{b.time.split(" ")[1]}</div>
+                  <div className="text-[9px]" style={{ color: "color-mix(in oklab, var(--foreground) 40%, transparent)" }}>{b.time.split(" ")[1]}</div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold" style={{ color: "#1A1A1A" }}>{b.client}</div>
-                  <div className="text-[10px]" style={{ color: "rgba(26,26,26,0.50)" }}>{b.service}</div>
+                  <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>{b.client}</div>
+                  <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>{b.service}</div>
                 </div>
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `${b.statusColor}18`, color: b.statusColor }}>{b.status}</span>
               </div>
@@ -738,7 +790,7 @@ function HowItWorksSection() {
           </div>
           <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.14)" }}>
             <Zap className="w-4 h-4 flex-shrink-0" style={{ color: "#D4922A" }} />
-            <span className="text-xs" style={{ color: "rgba(26,26,26,0.65)" }}>Booking details stay visible in the shared workflow</span>
+            <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>Booking details stay visible in the shared workflow</span>
           </div>
         </div>
       ),
@@ -751,28 +803,28 @@ function HowItWorksSection() {
       panel: (
         <div className="space-y-3">
           <div className="rounded-lg overflow-hidden" style={{ border: "1px solid rgba(212,146,42,0.12)" }}>
-            <div className="px-3 py-2 flex items-center justify-between" style={{ background: "#EEECEA", borderBottom: "1px solid rgba(212,146,42,0.08)" }}>
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(26,26,26,0.45)" }}>Recent Invoices</span>
-              <span className="text-[10px] font-bold" style={{ color: "#4ADE80" }}>$12,400 this month</span>
+            <div className="px-3 py-2 flex items-center justify-between" style={{ background: "var(--muted)", borderBottom: "1px solid rgba(212,146,42,0.08)" }}>
+              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>Recent Invoices</span>
+              <span className="text-[10px] font-bold" style={{ color: "#1E6B45" }}>$12,400 this month</span>
             </div>
             {[
-              { id: "INV-0044", client: "Sarah Chen", amount: "$2,400", status: "Paid", color: "#4ADE80" },
-              { id: "INV-0043", client: "James Wu", amount: "$3,200", status: "Paid", color: "#4ADE80" },
-              { id: "INV-0042", client: "Marcus Lee", amount: "$1,800", status: "Overdue", color: "#C85A3A" },
+              { id: "INV-0044", client: "Sarah Chen", amount: "$2,400", status: "Paid", color: "#1E6B45" },
+              { id: "INV-0043", client: "James Wu", amount: "$3,200", status: "Paid", color: "#1E6B45" },
+              { id: "INV-0042", client: "Marcus Lee", amount: "$1,800", status: "Overdue", color: "#C0392B" },
               { id: "INV-0041", client: "Priya Patel", amount: "$950", status: "Sent", color: "#D4922A" },
             ].map((inv, i) => (
               <div key={i} className="px-3 py-2.5 flex items-center gap-3" style={{ borderBottom: i < 3 ? "1px solid rgba(212,146,42,0.06)" : "none" }}>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold" style={{ color: "#1A1A1A" }}>{inv.id} · {inv.client}</div>
+                  <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>{inv.id} · {inv.client}</div>
                 </div>
-                <span className="text-xs font-bold" style={{ color: "#1A1A1A" }}>{inv.amount}</span>
+                <span className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{inv.amount}</span>
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `${inv.color}18`, color: inv.color }}>{inv.status}</span>
               </div>
             ))}
           </div>
           <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.14)" }}>
             <Brain className="w-4 h-4 flex-shrink-0" style={{ color: "#D4922A" }} />
-            <span className="text-xs" style={{ color: "rgba(26,26,26,0.65)" }}>AI drafted a payment reminder for Marcus Lee</span>
+            <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>AI drafted a payment reminder for Marcus Lee</span>
           </div>
         </div>
       ),
@@ -784,29 +836,29 @@ function HowItWorksSection() {
       body: "AI drafts personalized follow-up emails for every client based on their history, tone, and relationship stage. Review and send in one click.",
       panel: (
         <div className="space-y-3">
-          <div className="rounded-lg p-3" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.12)" }}>
+          <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(26,26,26,0.45)" }}>AI Draft — Marcus Lee</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>AI Draft — Marcus Lee</span>
               <span className="tag" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A", border: "1px solid rgba(212,146,42,0.25)", fontSize: "0.6rem" }}>Ready to Send</span>
             </div>
-            <div className="text-xs mb-1 font-semibold" style={{ color: "rgba(26,26,26,0.65)" }}>Subject: Checking in — your Q2 strategy</div>
-            <div className="text-[11px] leading-relaxed" style={{ color: "rgba(26,26,26,0.55)" }}>
+            <div className="text-xs mb-1 font-semibold" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>Subject: Checking in — your Q2 strategy</div>
+            <div className="text-[11px] leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
               Hi Marcus, I wanted to check in after our last session. Given the goals we discussed around Q2 growth, I think now would be a great time to schedule a follow-up...
             </div>
             <div className="flex gap-2 mt-3">
               <button className="btn-amber text-[10px]" style={{ padding: "0.3rem 0.75rem" }}>Send Now</button>
-              <button className="text-[10px] px-3 py-1 rounded" style={{ background: "rgba(26,26,26,0.06)", color: "rgba(26,26,26,0.60)", border: "1px solid rgba(26,26,26,0.10)" }}>Edit</button>
+              <button className="text-[10px] px-3 py-1 rounded" style={{ background: "color-mix(in oklab, var(--foreground) 6%, transparent)", color: "color-mix(in oklab, var(--foreground) 60%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)" }}>Edit</button>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {[
               { label: "Drafts Ready", value: "5", color: "#D4922A" },
-              { label: "Sent This Mo", value: "18", color: "#4ADE80" },
-              { label: "Response Rate", value: "74%", color: "#7A9A8A" },
+              { label: "Sent This Mo", value: "18", color: "#1E6B45" },
+              { label: "Response Rate", value: "74%", color: "#1E6B45" },
             ].map(s => (
-              <div key={s.label} className="rounded-lg p-2.5 text-center" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.08)" }}>
+              <div key={s.label} className="rounded-lg p-2.5 text-center" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.08)" }}>
                 <div className="font-bold text-sm" style={{ color: s.color }}>{s.value}</div>
-                <div className="text-[9px] mt-0.5" style={{ color: "rgba(26,26,26,0.45)" }}>{s.label}</div>
+                <div className="text-[9px] mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>{s.label}</div>
               </div>
             ))}
           </div>
@@ -820,9 +872,9 @@ function HowItWorksSection() {
       body: "Track MRR, client acquisition, booking trends, and revenue forecasts in real time. Know exactly where your business is heading.",
       panel: (
         <div className="space-y-3">
-          <div className="rounded-lg p-3" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.12)" }}>
+          <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(26,26,26,0.45)" }}>Revenue — Last 6 Months</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>Revenue — Last 6 Months</span>
             </div>
             <svg viewBox="0 0 240 60" className="w-full" style={{ height: 60 }} aria-hidden="true">
               <defs>
@@ -835,7 +887,7 @@ function HowItWorksSection() {
                 <rect key={i} x={i * 40 + 4} y={60 - h} width="28" height={h} rx="3" fill="url(#bar-fill)" />
               ))}
               {["Jan","Feb","Mar","Apr","May","Jun"].map((m, i) => (
-                <text key={i} x={i * 40 + 18} y={60} textAnchor="middle" style={{ fontSize: 7, fill: "rgba(26,26,26,0.35)" }}>{m}</text>
+                <text key={i} x={i * 40 + 18} y={60} textAnchor="middle" style={{ fontSize: 7, fill: "color-mix(in oklab, var(--foreground) 35%, transparent)" }}>{m}</text>
               ))}
             </svg>
           </div>
@@ -846,10 +898,10 @@ function HowItWorksSection() {
               { label: "Churn Rate", value: "2.1%", change: "-0.4%", up: false },
               { label: "LTV", value: "$4,800", change: "+19%", up: true },
             ].map(s => (
-              <div key={s.label} className="rounded-lg p-2.5" style={{ background: "#EEECEA", border: "1px solid rgba(212,146,42,0.08)" }}>
-                <div className="text-[9px]" style={{ color: "rgba(26,26,26,0.45)" }}>{s.label}</div>
-                <div className="font-bold text-sm" style={{ color: "#1A1A1A" }}>{s.value}</div>
-                <div className="text-[9px]" style={{ color: s.up ? "#4ADE80" : "#C85A3A" }}>{s.change}</div>
+              <div key={s.label} className="rounded-lg p-2.5" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.08)" }}>
+                <div className="text-[9px]" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>{s.label}</div>
+                <div className="font-bold text-sm" style={{ color: "var(--foreground)" }}>{s.value}</div>
+                <div className="text-[9px]" style={{ color: s.up ? "#1E6B45" : "#C0392B" }}>{s.change}</div>
               </div>
             ))}
           </div>
@@ -861,18 +913,21 @@ function HowItWorksSection() {
   const active = tabs[activeTab];
 
   return (
-    <section id="how-it-works" className="py-20" style={{ background: "#F2F0EC" }}>
+    <section id="how-it-works" className="py-16" style={{ background: "#F2F0EC" }}>
       <div className="container">
+        <Reveal>
         <div className="text-center mb-12">
           <div className="section-label mb-3">Product Demo</div>
-          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "#1A1A1A", letterSpacing: "-0.025em" }}>
+          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
             Everything your freelance business needs
           </h2>
-          <p className="mt-3 mx-auto" style={{ color: "rgba(26,26,26,0.60)", fontSize: "1.0625rem", maxWidth: 480 }}>
+          <p className="mt-3 mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)", fontSize: "1.0625rem", maxWidth: 480 }}>
             One platform. Four core systems. Zero overhead.
           </p>
         </div>
+        </Reveal>
 
+        <Reveal cascade>
         <div className="grid lg:grid-cols-[1fr_420px] gap-10 items-start">
           {/* Left — tab list + copy */}
           <div>
@@ -893,18 +948,18 @@ function HowItWorksSection() {
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
                       style={{
-                        background: activeTab === i ? "rgba(212,146,42,0.10)" : "rgba(26,26,26,0.04)",
-                        border: activeTab === i ? "1px solid rgba(212,146,42,0.30)" : "1px solid rgba(26,26,26,0.10)",
+                        background: activeTab === i ? "rgba(212,146,42,0.10)" : "color-mix(in oklab, var(--foreground) 4%, transparent)",
+                        border: activeTab === i ? "1px solid rgba(212,146,42,0.30)" : "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)",
                       }}
                     >
-                      <tab.icon className="w-4 h-4" style={{ color: activeTab === i ? "#D4922A" : "rgba(26,26,26,0.45)" }} />
+                      <tab.icon className="w-4 h-4" style={{ color: activeTab === i ? "#D4922A" : "color-mix(in oklab, var(--foreground) 45%, transparent)" }} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-sm" style={{ color: activeTab === i ? "#1A1A1A" : "rgba(26,26,26,0.55)" }}>
+                      <div className="font-semibold text-sm" style={{ color: activeTab === i ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
                         {tab.label}
                       </div>
                       {activeTab === i && (
-                        <div className="text-xs mt-0.5" style={{ color: "rgba(26,26,26,0.55)" }}>
+                        <div className="text-xs mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
                           {tab.body}
                         </div>
                       )}
@@ -923,9 +978,9 @@ function HowItWorksSection() {
             </div>
 
             {/* Step numbers */}
-            <div className="hidden lg:flex items-center gap-4 pt-2" style={{ borderTop: "1px solid rgba(26,26,26,0.06)" }}>
+            <div className="hidden lg:flex items-center gap-4 pt-2" style={{ borderTop: "1px solid color-mix(in oklab, var(--foreground) 6%, transparent)" }}>
               {["01 Set up in minutes", "02 Clients self-book", "03 AI automates", "04 Revenue grows"].map((s, i) => (
-                <div key={i} className="text-[10px] font-semibold" style={{ color: "rgba(26,26,26,0.30)" }}>{s}</div>
+                <div key={i} className="text-[10px] font-semibold" style={{ color: "color-mix(in oklab, var(--foreground) 30%, transparent)" }}>{s}</div>
               ))}
             </div>
           </div>
@@ -933,16 +988,16 @@ function HowItWorksSection() {
           {/* Right — animated UI panel */}
           <div
             className="rounded-xl overflow-hidden"
-            style={{ background: "#F7F6F3", border: "1px solid rgba(212,146,42,0.18)", boxShadow: "0 20px 50px rgba(0,0,0,0.45)" }}
+            style={{ background: "var(--background)", border: "1px solid rgba(212,146,42,0.18)" }}
           >
             {/* Window chrome */}
-            <div className="flex items-center gap-2 px-4 py-3" style={{ background: "#EEECEA", borderBottom: "1px solid rgba(212,146,42,0.10)" }}>
-              <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#C85A3A" }} />
+            <div className="flex items-center gap-2 px-4 py-3" style={{ background: "var(--muted)", borderBottom: "1px solid rgba(212,146,42,0.10)" }}>
+              <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#C0392B" }} />
               <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#D4922A" }} />
-              <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#7A9A8A" }} />
+              <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#1E6B45" }} />
               <div className="flex items-center gap-1.5 ml-3">
                 <active.icon className="w-3 h-3" style={{ color: "#D4922A" }} />
-                <span className="text-xs font-mono" style={{ color: "rgba(26,26,26,0.55)" }}>TrueAxis HQ — {active.label}</span>
+                <span className="text-xs font-mono" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>TrueAxis HQ — {active.label}</span>
               </div>
             </div>
             <div className="p-4">
@@ -950,6 +1005,7 @@ function HowItWorksSection() {
             </div>
           </div>
         </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -959,7 +1015,7 @@ function HowItWorksSection() {
 function ClientPulseShowcase() {
   const clients = [
     { name: "Sarah Chen", role: "Life Coach", score: 94, status: "Upsell Ready", color: "#D4922A", days: 2, revenue: "$3,200" },
-    { name: "Marcus Lee", role: "Consultant", score: 62, status: "Going Silent", color: "#7A9A8A", days: 18, revenue: "$1,800" },
+    { name: "Marcus Lee", role: "Consultant", score: 62, status: "Going Silent", color: "#1E6B45", days: 18, revenue: "$1,800" },
     { name: "Priya Patel", role: "Designer", score: 28, status: "Churn Risk", color: "#C0392B", days: 47, revenue: "$950" },
     { name: "James Wu", role: "Developer", score: 81, status: "Healthy", color: "#1E6B45", days: 5, revenue: "$4,100" },
   ];
@@ -967,19 +1023,23 @@ function ClientPulseShowcase() {
   return (
     <section className="py-16" style={{ background: "#F2F0EC" }}>
       <div className="container">
+        <Reveal>
         <div className="grid lg:grid-cols-2 gap-16 items-center">
           {/* Left — copy */}
           <div>
-            <div className="pill-retro mb-6 inline-flex">
-              <Sparkles className="w-3 h-3" />
-              Exclusive to TrueAxis HQ
+            <div className="flex items-center gap-3 mb-6">
+              <span className="h-px w-8" style={{ background: "color-mix(in oklab, var(--foreground) 30%, transparent)" }} />
+              <span className="ledger-label flex items-center gap-2">
+                <Sparkles className="w-3 h-3" style={{ color: "#8A5E10" }} />
+                Exclusive to TrueAxis HQ
+              </span>
             </div>
-            <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "#1A1A1A", letterSpacing: "-0.025em", lineHeight: 1.1 }}>
+            <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em", lineHeight: 1.1 }}>
               Client Pulse AI™
               <br />
               <span style={{ color: "#D4922A" }}>Know before they leave.</span>
             </h2>
-            <p className="mt-4 mb-8" style={{ color: "rgba(26,26,26,0.75)", fontSize: "1.0625rem", lineHeight: 1.7 }}>
+            <p className="mt-4 mb-8" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem", lineHeight: 1.7 }}>
               Our proprietary AI engine scores every client relationship 0–100 in real time. It detects churn risk, identifies upsell opportunities, and drafts personalized re-engagement messages — automatically.
             </p>
             <div className="space-y-3">
@@ -989,31 +1049,31 @@ function ClientPulseShowcase() {
                 { icon: Brain, text: "AI-drafted re-engagement emails queued in your Follow-Ups panel instantly" },
               ].map((item, i) => (
                 <div key={i} className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "rgba(232,160,32,0.08)", border: "1px solid rgba(232,160,32,0.18)" }}>
+                  <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "rgba(212,146,42,0.08)", border: "1px solid rgba(212,146,42,0.18)" }}>
                     <item.icon className="w-4 h-4" style={{ color: "#D4922A" }} />
                   </div>
-                  <p className="text-sm" style={{ color: "rgba(26,26,26,0.80)", lineHeight: 1.65 }}>{item.text}</p>
+                  <p className="text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 80%, transparent)", lineHeight: 1.65 }}>{item.text}</p>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Right — live UI preview */}
-          <div className="retro-card overflow-hidden" style={{ border: "1px solid rgba(232,160,32,0.18)" }}>
-            <div className="px-5 py-3 flex items-center justify-between" style={{ background: "#EEECEA", borderBottom: "1px solid rgba(232,160,32,0.10)" }}>
+          <div className="retro-card overflow-hidden" style={{ border: "1px solid rgba(212,146,42,0.18)" }}>
+            <div className="px-5 py-3 flex items-center justify-between" style={{ background: "var(--muted)", borderBottom: "1px solid rgba(212,146,42,0.10)" }}>
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4" style={{ color: "#D4922A" }} />
-                <span style={{ fontWeight: 600, fontSize: "0.875rem", color: "#1A1A1A" }}>Client Pulse</span>
+                <span style={{ fontWeight: 600, fontSize: "0.875rem", color: "var(--foreground)" }}>Client Pulse</span>
               </div>
               <span className="tag tag-amber">Live</span>
             </div>
             <div className="p-4 space-y-2">
               {clients.map((c, i) => (
-                <div key={i} className="rounded-lg p-3 flex items-center gap-3" style={{ background: "#F7F6F3", border: "1px solid rgba(26,26,26,0.04)" }}>
+                <div key={i} className="rounded-lg p-3 flex items-center gap-3" style={{ background: "var(--background)", border: "1px solid color-mix(in oklab, var(--foreground) 4%, transparent)" }}>
                   {/* Score ring */}
                   <div className="relative w-10 h-10 flex-shrink-0">
                     <svg viewBox="0 0 36 36" className="w-10 h-10 -rotate-90">
-                      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(26,26,26,0.05)" strokeWidth="3" />
+                      <circle cx="18" cy="18" r="15" fill="none" stroke="color-mix(in oklab, var(--foreground) 5%, transparent)" strokeWidth="3" />
                       <circle cx="18" cy="18" r="15" fill="none" stroke={c.color} strokeWidth="3" strokeDasharray={`${(c.score / 100) * 94.25} 94.25`} strokeLinecap="round" />
                     </svg>
                     <span className="absolute inset-0 flex items-center justify-center text-xs font-bold" style={{ color: c.color }}>
@@ -1022,30 +1082,31 @@ function ClientPulseShowcase() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm" style={{ color: "#1A1A1A" }}>{c.name}</span>
+                      <span className="font-semibold text-sm" style={{ color: "var(--foreground)" }}>{c.name}</span>
                       <span className="tag" style={{ background: `${c.color}18`, color: c.color, border: `1px solid ${c.color}28`, fontSize: "0.58rem" }}>{c.status}</span>
                     </div>
                     <div className="flex items-center gap-3 mt-1">
-                      <span className="text-xs" style={{ color: "rgba(26,26,26,0.60)" }}>{c.role}</span>
-                      <span className="text-xs" style={{ color: "rgba(26,26,26,0.55)" }}>·</span>
-                      <span className="text-xs" style={{ color: "rgba(26,26,26,0.60)" }}>{c.days}d ago</span>
-                      <span className="text-xs" style={{ color: "rgba(26,26,26,0.55)" }}>·</span>
+                      <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)" }}>{c.role}</span>
+                      <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>·</span>
+                      <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)" }}>{c.days}d ago</span>
+                      <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>·</span>
                       <span className="text-xs font-semibold" style={{ color: "#D4922A" }}>{c.revenue}</span>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="px-5 py-3" style={{ background: "rgba(232,160,32,0.03)", borderTop: "1px solid rgba(232,160,32,0.08)" }}>
+            <div className="px-5 py-3" style={{ background: "rgba(212,146,42,0.03)", borderTop: "1px solid rgba(212,146,42,0.08)" }}>
               <div className="flex items-start gap-2">
                 <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#D4922A" }} />
-                <p className="text-xs" style={{ color: "rgba(26,26,26,0.75)" }}>
+                <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
                   <strong style={{ color: "#D4922A" }}>AI:</strong> Priya hasn't booked in 47 days. Her revenue is down 40%. Re-engagement email drafted and ready to send.
                 </p>
               </div>
             </div>
           </div>
         </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -1059,15 +1120,18 @@ function ProductPrinciplesSection() {
     { icon: Shield, title: "Built for trust", detail: "Client portals, scoped access, revocable links, and clear billing keep collaboration professional and private." },
   ];
   return (
-    <section className="py-16" style={{ background: "#F7F6F3" }}>
+    <section className="py-16" style={{ background: "var(--background)" }}>
       <div className="container">
+        <Reveal>
         <div className="text-center mb-8">
           <div className="section-label mb-3">A clearer way to operate</div>
-          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "#1A1A1A", letterSpacing: "-0.025em" }}>
+          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
             One source of truth for client work.
           </h2>
         </div>
+        </Reveal>
 
+        <Reveal cascade>
         <div className="grid md:grid-cols-3 gap-6">
           {principles.map((item, i) => {
             const Icon = item.icon;
@@ -1076,11 +1140,12 @@ function ProductPrinciplesSection() {
               <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A" }}>
                 <Icon className="h-5 w-5" />
               </div>
-              <h3 className="text-base font-bold" style={{ color: "#1A1A1A" }}>{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed" style={{ color: "rgba(26,26,26,0.72)" }}>{item.detail}</p>
+              <h3 className="text-base font-bold" style={{ color: "var(--foreground)" }}>{item.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 72%, transparent)" }}>{item.detail}</p>
             </div>
           )})}
         </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -1106,19 +1171,20 @@ function EmailCapture({ onCTA }: { onCTA: () => void }) {
 
   return (
     <section className="py-16" style={{ background: "#1B2D4F" }}>
+        <Reveal>
       <div className="container text-center max-w-2xl mx-auto">
         <div className="section-label mb-4">Start Today</div>
-          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "#1A1A1A", letterSpacing: "-0.025em" }}>
+          <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
           Your business command center is waiting.
         </h2>
-        <p className="mt-4 mb-10" style={{ color: "rgba(26,26,26,0.75)", fontSize: "1.0625rem" }}>
+        <p className="mt-4 mb-10" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem" }}>
           Bring your clients, bookings, invoices, and follow-ups into one focused workspace built for independent professionals.
         </p>
 
         {submitted ? (
-          <div className="inline-flex items-center gap-3 px-6 py-4 rounded-lg" style={{ background: "rgba(232,160,32,0.08)", border: "1px solid rgba(232,160,32,0.22)" }}>
+          <div className="inline-flex items-center gap-3 px-6 py-4 rounded-lg" style={{ background: "rgba(212,146,42,0.08)", border: "1px solid rgba(212,146,42,0.22)" }}>
             <CheckCircle className="w-5 h-5" style={{ color: "#D4922A" }} />
-            <span style={{ color: "#1A1A1A", fontWeight: 600 }}>You're on the list — thanks for your interest!</span>
+            <span style={{ color: "var(--foreground)", fontWeight: 600 }}>You're on the list — thanks for your interest!</span>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
@@ -1137,10 +1203,11 @@ function EmailCapture({ onCTA }: { onCTA: () => void }) {
           </form>
         )}
 
-        <p className="mt-4 text-xs" style={{ color: "rgba(26,26,26,0.55)" }}>
+        <p className="mt-4 text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
           We record your interest and keep your details in the TrueAxis HQ workspace.
         </p>
       </div>
+        </Reveal>
     </section>
   );
 }
@@ -1160,41 +1227,43 @@ function FAQSection() {
   return (
     <section className="py-20 px-6" style={{ background: "#F2F0EC" }}>
       <div className="max-w-3xl mx-auto">
+        <Reveal>
         <div className="text-center mb-12">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold mb-4" style={{ background: "rgba(232,160,32,0.12)", color: "#D4922A" }}>FAQ</span>
-          <h2 className="text-3xl md:text-4xl font-extrabold mb-3" style={{ color: "#1A1A1A", letterSpacing: "-0.02em" }}>Frequently Asked Questions</h2>
-          <p className="text-[#3D3D3D] text-base">Everything you need to know before getting started.</p>
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold mb-4" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A" }}>FAQ</span>
+          <h2 className="text-3xl md:text-4xl font-extrabold mb-3" style={{ color: "var(--foreground)", letterSpacing: "-0.02em" }}>Frequently Asked Questions</h2>
+          <p className="text-[var(--foreground-soft)] text-base">Everything you need to know before getting started.</p>
         </div>
+        </Reveal>
         <div className="space-y-3">
           {HOME_FAQS.map((faq, i) => (
-            <div key={i} className="rounded-xl border overflow-hidden" style={{ borderColor: open === i ? "rgba(232,160,32,0.4)" : "rgba(221,219,215,0.80)", background: open === i ? "rgba(232,160,32,0.04)" : "#FFFFFF" }}>
+            <div key={i} className="rounded-xl border overflow-hidden" style={{ borderColor: open === i ? "rgba(212,146,42,0.4)" : "color-mix(in oklab, var(--border) 80%, transparent)", background: open === i ? "rgba(212,146,42,0.04)" : "var(--card)" }}>
               <button
                 className="w-full flex items-center justify-between px-5 py-4 text-left"
                 onClick={() => setOpen(open === i ? null : i)}
                 aria-expanded={open === i}
               >
-                <span className="text-sm font-semibold text-[#1A1A1A] pr-4">{faq.q}</span>
-                <span className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: open === i ? "#D4922A" : "rgba(26,26,26,0.10)" }}>
-                  <span className="text-xs font-bold" style={{ color: open === i ? "#FFFFFF" : "#1A1A1A" }}>{open === i ? "−" : "+"}</span>
+                <span className="text-sm font-semibold text-[var(--foreground)] pr-4">{faq.q}</span>
+                <span className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: open === i ? "#D4922A" : "color-mix(in oklab, var(--foreground) 10%, transparent)" }}>
+                  <span className="text-xs font-bold" style={{ color: open === i ? "#FFFFFF" : "var(--foreground)" }}>{open === i ? "−" : "+"}</span>
                 </span>
               </button>
               {open === i && (
                 <div className="px-5 pb-4">
-                  <p className="text-sm text-[#3D3D3D] leading-relaxed">{faq.a}</p>
+                  <p className="text-sm text-[var(--foreground-soft)] leading-relaxed">{faq.a}</p>
                 </div>
               )}
             </div>
           ))}
         </div>
-        <p className="text-center text-sm text-[#6B6B6B] mt-10">
-          Still have questions? <a href="/contact" className="text-[#D4922A] hover:underline font-medium">Contact our team →</a>
+        <p className="text-center text-sm text-[var(--muted-foreground)] mt-10">
+          Still have questions? <a href="/contact" className="text-[#D4922A] hover:underline font-medium inline-block py-1">Contact our team →</a>
         </p>
       </div>
     </section>
   );
 }
 // ─── Footer ────────────────────────────────────────────────────────────────────────────────
-function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
+function Footer() {
   const [, navigate] = useLocation();
 
   const sections = [
@@ -1203,8 +1272,10 @@ function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
       links: [
         { label: "Features", action: () => document.querySelector("#features")?.scrollIntoView({ behavior: "smooth" }) },
         { label: "Pricing", action: () => navigate("/pricing") },
-        { label: "Dashboard", action: () => navigate("/dashboard") },
-        { label: "Changelog", action: () => onChangelogOpen?.() },
+        { label: "Compare", action: () => navigate("/compare") },
+        { label: "Sign In", action: () => navigate("/login") },
+        { label: "Changelog", action: () => navigate("/changelog") },
+        { label: "System Status", action: () => navigate("/status") },
       ],
     },
     {
@@ -1222,7 +1293,7 @@ function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
         { label: "Privacy Policy", action: () => navigate("/privacy") },
         { label: "Terms of Service", action: () => navigate("/terms") },
         { label: "Help Center", action: () => navigate("/help") },
-        { label: "Security", action: () => navigate("/privacy#security") },
+        { label: "Security", action: () => navigate("/security") },
       ],
     },
   ];
@@ -1239,16 +1310,16 @@ function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
                 className="h-9 w-auto object-contain"
               />
             </div>
-            <p className="text-sm mb-4" style={{ color: "rgba(26,26,26,0.65)", lineHeight: 1.7 }}>
+            <p className="text-sm mb-4" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)", lineHeight: 1.7 }}>
               The AI-powered business OS for freelancers and solo service professionals.
             </p>
-            <p className="text-xs" style={{ color: "rgba(26,26,26,0.52)" }}>Official social channels will be published here when available.</p>
+            <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 52%, transparent)" }}>Official social channels will be published here when available.</p>
           </div>
 
           {/* Link columns */}
           {sections.map(sec => (
             <div key={sec.title}>
-              <h4 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: "rgba(26,26,26,0.55)" }}>
+              <h4 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
                 {sec.title}
               </h4>
               <ul className="space-y-2.5">
@@ -1256,8 +1327,8 @@ function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
                   <li key={l.label}>
                     <button
                       onClick={l.action}
-                      className="text-sm animated-underline"
-                      style={{ color: "rgba(26,26,26,0.75)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }}
+                      className="text-sm animated-underline py-1.5"
+                      style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }}
                     >
                       {l.label}
                     </button>
@@ -1269,7 +1340,7 @@ function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
         </div>
 
         <div className="amber-line mb-6" />
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style={{ color: "rgba(26,26,26,0.55)" }}>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
           <p>© {new Date().getFullYear()} TrueAxis HQ. All rights reserved.</p>
           <p>Built for the independent professional.</p>
         </div>
@@ -1281,7 +1352,6 @@ function Footer({ onChangelogOpen }: { onChangelogOpen?: () => void }) {
 // ─── Main Export ──────────────────────────────────────────────────────────────
 export default function Home() {
   const [modalOpen, setModalOpen] = useState(false);
-  const [changelogOpen, setChangelogOpen] = useState(false);
   const [, navigate] = useLocation();
 
   // If the user is already authenticated, skip the landing page and go straight to the dashboard
@@ -1304,12 +1374,12 @@ export default function Home() {
         aria-label="Loading"
       >
         <div style={{ textAlign: "center" }}>
-          <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(232,160,32,0.10)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+          <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(212,146,42,0.10)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={{ animation: "spin 1s linear infinite" }}>
               <circle cx="12" cy="12" r="10" stroke="#D4922A" strokeWidth="2" strokeDasharray="31.4" strokeDashoffset="10" strokeLinecap="round" />
             </svg>
           </div>
-          <p style={{ color: "rgba(26,26,26,0.65)", fontSize: 13 }}>Loading…</p>
+          <p style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)", fontSize: 13 }}>Loading…</p>
         </div>
       </div>
     );
@@ -1330,49 +1400,8 @@ export default function Home() {
       <ProductPrinciplesSection />
       <EmailCapture onCTA={() => setModalOpen(true)} />
       <FAQSection />
-      <Footer onChangelogOpen={() => setChangelogOpen(true)} />
+      <Footer />
       <OnboardingModal open={modalOpen} onClose={() => setModalOpen(false)} />
-      {changelogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Changelog">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setChangelogOpen(false)} aria-hidden="true" />
-          <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto" style={{ border: "1px solid rgba(232,160,32,0.20)" }}>
-            <div className="flex items-center justify-between p-5 border-b border-[#EEECEA]">
-              <div>
-                <h2 className="font-bold text-[#1A1A1A] text-base">What's New</h2>
-                <p className="text-xs text-[#6B6B6B] mt-0.5">TrueAxis HQ — Latest Updates</p>
-              </div>
-              <button onClick={() => setChangelogOpen(false)} className="p-1.5 rounded-lg hover:bg-[#F0EEE9] transition-colors" aria-label="Close">
-                <X className="w-4 h-4 text-[#6B6B6B]" />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              {([
-                { emoji: "🔔", title: "Live Notifications", desc: "Real-time bell with unread badge — never miss an important event." },
-                { emoji: "⏱", title: "Time Tracking", desc: "Start/stop timer, log billable hours, and see summary stats per client." },
-                { emoji: "🔁", title: "Recurring Invoices", desc: "Set weekly, monthly, or custom billing schedules — invoices generate automatically." },
-                { emoji: "📄", title: "Contracts & Proposals", desc: "Write, send, and convert proposals to invoices with one click." },
-                { emoji: "🌐", title: "Client Portal", desc: "Clients can view their invoices and bookings via a secure token link." },
-                { emoji: "📅", title: "iCal Export", desc: "Share a subscription calendar feed with compatible calendar apps." },
-                { emoji: "💳", title: "Stripe Pay Now", desc: "Clients can pay invoices instantly — webhooks auto-mark them paid." },
-                { emoji: "🤖", title: "Background Automation", desc: "Overdue detection and recurring invoice generation run every 5 minutes, hands-free." },
-              ] as { emoji: string; title: string; desc: string }[]).map(item => (
-                <div key={item.title} className="flex items-start gap-3">
-                  <span className="text-xl flex-shrink-0">{item.emoji}</span>
-                  <div>
-                    <p className="text-sm font-bold text-[#1A1A1A]">{item.title}</p>
-                    <p className="text-xs text-[#6B6B6B] mt-0.5">{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="px-5 pb-5">
-              <button onClick={() => setChangelogOpen(false)} className="w-full gradient-amber text-white font-semibold py-2.5 rounded-xl text-sm hover:opacity-90 transition-opacity">
-                Got it, let's go! 🚀
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ export type PublicBookingService = {
   durationMinutes: number;
   active: boolean;
   priceGuidance: string | null;
+  depositAmountCents: number | null;
 };
 
 const DEFAULT_SERVICE_DURATION_MINUTES = 60;
@@ -38,13 +39,24 @@ function isSafeService(value: unknown): value is string {
 }
 
 /** Returns only active service labels for existing booking page consumers. */
+/** Safe reader for the stored bookingServices JSON column — for status
+ *  checks and settings reads. Never throws: null, malformed, or non-array
+ *  data yields an empty list (never invents services, never 500s the dashboard). */
+export function parseStoredBookingServices(serialized: string | null | undefined): PublicBookingService[] {
+  if (!serialized) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(serialized); } catch { return []; }
+  if (!Array.isArray(parsed) || parsed.length === 0) return [];
+  return getPublishedBookingServiceCatalog(JSON.stringify(parsed));
+}
+
 export function getPublishedBookingServices(serialized: string | null | undefined): string[] {
   return getPublishedBookingServiceCatalog(serialized).filter(service => service.active).map(service => service.name);
 }
 
 /** Parses legacy string arrays and bounded structured catalog records without failing open. */
 export function getPublishedBookingServiceCatalog(serialized: string | null | undefined): PublicBookingService[] {
-  const defaults = () => DEFAULT_PUBLIC_BOOKING_SERVICES.map(name => ({ name, durationMinutes: DEFAULT_SERVICE_DURATION_MINUTES, active: true, priceGuidance: null }));
+  const defaults = () => DEFAULT_PUBLIC_BOOKING_SERVICES.map(name => ({ name, durationMinutes: DEFAULT_SERVICE_DURATION_MINUTES, active: true, priceGuidance: null, depositAmountCents: null }));
   if (!serialized) return defaults();
   try {
     const parsed = JSON.parse(serialized);
@@ -58,7 +70,8 @@ export function getPublishedBookingServiceCatalog(serialized: string | null | un
       const durationMinutes = typeof record?.durationMinutes === "number" && Number.isInteger(record.durationMinutes) && record.durationMinutes >= 15 && record.durationMinutes <= 480 ? record.durationMinutes : DEFAULT_SERVICE_DURATION_MINUTES;
       const active = typeof record?.active === "boolean" ? record.active : true;
       const priceGuidance = typeof record?.priceGuidance === "string" && record.priceGuidance.trim().length > 0 && record.priceGuidance.trim().length <= 120 ? record.priceGuidance.trim() : null;
-      deduped.set(name.toLowerCase(), { name, durationMinutes, active, priceGuidance });
+      const depositAmountCents = typeof record?.depositAmountCents === "number" && Number.isInteger(record.depositAmountCents) && record.depositAmountCents >= 50 && record.depositAmountCents <= 500_000 ? record.depositAmountCents : null;
+      deduped.set(name.toLowerCase(), { name, durationMinutes, active, priceGuidance, depositAmountCents });
     }
     const services = Array.from(deduped.values());
     return services.length > 0 ? services : defaults();
@@ -102,6 +115,12 @@ export function isPublishedPublicBookingSlot(date: string, time: string, schedul
 
 /** Converts a published display time into minutes after midnight for deterministic interval checks. */
 export function publicBookingTimeToMinutes(time: string): number | null {
+  // 24-hour "HH:MM" first: dashboard-created bookings store this format while
+  // published public slots use "9:00 AM". Overlap math must understand both,
+  // otherwise every dashboard booking reads as unparseable and (fail-closed)
+  // blocks every public slot — the exact trap the live sweep caught.
+  const h24 = time.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (h24) return Number(h24[1]) * 60 + Number(h24[2]);
   const match = time.match(/^(1[0-2]|[1-9]):([0-5]\d) (AM|PM)$/);
   if (!match) return null;
   const hour = Number(match[1]);

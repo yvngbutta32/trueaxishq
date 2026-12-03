@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <!-- ── Favicon & App Icons ─────────────────────────────────────────────── -->
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#E8A020" />
+    <meta name="theme-color" content="#E2DFD8" />
     <link rel="manifest" href="/manifest.json" />
 
     <!-- ── Apple PWA ───────────────────────────────────────────────────────── -->
@@ -81,16 +81,29 @@
     </script>
 
     <!-- ── Font Performance ────────────────────────────────────────────────── -->
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..800;1,14..32,300..700&display=swap" rel="stylesheet" />
+    <!-- Fonts are self-hosted (client/public/fonts) — zero third-party requests on page load. -->
+    <link href="/fonts/inter.css" rel="stylesheet" />
+    <link href="/fonts/brand.css" rel="stylesheet" />
+    <!-- Preload the primary latin subset so headings never swap after paint -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-normal-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/spline-mono-variable-latin.woff2" crossorigin />
 
     <!-- ── CDN Prefetch ────────────────────────────────────────────────────── -->
     <link rel="dns-prefetch" href="https://d2xsxph8kpxj0f.cloudfront.net" />
     <link rel="dns-prefetch" href="https://js.stripe.com" />
-  </head>
+  <script>
+  // Theme bootstrap — runs pre-paint so the page never flashes the wrong theme.
+  // Paper Medium (light) is the default; a stored dark choice wins.
+  (function () {
+    var t = "light";
+    try {
+      t = localStorage.getItem("sb_theme") || "light";
+      if (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches) t = "dark";
+    } catch (e) {}
+    if (t === "dark") document.documentElement.classList.add("dark");
+  })();
+</script>
+</head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
@@ -124,9 +137,5 @@
         });
       }
     </script>
-    <script
-      defer
-      src="%VITE_ANALYTICS_ENDPOINT%/umami"
-      data-website-id="%VITE_ANALYTICS_WEBSITE_ID%"></script>
   </body>
 </html>

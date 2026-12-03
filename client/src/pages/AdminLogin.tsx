@@ -62,14 +62,13 @@ export default function AdminLogin() {
         style={{
           background: "rgba(255,255,255,0.04)",
           border: "1px solid rgba(255,255,255,0.08)",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
         }}
       >
         {/* Header */}
         <div className="flex flex-col items-center gap-3 text-center">
           <div
             className="w-12 h-12 rounded-xl flex items-center justify-center"
-            style={{ background: "rgba(232,160,32,0.15)", border: "1px solid rgba(232,160,32,0.3)" }}
+            style={{ background: "rgba(212,146,42,0.15)", border: "1px solid rgba(212,146,42,0.3)" }}
           >
             <Shield className="w-6 h-6 text-[#D4922A]" />
           </div>
@@ -99,7 +98,7 @@ export default function AdminLogin() {
                 background: "rgba(255,255,255,0.06)",
                 border: "1px solid rgba(255,255,255,0.1)",
               }}
-              onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(232,160,32,0.5)")}
+              onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(212,146,42,0.5)")}
               onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)")}
             />
           </div>
@@ -122,13 +121,13 @@ export default function AdminLogin() {
                   background: "rgba(255,255,255,0.06)",
                   border: "1px solid rgba(255,255,255,0.1)",
                 }}
-                onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(232,160,32,0.5)")}
+                onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(212,146,42,0.5)")}
                 onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)")}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 transition-colors hover:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161B22]"
+                className="tap-target-abs absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-500 transition-colors hover:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161B22]"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -139,6 +138,7 @@ export default function AdminLogin() {
           {/* Submit */}
           <button
             type="submit"
+            aria-label={adminLogin.isPending ? "Signing in" : "Sign in"}
             disabled={adminLogin.isPending || !email.trim() || !password}
             className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             style={{ background: "linear-gradient(135deg, #D4922A 0%, #d4901a 100%)" }}

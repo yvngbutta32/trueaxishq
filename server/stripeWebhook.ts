@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import Stripe from "stripe";
 import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
-import { users, invoices, stripeWebhookEvents } from "../drizzle/schema";
+import { users, invoices, stripeWebhookEvents, stripeAccounts } from "../drizzle/schema";
 import { notifyOwner } from "./_core/notification";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
 
@@ -119,6 +119,15 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
   if (!db) throw new Error("Database unavailable — will retry");
 
   switch (eventType) {
+    case "account.updated": {
+      const account = data as Stripe.Account;
+      await db.update(stripeAccounts).set({
+        chargesEnabled: Boolean(account.charges_enabled),
+        payoutsEnabled: Boolean(account.payouts_enabled),
+        detailsSubmitted: Boolean(account.details_submitted),
+      }).where(eq(stripeAccounts.stripeAccountId, account.id));
+      break;
+    }
     case "checkout.session.completed": {
       const session = data as Stripe.Checkout.Session;
       const userId = session.metadata?.user_id;
@@ -126,6 +135,32 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
       const customerId = session.customer as string;
       const subscriptionId = session.subscription as string;
       const invoiceIdMeta = session.metadata?.invoice_id;
+      const bookingIdMeta = session.metadata?.booking_id;
+
+      // ── Booking deposit: mark the deposit paid on this booking only ──────
+      if (bookingIdMeta && !subscriptionId) {
+        const bookingIdNum = parseInt(bookingIdMeta, 10);
+        if (!isNaN(bookingIdNum)) {
+          const { bookings } = await import("../drizzle/schema");
+          const [existingBooking] = await db.select({ id: bookings.id, depositStatus: bookings.depositStatus })
+            .from(bookings).where(eq(bookings.id, bookingIdNum)).limit(1);
+          if (!existingBooking || existingBooking.depositStatus === "paid") {
+            console.log(`[Webhook] Booking ${bookingIdNum} deposit already paid or not found — skipping`);
+            break;
+          }
+          await db.update(bookings).set({
+            depositStatus: "paid",
+            depositPaidAt: new Date(),
+            updatedAt: new Date(),
+          }).where(eq(bookings.id, bookingIdNum));
+          notifyOwner({
+            title: `💰 Booking Deposit Paid — ${session.metadata?.client_name ?? "Client"}`,
+            content: `The $${(Number(session.metadata?.deposit_amount_cents ?? 0) / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
+          }).catch(() => {});
+          console.log(`[Webhook] Booking ${bookingIdMeta} deposit marked paid.`);
+          break;
+        }
+      }
 
       // ── Invoice Pay Now: auto-mark the invoice as paid ────────────────────
       if (invoiceIdMeta && !subscriptionId) {

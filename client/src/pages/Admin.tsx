@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   Users, DollarSign, TrendingUp, Crown, Shield, Search,
   Bell, BarChart3, ChevronRight, AlertCircle, RefreshCw,
@@ -19,7 +20,7 @@ function StatCard({ icon: Icon, label, value, sub, color }: {
   icon: React.ElementType; label: string; value: string | number; sub?: string; color: string;
 }) {
   return (
-    <article className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+    <article className="bg-[#161B22] rounded-xl p-6 border border-white/8">
       <div className="flex items-center justify-between mb-4">
         <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${color}`}>
           <Icon className="w-5 h-5 text-white" />
@@ -38,7 +39,7 @@ function PlanBadge({ plan }: { plan: string }) {
     agency: "bg-purple-500/15 text-purple-400",
     pro: "bg-amber-900/30 text-amber-400",
     starter: "bg-blue-500/15 text-blue-400",
-    free: "bg-[#243040] text-[rgba(245,239,227,0.60)]",
+    free: "bg-[#2C3D56] text-[rgba(245,239,227,0.60)]",
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${colors[plan] ?? colors.free}`}>
@@ -99,6 +100,8 @@ export default function Admin() {
 
   // Settings state
   const [settingsDirty, setSettingsDirty] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ open: boolean; title: string; description: string; onConfirm: () => void }>({ open: false, title: "", description: "", onConfirm: () => {} });
+  const askConfirm = (title: string, description: string, onConfirm: () => void) => setConfirmState({ open: true, title, description, onConfirm });
   const [settingsForm, setSettingsForm] = useState<Record<string, any>>({});
 
   // Queries
@@ -251,8 +254,7 @@ export default function Admin() {
   };
 
   const handleRevokeAllSessions = () => {
-    if (!window.confirm("This signs out every active session for this account, including this device. Continue?")) return;
-    revokeAllSessionsMutation.mutate();
+    askConfirm("Sign out all sessions?", "This signs out every active session for this account, including this device.", () => revokeAllSessionsMutation.mutate());
   };
 
   const updateField = (key: string, value: unknown) => {
@@ -374,12 +376,12 @@ export default function Admin() {
               </div>
             )}
 
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
               <h3 className="text-base font-bold text-[#F5EFE3] mb-5">Plan Distribution</h3>
               <div className="space-y-4">
                 {[
-                  { id: "agency", label: "Agency ($199/mo)", color: "bg-purple-500" },
-                  { id: "pro", label: "Pro ($99/mo)", color: "bg-[#D4922A]" },
+                  { id: "agency", label: "Agency ($299/mo)", color: "bg-purple-500" },
+                  { id: "pro", label: "Pro ($129/mo)", color: "bg-[#D4922A]" },
                   { id: "starter", label: "Starter ($49/mo)", color: "bg-blue-500" },
                   { id: "free", label: "Free", color: "bg-gray-300" },
                 ].map(plan => {
@@ -389,7 +391,7 @@ export default function Admin() {
                   return (
                     <div key={plan.id} className="flex items-center gap-3">
                       <span className="text-sm text-[rgba(245,239,227,0.60)] w-36 flex-shrink-0">{plan.label}</span>
-                      <div className="flex-1 bg-[#243040] rounded-full h-2.5">
+                      <div className="flex-1 bg-[#2C3D56] rounded-full h-2.5">
                         <div className={`h-2.5 rounded-full ${plan.color} transition-all duration-700`} style={{ width: `${pct}%` }} />
                       </div>
                       <span className="text-sm font-semibold text-[rgba(245,239,227,0.70)] w-16 text-right">{count} ({pct}%)</span>
@@ -420,7 +422,7 @@ export default function Admin() {
               />
             </div>
 
-            <div className="bg-[#161B22] rounded-xl border border-white/8 shadow-sm overflow-hidden">
+            <div className="bg-[#161B22] rounded-xl border border-white/8 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -454,7 +456,7 @@ export default function Admin() {
                         <tr key={u.id} className="border-b border-white/5 hover:bg-[#1C2333] transition-colors">
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-[#D4922A]/15 flex items-center justify-center text-[#007A65] text-xs font-bold flex-shrink-0">
+                              <div className="w-8 h-8 rounded-full bg-[#D4922A]/15 flex items-center justify-center text-[#175537] text-xs font-bold flex-shrink-0">
                                 {u.name?.[0]?.toUpperCase() ?? "?"}
                               </div>
                               <div>
@@ -526,21 +528,17 @@ export default function Admin() {
                           <td className="px-5 py-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               {u.role !== "admin" ? (
-                                <Button variant="outline" size="sm" onClick={() => { if (confirm(`Promote ${u.name ?? "this user"} to admin?`)) setRoleMutation.mutate({ userId: u.id, role: "admin" }); }} className="text-xs">
+                                <Button variant="outline" size="sm" onClick={() => askConfirm("Promote to admin?", `Give ${u.name ?? "this user"} full administrative access?`, () => setRoleMutation.mutate({ userId: u.id, role: "admin" }))} className="text-xs">
                                   Make Admin
                                 </Button>
                               ) : (
-                                <Button variant="outline" size="sm" onClick={() => { if (confirm(`Remove admin from ${u.name ?? "this user"}?`)) setRoleMutation.mutate({ userId: u.id, role: "user" }); }} className="text-xs text-red-600 hover:text-red-700">
+                                <Button variant="outline" size="sm" onClick={() => askConfirm("Remove admin?", `Remove administrative access from ${u.name ?? "this user"}?`, () => setRoleMutation.mutate({ userId: u.id, role: "user" }))} className="text-xs text-red-600 hover:text-red-700">
                                   Remove Admin
                                 </Button>
                               )}
                               {u.id !== user?.id && (
                                 <button
-                                  onClick={() => {
-                                    if (confirm(`Permanently delete "${u.name ?? "this user"}" and ALL their data? This cannot be undone.`)) {
-                                      deleteUserMutation.mutate({ userId: u.id });
-                                    }
-                                  }}
+                                  onClick={() => askConfirm(`Delete ${u.name ?? "this user"}?`, "This permanently deletes the account and ALL their data. This cannot be undone.", () => deleteUserMutation.mutate({ userId: u.id }))}
                                   disabled={deleteUserMutation.isPending}
                                   className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                   title="Delete user and all data"
@@ -597,7 +595,7 @@ export default function Admin() {
                 Export CSV
               </Button>
             </div>
-            <div className="bg-[#161B22] rounded-xl border border-white/8 overflow-hidden shadow-sm">
+            <div className="bg-[#161B22] rounded-xl border border-white/8 overflow-hidden">
               <div className="hidden sm:grid grid-cols-4 gap-4 px-6 py-3 bg-[#1C2333] text-xs font-semibold text-[rgba(245,239,227,0.60)] uppercase tracking-wide">
                 <span>Name</span><span>Email</span><span>Source</span><span>Date</span>
               </div>
@@ -616,7 +614,7 @@ export default function Admin() {
                 <div key={lead.id} className={`grid grid-cols-1 sm:grid-cols-4 gap-2 sm:gap-4 px-6 py-4 ${i > 0 ? "border-t border-white/5" : ""} hover:bg-[#1C2333]`}>
                   <p className="text-sm font-medium text-[#F5EFE3]">{lead.name || <span className="text-[rgba(245,239,227,0.60)] italic">No name</span>}</p>
                   <p className="text-sm text-[rgba(245,239,227,0.60)] truncate">{lead.email}</p>
-                  <span className="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-[#D4922A]/10 text-[#007A65]">{lead.source ?? "landing_page"}</span>
+                  <span className="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-[#D4922A]/10 text-[#175537]">{lead.source ?? "landing_page"}</span>
                   <p className="text-sm text-[rgba(245,239,227,0.60)]">{new Date(lead.createdAt).toLocaleDateString()}</p>
                 </div>
               ))}
@@ -636,7 +634,7 @@ export default function Admin() {
           <section aria-label="Broadcast notification">
             <h2 className="text-xl font-bold text-[#F5EFE3] mb-2">Send Broadcast</h2>
             <p className="text-sm text-[rgba(245,239,227,0.60)] mb-6">Send an owner notification — useful for tracking important events or reminders.</p>
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm max-w-xl">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 max-w-xl">
               <form onSubmit={e => { e.preventDefault(); if (!broadcastTitle.trim() || !broadcastContent.trim()) { toast.error("Please fill in both fields"); return; } broadcastMutation.mutate({ title: broadcastTitle, content: broadcastContent }); }} noValidate>
                 <div className="mb-4">
                   <label htmlFor="broadcast-title" className="form-label">Title *</label>
@@ -684,7 +682,7 @@ export default function Admin() {
               <div className="space-y-6">
 
                 {/* Site Identity */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-[#D4922A]" />
                     Site Identity
@@ -714,7 +712,7 @@ export default function Admin() {
                 </div>
 
                 {/* Announcement Banner */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <div className="flex items-center justify-between mb-5">
                     <h3 className="text-base font-bold text-[#F5EFE3] flex items-center gap-2">
                       <Megaphone className="w-4 h-4 text-[#D4922A]" />
@@ -744,11 +742,11 @@ export default function Admin() {
                   </div>
                   {settingsForm.announcementEnabled && settingsForm.announcementText && (
                     <div className={`mt-4 px-4 py-2.5 rounded-xl text-sm font-medium text-center ${
-                      settingsForm.announcementColor === "coral" ? "bg-[#FF6B6B]/15 text-[#CC3333]" :
+                      settingsForm.announcementColor === "coral" ? "bg-[#C0392B]/15 text-[#A0301F]" :
                       settingsForm.announcementColor === "purple" ? "bg-purple-500/15 text-purple-400" :
                       settingsForm.announcementColor === "yellow" ? "bg-yellow-500/15 text-yellow-400" :
                       settingsForm.announcementColor === "blue" ? "bg-blue-500/15 text-blue-400" :
-                      "bg-[#D4922A]/15 text-[#007A65]"
+                      "bg-[#D4922A]/15 text-[#175537]"
                     }`}>
                       Preview: {settingsForm.announcementText}
                     </div>
@@ -756,7 +754,7 @@ export default function Admin() {
                 </div>
 
                 {/* Social Links */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-[#D4922A]" />
                     Social Media Links
@@ -780,7 +778,7 @@ export default function Admin() {
                 </div>
 
                 {/* Feature Flags */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
                     <Zap className="w-4 h-4 text-[#D4922A]" />
                     Feature Flags
@@ -811,7 +809,7 @@ export default function Admin() {
                 </div>
 
                 {/* Maintenance Mode */}
-                <div className={`bg-[#161B22] rounded-xl p-6 border shadow-sm ${settingsForm.maintenanceMode ? "border-red-200 bg-red-50/30" : "border-white/8"}`}>
+                <div className={`bg-[#161B22] rounded-xl p-6 border ${settingsForm.maintenanceMode ? "border-red-200 bg-red-50/30" : "border-white/8"}`}>
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-base font-bold text-[#F5EFE3] flex items-center gap-2">
                       <Lock className="w-4 h-4 text-red-500" />
@@ -832,7 +830,7 @@ export default function Admin() {
                 </div>
 
                 {/* Change Admin Password */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
                     <KeyRound className="w-4 h-4 text-[#D4922A]" />
                     Change Admin Password
@@ -852,7 +850,7 @@ export default function Admin() {
                         <button
                           type="button"
                           onClick={() => setCpShowCurrent(v => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgba(245,239,227,0.40)] hover:text-[rgba(245,239,227,0.60)]"
+                          className="tap-target-abs absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[rgba(245,239,227,0.40)] hover:text-[rgba(245,239,227,0.60)]"
                           aria-label={cpShowCurrent ? "Hide password" : "Show password"}
                         >
                           {cpShowCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -873,7 +871,7 @@ export default function Admin() {
                         <button
                           type="button"
                           onClick={() => setCpShowNew(v => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgba(245,239,227,0.40)] hover:text-[rgba(245,239,227,0.60)]"
+                          className="tap-target-abs absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-[rgba(245,239,227,0.40)] hover:text-[rgba(245,239,227,0.60)]"
                           aria-label={cpShowNew ? "Hide password" : "Show password"}
                         >
                           {cpShowNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -909,7 +907,7 @@ export default function Admin() {
                   </div>
                 </div>
 
-                <div className="bg-[#161B22] rounded-xl p-6 border border-red-400/20 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-red-400/20">
                   <h3 className="text-base font-bold text-[#F5EFE3] flex items-center gap-2">
                     <Shield className="w-4 h-4 text-red-300" />
                     Account session control
@@ -963,7 +961,7 @@ export default function Admin() {
               <div className="space-y-6">
                 {/* Status indicators */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-[#161B22] rounded-xl p-5 border border-white/8 shadow-sm">
+                  <div className="bg-[#161B22] rounded-xl p-5 border border-white/8">
                     <div className="flex items-center gap-3 mb-3">
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${health.dbStatus === "healthy" ? "bg-emerald-500/15" : "bg-red-500/15"}`}>
                         <Database className={`w-5 h-5 ${health.dbStatus === "healthy" ? "text-emerald-600" : "text-red-600"}`} />
@@ -979,7 +977,7 @@ export default function Admin() {
                       </div>
                     </div>
                   </div>
-                  <div className="bg-[#161B22] rounded-xl p-5 border border-white/8 shadow-sm">
+                  <div className="bg-[#161B22] rounded-xl p-5 border border-white/8">
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center">
                         <Server className="w-5 h-5 text-blue-600" />
@@ -994,7 +992,7 @@ export default function Admin() {
                       </div>
                     </div>
                   </div>
-                  <div className="bg-[#161B22] rounded-xl p-5 border border-white/8 shadow-sm">
+                  <div className="bg-[#161B22] rounded-xl p-5 border border-white/8">
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-10 h-10 rounded-xl bg-purple-500/15 flex items-center justify-center">
                         <Activity className="w-5 h-5 text-purple-600" />
@@ -1008,7 +1006,7 @@ export default function Admin() {
                 </div>
 
                 {/* Data counts */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5">Platform Data</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                     {[
@@ -1029,7 +1027,7 @@ export default function Admin() {
                 </div>
 
                 {/* Quick actions */}
-                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+                <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-4">Quick Actions</h3>
                   <div className="flex flex-wrap gap-3">
                     <Button variant="outline" size="sm" className="gap-2" onClick={() => { healthQuery.refetch(); statsQuery.refetch(); toast.success("All data refreshed"); }}>
@@ -1061,7 +1059,7 @@ export default function Admin() {
           <section aria-label="Stripe event recovery" className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div><h2 className="text-xl font-bold text-[#F5EFE3]">Stripe event recovery</h2><p className="mt-1 max-w-3xl text-sm text-[rgba(245,239,227,0.65)]">Owner-only processing evidence for signed payment events. The table excludes event payloads and does not establish that Stripe or a downstream system completed a business action.</p></div>
-              <Button onClick={() => processDueStripeEventsMutation.mutate({ limit: 10 })} disabled={processDueStripeEventsMutation.isPending} className="bg-[#D4922A] text-white hover:bg-[#B87716]"><RefreshCw className={`mr-2 h-4 w-4 ${processDueStripeEventsMutation.isPending ? "animate-spin" : ""}`} />{processDueStripeEventsMutation.isPending ? "Processing…" : "Process due events"}</Button>
+              <Button onClick={() => processDueStripeEventsMutation.mutate({ limit: 10 })} disabled={processDueStripeEventsMutation.isPending} className="bg-[#D4922A] text-white hover:bg-[#8a5e10]"><RefreshCw className={`mr-2 h-4 w-4 ${processDueStripeEventsMutation.isPending ? "animate-spin" : ""}`} />{processDueStripeEventsMutation.isPending ? "Processing…" : "Process due events"}</Button>
             </div>
             <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-[#F5EFE3]"><p className="font-semibold">Bounded recovery policy</p><p className="mt-1 text-xs leading-5 text-[rgba(245,239,227,0.72)]">TrueAxis HQ stores an encrypted event envelope before acknowledging a verified event. Failed processing can be retried up to five times with increasing delays; terminal events require owner review. A real-provider signed webhook walkthrough remains an external validation gate.</p></div>
             {stripeRecoveryQuery.isLoading ? <div className="h-52 animate-pulse rounded-xl bg-white/10" /> : stripeRecoveryQuery.isError ? <div className="rounded-xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100">Recovery evidence could not be loaded. Refresh the page or review server logs.</div> : stripeRecoveryQuery.data?.length ? <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#161B22]"><table className="min-w-[760px] w-full text-left text-sm"><thead className="border-b border-white/10 text-xs uppercase tracking-wide text-[rgba(245,239,227,0.56)]"><tr><th className="px-4 py-3">Event</th><th className="px-4 py-3">State</th><th className="px-4 py-3">Attempts</th><th className="px-4 py-3">Next action</th><th className="px-4 py-3">Last issue</th></tr></thead><tbody>{stripeRecoveryQuery.data.map(event => <tr key={event.id} className="border-b border-white/5 last:border-0"><td className="px-4 py-3"><p className="font-semibold text-[#F5EFE3]">{event.eventType}</p><p className="mt-0.5 font-mono text-[11px] text-[rgba(245,239,227,0.52)]">{event.eventId}</p></td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${event.status === "processed" ? "bg-emerald-400/15 text-emerald-200" : event.status === "terminal" ? "bg-rose-400/15 text-rose-200" : "bg-amber-400/15 text-amber-100"}`}>{event.status}</span></td><td className="px-4 py-3 text-[#F5EFE3]">{event.attemptCount}</td><td className="px-4 py-3 text-xs text-[rgba(245,239,227,0.7)]">{event.nextAttemptAt ? new Date(event.nextAttemptAt).toLocaleString() : event.completedAt ? `Completed ${new Date(event.completedAt).toLocaleString()}` : "No scheduled retry"}</td><td className="max-w-[260px] truncate px-4 py-3 text-xs text-[rgba(245,239,227,0.7)]">{event.lastError || "—"}</td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-white/15 bg-[#161B22] p-8 text-center text-sm text-[rgba(245,239,227,0.68)]">No Stripe processing evidence has been recorded yet.</div>}
@@ -1073,7 +1071,7 @@ export default function Admin() {
           <section id="security-content" className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
 
             {/* Watchdog Status */}
-            <div className={`rounded-xl p-6 border shadow-sm ${
+            <div className={`rounded-xl p-6 border ${
               watchdogQuery.data?.healthy === false
                 ? "bg-red-50 border-red-200"
                 : watchdogQuery.data?.healthy === true
@@ -1138,7 +1136,7 @@ export default function Admin() {
                   { label: "Rate Limited IPs", value: securityStatsQuery.data.activeWindows, color: "text-orange-600", bg: "bg-orange-50" },
                   { label: "Unresolved Events", value: securityEventsQuery.data?.length ?? 0, color: "text-purple-600", bg: "bg-purple-50" },
                 ].map(stat => (
-                  <div key={stat.label} className={`${stat.bg} rounded-xl p-5 border border-white shadow-sm`}>
+                  <div key={stat.label} className={`${stat.bg} rounded-xl p-5 border border-white`}>
                     <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
                     <p className="text-xs text-[rgba(245,239,227,0.60)] mt-1">{stat.label}</p>
                   </div>
@@ -1147,7 +1145,7 @@ export default function Admin() {
             )}
 
             {/* IP Management */}
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
               <h3 className="text-base font-bold text-[#F5EFE3] mb-4">IP Management</h3>
               <div className="grid sm:grid-cols-2 gap-6">
                 {/* Block IP */}
@@ -1209,7 +1207,7 @@ export default function Admin() {
             </div>
 
             {/* Account Lockout Management */}
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
               <h3 className="text-base font-bold text-[#F5EFE3] mb-4">Account Lockout Management</h3>
               <div className="grid sm:grid-cols-2 gap-6">
                 <div className="space-y-3">
@@ -1254,7 +1252,7 @@ export default function Admin() {
             </div>
 
             {/* Security Events Log */}
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <h3 className="text-base font-bold text-[#F5EFE3]">Security Event Log</h3>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1343,7 +1341,7 @@ export default function Admin() {
                               event.severity === "critical" ? "bg-red-500/15 text-red-400" :
                               event.severity === "high" ? "bg-orange-100 text-orange-700" :
                               event.severity === "medium" ? "bg-amber-500/15 text-amber-400" :
-                              "bg-[#243040] text-[rgba(245,239,227,0.60)]"
+                              "bg-[#2C3D56] text-[rgba(245,239,227,0.60)]"
                             }`}>
                               {event.severity}
                             </span>
@@ -1378,7 +1376,7 @@ export default function Admin() {
         {/* Invite Codes Tab */}
         {activeTab === "invites" && (
           <section aria-label="Invite Codes" className="space-y-6">
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
               <h3 className="text-base font-bold text-[#F5EFE3] mb-4">Generate Invite Code</h3>
               <div className="flex gap-3">
                 <input
@@ -1396,7 +1394,7 @@ export default function Admin() {
                 </Button>
               </div>
             </div>
-            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8 shadow-sm">
+            <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
               <h3 className="text-base font-bold text-[#F5EFE3] mb-4">Active Invite Codes</h3>
               {invitesQuery.isLoading ? (
                 <div className="py-8 text-center text-[rgba(245,239,227,0.60)]">Loading...</div>
@@ -1425,7 +1423,7 @@ export default function Admin() {
                               <span className="font-mono font-bold text-[#0D1117]">{inv.code}</span>
                               <button
                                 onClick={() => { navigator.clipboard.writeText(inv.code); setCopiedCode(inv.code); setTimeout(() => setCopiedCode(null), 2000); }}
-                                className="p-1 rounded hover:bg-[#243040] text-[rgba(245,239,227,0.60)] hover:text-[rgba(245,239,227,0.60)]"
+                                className="p-1 rounded hover:bg-[#2C3D56] text-[rgba(245,239,227,0.60)] hover:text-[rgba(245,239,227,0.60)]"
                               >
                                 {copiedCode === inv.code ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
@@ -1434,7 +1432,7 @@ export default function Admin() {
                           <td className="py-2 px-3 text-[rgba(245,239,227,0.60)]">{inv.note || "—"}</td>
                           <td className="py-2 px-3">
                             {inv.usedBy ? (
-                              <span className="text-xs px-2 py-0.5 rounded-full bg-[#243040] text-[rgba(245,239,227,0.60)]">Used</span>
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-[#2C3D56] text-[rgba(245,239,227,0.60)]">Used</span>
                             ) : (
                               <span className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-600">Available</span>
                             )}
@@ -1460,6 +1458,14 @@ export default function Admin() {
           </section>
         )}
       </main>
+      <ConfirmDialog
+        open={confirmState.open}
+        onOpenChange={(open) => setConfirmState((prev) => ({ ...prev, open }))}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel="Continue"
+        onConfirm={() => { confirmState.onConfirm(); setConfirmState((prev) => ({ ...prev, open: false })); }}
+      />
     </div>
   );
 }
