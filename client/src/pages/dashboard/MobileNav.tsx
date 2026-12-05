@@ -5,7 +5,7 @@
  * grouped exactly like the desktop sidebar. 2 taps max to reach anything.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -81,6 +81,8 @@ function MobileQuickStats() {
 // ─── Mobile Bottom Nav ────────────────────────────────────────────────────────
 function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive: (p: ActivePanel) => void }) {
   const [showSheet, setShowSheet] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [, navigate] = useLocation();
   const { user } = useAuth();
 
@@ -90,6 +92,19 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
     setActive(panel);
     setShowSheet(false);
   };
+
+  useEffect(() => {
+    if (!showSheet) {
+      moreButtonRef.current?.focus();
+      return;
+    }
+    sheetRef.current?.querySelector<HTMLElement>("button")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowSheet(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [showSheet]);
 
   return (
     // Outer wrapper: shrink-0 so the nav never gets squashed in the flex column.
@@ -107,6 +122,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
 
       {/* Full-feature sheet — absolutely positioned above the nav bar, no transforms */}
       <div
+        ref={sheetRef}
         className={`absolute left-0 right-0 z-50 bg-[#1B2D4F] rounded-t-3xl shadow-2xl overflow-y-auto ${
           showSheet ? "block" : "hidden"
         }`}
@@ -114,6 +130,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
         role="dialog"
         aria-label="All features"
         aria-hidden={!showSheet}
+        aria-modal="true"
       >
         {/* Drag handle */}
         <div className="flex justify-center pt-3 pb-2">
@@ -215,6 +232,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
 
           {/* All Features button — opens the full sheet */}
           <button
+            ref={moreButtonRef}
             onClick={() => setShowSheet(v => !v)}
             aria-label="All features"
             aria-expanded={showSheet}

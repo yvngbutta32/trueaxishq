@@ -49,6 +49,14 @@ export const documentUploadRouter = Router();
 documentUploadRouter.post(
   "/api/upload/document",
   upload.single("file"),
+  (err: unknown, _req: Request, res: Response, next: Function) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({ error: "Document must be 20 MB or smaller." });
+      return;
+    }
+    res.status(400).json({ error: err instanceof Error ? err.message : "Invalid document upload." });
+  },
   asyncRoute(async (req: Request, res: Response) => {
     try {
       let user: Awaited<ReturnType<typeof authenticateRequest>>;

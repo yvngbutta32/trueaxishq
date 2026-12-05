@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { hashApiKey, API_KEY_PREFIX, publicApiRouter, authenticateKey } from "./publicApi";
 import type { NextFunction, Request, Response } from "express";
+
+vi.mock("./db", () => ({
+  getDb: vi.fn(async () => null),
+}));
 
 const root = resolve(import.meta.dirname, "..");
 const routerSource = readFileSync(resolve(root, "server/routers.ts"), "utf8");

@@ -349,8 +349,12 @@ async function verifyTwoFactor(db: Awaited<ReturnType<typeof requireDb>>, userId
     .where(and(eq(twoFactorBackupCodes.userId, userId), isNull(twoFactorBackupCodes.usedAt)));
   const match = candidates.find(c => c.codeHash === codeHash);
   if (!match) return false;
-  await db.update(twoFactorBackupCodes).set({ usedAt: new Date() }).where(eq(twoFactorBackupCodes.id, match.id));
-  return true;
+  const consumeResult = await db.update(twoFactorBackupCodes).set({ usedAt: new Date() }).where(and(
+    eq(twoFactorBackupCodes.id, match.id),
+    eq(twoFactorBackupCodes.userId, userId),
+    isNull(twoFactorBackupCodes.usedAt),
+  ));
+  return Number((consumeResult as any)[0]?.affectedRows ?? 0) === 1;
 }
 
 // Validates that a stock movement's item and location both belong to the
@@ -1237,25 +1241,10 @@ export const appRouter = router({
             }
           }
 
-          // Administrators are managed entirely through the local database role.
-          // On an empty installation, the first successful admin login bootstraps the role.
-          let isOwner = false;
-          if (user.role === "admin") {
-            isOwner = true;
-          } else {
-            // Bootstrap: if no other admin exists, auto-promote this user
-            const adminCount = await db.select({ id: users.id })
-              .from(users)
-              .where(eq(users.role, "admin"))
-              .limit(1);
-            if (adminCount.length === 0) {
-              // No admin exists yet — promote this user and allow access
-              await db.update(users).set({ role: "admin" }).where(eq(users.id, user.id));
-              isOwner = true;
-              console.log(`[AdminLogin] Bootstrap: promoted user ${user.id} to admin (first admin account)`);
-              logSecurityEvent({ eventType: "admin_bootstrap", severity: "high", ip, email: input.email, userId: user.id, userAgent: ctx.req.headers["user-agent"], details: "First admin account created via bootstrap login" });
-            }
-          }
+          // Administrators are managed explicitly through the local database role.
+          // A normal account must never gain admin access merely because the table
+          // currently has no admin row; bootstrap is an explicit operational action.
+          const isOwner = user.role === "admin";
 
           if (!isOwner) {
             recordFailedLogin(input.email, ip, ctx.req);
@@ -1516,6 +1505,12 @@ export const appRouter = router({
           await burnInvalid();
           throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid or expired code. Please request a new one." });
         }
+        const accountKey = user.email ?? phone;
+        const lockStatus = isAccountLocked(accountKey);
+        if (lockStatus.locked) {
+          const remainingMin = Math.ceil((lockStatus.remainingMs ?? 0) / 60_000);
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `Account locked. Try again in ${remainingMin} minute${remainingMin !== 1 ? "s" : ""}.` });
+        }
 
         if (!verifySmsLoginCodeHash(phone, input.code, record.codeHash)) {
           await burnInvalid();
@@ -1537,6 +1532,7 @@ export const appRouter = router({
           if (!input.twoFactorCode) throw new TRPCError({ code: "UNAUTHORIZED", message: "TWO_FACTOR_CODE_REQUIRED" });
           const ok = await verifyTwoFactor(db, user.id, user.twoFactorSecret ?? null, input.twoFactorCode);
           if (!ok) {
+            recordFailedLogin(accountKey, ip, ctx.req);
             logSecurityEvent({ eventType: "two_factor_failed", severity: "high", ip, userId: user.id, userAgent: ctx.req.headers["user-agent"], details: "During SMS magic-link login" });
             throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid two-factor code." });
           }
@@ -2249,6 +2245,11 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
         const invoiceNumber = generateInvoiceNumber();
         let totalAmount = input.amount ?? 0;
         if (input.lineItems && input.lineItems.length > 0) {
@@ -2615,7 +2616,7 @@ export const appRouter = router({
           mode: "payment",
           success_url: `${returnOrigin}/pay/${input.token}?payment_returned=1`,
           cancel_url: `${returnOrigin}/pay/${input.token}`,
-          metadata: { invoiceId: String(inv.id), payLinkToken: input.token },
+          metadata: { invoice_id: String(inv.id), payLinkToken: input.token },
         }, { stripeAccount: stripeAccountId });
         return { checkoutUrl: session.url };
       }),
@@ -5434,6 +5435,11 @@ Only include actions when you have actually generated a complete draft. For gene
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
         const [result] = await db.insert(recurringInvoices).values({
           userId: ctx.user.id,
           clientId: input.clientId ?? null,
@@ -8333,6 +8339,16 @@ Only include actions when you have actually generated a complete draft. For gene
             .where(and(eq(clients.userId, form.userId), eq(clients.email, input.respondentEmail))).limit(1);
           existingClientId = existingClient?.id ?? null;
         }
+        if (!existingClientId && (input.respondentEmail || input.respondentName)) {
+          const [clientResult] = await db.insert(clients).values({
+            userId: form.userId,
+            name: input.respondentName?.trim() || input.respondentEmail || "Intake respondent",
+            email: input.respondentEmail ?? null,
+            status: "prospect",
+            pipelineStage: "inquiry",
+          });
+          existingClientId = Number((clientResult as any).insertId);
+        }
         if (uploadSession && uploadedEstimatePhotos.length > 0) {
           await db.insert(jobPhotos).values(uploadedEstimatePhotos.map((photo) => ({
             userId: form.userId,
@@ -10695,6 +10711,18 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           const [booking] = await db.select({ id: bookings.id, clientId: bookings.clientId }).from(bookings).where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, ctx.user.id))).limit(1);
           if (!booking || (booking.clientId && booking.clientId !== input.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Booking does not belong to this client." });
         }
+        if (input.invoiceId) {
+          const [invoice] = await db.select({ id: invoices.id, clientId: invoices.clientId }).from(invoices).where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
+          if (!invoice || (invoice.clientId && invoice.clientId !== input.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice does not belong to this client." });
+        }
+        if (input.proposalId) {
+          const [proposal] = await db.select({ id: proposals.id, clientId: proposals.clientId }).from(proposals).where(and(eq(proposals.id, input.proposalId), eq(proposals.userId, ctx.user.id))).limit(1);
+          if (!proposal || (proposal.clientId && proposal.clientId !== input.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Proposal does not belong to this client." });
+        }
+        if (input.contractId) {
+          const [contract] = await db.select({ id: contracts.id, clientId: contracts.clientId }).from(contracts).where(and(eq(contracts.id, input.contractId), eq(contracts.userId, ctx.user.id))).limit(1);
+          if (!contract || (contract.clientId && contract.clientId !== input.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Contract does not belong to this client." });
+        }
         let templateItems: { title: string; sortOrder: number }[] = [];
         let templateName: string | null = null;
         if (input.templateId) {
@@ -10753,6 +10781,11 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const db = await requireDb();
         const [current] = await db.select().from(jobs).where(and(eq(jobs.id, input.id), eq(jobs.userId, ctx.user.id))).limit(1);
         if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+        if (input.invoiceId) {
+          const [invoice] = await db.select({ id: invoices.id, clientId: invoices.clientId }).from(invoices)
+            .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
+          if (!invoice || (invoice.clientId && invoice.clientId !== current.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice does not belong to this job client." });
+        }
         const { id, budgetAmount, ...rest } = input;
         const updates: Record<string, unknown> = { ...rest, updatedAt: new Date() };
         if (budgetAmount !== undefined) updates.budgetAmount = budgetAmount === null ? null : String(budgetAmount);

@@ -22,11 +22,15 @@ describe("public invoice payment integrity", () => {
     const payPage = source("client/src/pages/PublicInvoicePayment.tsx");
     const portal = source("client/src/pages/ClientPortal.tsx");
     const tokenQuery = router.slice(router.indexOf("payByToken: publicProcedure"), router.indexOf("createStripePaymentForToken: publicProcedure"));
+    const checkout = router.slice(router.indexOf("createStripePaymentForToken: publicProcedure"), router.indexOf("// ── Bookings"));
+    const webhook = source("server/stripeWebhook.ts");
 
     expect(app).toContain('path="/pay/:token"');
     expect(router).toContain("getTrustedPaymentReturnOrigin(input.origin)");
     expect(router).toContain("Use the official TrueAxis HQ checkout to continue.");
     expect(router).toContain("?payment_returned=1");
+    expect(checkout).toContain("metadata: { invoice_id: String(inv.id)");
+    expect(webhook).toContain('metadata?.invoice_id');
     expect(tokenQuery).not.toContain("userId: invoices.userId");
     expect(tokenQuery).not.toContain("clientEmail: invoices.clientEmail");
     expect(payPage).toContain("webhook-confirmed invoice status");

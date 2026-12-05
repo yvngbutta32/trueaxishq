@@ -330,4 +330,8 @@ process.on("uncaughtException", (err: any) => {
   process.exit(1);
 });
 
-startServer().catch(console.error);
+startServer().catch((error) => {
+  console.error("[Server] Startup failed:", error);
+  process.exitCode = 1;
+  process.exit(1);
+});
