@@ -121,7 +121,7 @@ export default function RevenueForecastPanel() {
       {/* Annual goal edit inline */}
       {editingGoal?.type === "annual" && (
         <div className="bg-white border border-[#D4922A]/30 rounded-xl p-4 flex items-center gap-3">
-          <Target className="w-4 h-4 text-[#D4922A] flex-shrink-0" />
+          <Target className="w-4 h-4 text-amber-ink flex-shrink-0" />
           <span className="text-sm text-[color-mix(in oklab, var(--foreground) 70%, transparent)] flex-shrink-0">Annual Revenue Goal ({year}):</span>
           <div className="flex items-center gap-2 flex-1">
             <span className="text-[color-mix(in oklab, var(--foreground) 50%, transparent)]">$</span>
@@ -189,7 +189,7 @@ export default function RevenueForecastPanel() {
         <div className="bg-white rounded-xl border border-[var(--border)] p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Annual Progress</span>
-            <span className="text-xs font-bold text-[#D4922A]">{ytdPct ?? 0}%</span>
+            <span className="text-xs font-bold text-amber-ink">{ytdPct ?? 0}%</span>
           </div>
           <div className="h-2.5 bg-[var(--muted)] rounded-full overflow-hidden">
             <div
@@ -240,9 +240,9 @@ export default function RevenueForecastPanel() {
             const isCurrent = m.month === currentMonth;
             return (
               <div key={m.month} className={`flex items-center gap-3 px-4 py-2.5 ${isCurrent ? "bg-[#D4922A]/5" : ""}`}>
-                <span className={`text-xs font-semibold w-8 flex-shrink-0 ${isCurrent ? "text-[#D4922A]" : "text-[color-mix(in oklab, var(--foreground) 50%, transparent)]"}`}>
+                <span className={`text-xs font-semibold w-8 flex-shrink-0 ${isCurrent ? "text-amber-ink" : "text-[color-mix(in oklab, var(--foreground) 50%, transparent)]"}`}>
                   {MONTH_LABELS[m.month - 1]}
-                  {isCurrent && <span className="ml-1 text-[9px] text-[#D4922A]">NOW</span>}
+                  {isCurrent && <span className="ml-1 text-[9px] text-amber-ink">NOW</span>}
                 </span>
                 <div className="flex-1 grid grid-cols-3 gap-2 text-xs">
                   <span className={isPast || isCurrent ? "text-[var(--foreground)] font-semibold" : "text-[color-mix(in oklab, var(--foreground) 30%, transparent)]"}>
@@ -272,7 +272,7 @@ export default function RevenueForecastPanel() {
                       </span>
                       <button
                         onClick={() => startEditGoal("monthly", m.month, m.goal)}
-                        className="text-[color-mix(in oklab, var(--foreground) 20%, transparent)] hover:text-[#D4922A] transition-colors ml-1"
+                        className="text-[color-mix(in oklab, var(--foreground) 20%, transparent)] hover:text-amber-ink transition-colors ml-1"
                         title="Set monthly goal"
                       >
                         {m.goal != null ? <Edit2 className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}
@@ -326,7 +326,7 @@ function SummaryCard({
       <div className="text-lg font-extrabold text-[var(--foreground)]">{value}</div>
       <div className="text-[10px] text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mt-0.5">{sub}</div>
       {action && (
-        <button onClick={action.onClick} className="mt-2 text-[10px] font-semibold text-[#D4922A] hover:underline">
+        <button onClick={action.onClick} className="mt-2 text-[10px] font-semibold text-amber-ink hover:underline">
           {action.label} →
         </button>
       )}

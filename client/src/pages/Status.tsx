@@ -66,7 +66,7 @@ export default function Status() {
           </button>
         </div>
 
-        <h1 className="text-2xl font-bold flex items-center gap-2"><Activity className="w-6 h-6 text-[#D4922A]" /> System Status</h1>
+        <h1 className="text-2xl font-bold flex items-center gap-2"><Activity className="w-6 h-6 text-amber-ink" /> System Status</h1>
         <p className="mt-2 text-sm text-[var(--muted-foreground)]">
           Live health, checked from your device every minute and on demand. We publish every incident here —
           including the ones that make us look bad — along with its root cause and fix.
@@ -101,7 +101,7 @@ export default function Status() {
               </div>
             ))}
           </div>
-          <p className="text-xs text-[#8A8A8A] mt-2">
+          <p className="text-xs text-ink-muted mt-2">
             Payments, email, and third-party integrations (Google Calendar, Stripe) run on their providers' infrastructure —
             their incidents are reported under each provider's own status page and are included here when they affect your TrueAxis workflows.
           </p>
@@ -122,7 +122,7 @@ export default function Status() {
               {STATUS_INCIDENTS.map(incident => (
                 <li key={incident.title} className="rounded-xl border border-[#EFEEE9] bg-white p-4">
                   <p className="text-sm font-semibold">{incident.title}</p>
-                  <p className="text-xs text-[#8A8A8A] mt-0.5">{incident.began} → {incident.resolved} · {incident.components.join(", ")}</p>
+                  <p className="text-xs text-ink-muted mt-0.5">{incident.began} → {incident.resolved} · {incident.components.join(", ")}</p>
                   <p className="text-sm text-[#4A4A4A] mt-2">{incident.summary}</p>
                   <p className="text-sm text-[var(--muted-foreground)] mt-1"><strong>Fix:</strong> {incident.resolution}</p>
                 </li>
@@ -134,12 +134,12 @@ export default function Status() {
         <section aria-labelledby="monitoring-heading" className="mt-8">
           <h2 id="monitoring-heading" className="text-sm font-bold uppercase tracking-widest text-[var(--muted-foreground)] mb-3">How we monitor</h2>
           <div className="rounded-xl border border-[#EFEEE9] bg-white p-4 flex gap-3">
-            <ShieldCheck className="w-5 h-5 text-[#D4922A] flex-shrink-0 mt-0.5" />
+            <ShieldCheck className="w-5 h-5 text-amber-ink flex-shrink-0 mt-0.5" />
             <p className="text-sm text-[#4A4A4A]">
               The server exposes a public health endpoint that verifies the database connection on every check.
               This page queries it live from your browser, so you're seeing exactly what we see — no hand-maintained
               status labels. Automated background jobs (overdue detection, recurring invoices) run every 5 minutes
-              and log their outcomes. For release-level changes, see the <button onClick={() => navigate("/changelog")} className="text-[#D4922A] hover:underline">changelog</button>.
+              and log their outcomes. For release-level changes, see the <button onClick={() => navigate("/changelog")} className="text-amber-ink hover:underline">changelog</button>.
             </p>
           </div>
         </section>

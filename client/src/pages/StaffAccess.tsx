@@ -32,7 +32,7 @@ export default function StaffAccess() {
   });
 
   if (!token || token.length !== 64) return <Recovery title="Staff access link unavailable" detail="Use the private link shared by the workspace owner." />;
-  if (inviteQuery.isLoading || loading) return <div className="grid min-h-screen place-items-center bg-[var(--background)]"><Loader2 className="h-7 w-7 animate-spin text-[#D4922A]" /></div>;
+  if (inviteQuery.isLoading || loading) return <div className="grid min-h-screen place-items-center bg-[var(--background)]"><Loader2 className="h-7 w-7 animate-spin text-amber-ink" /></div>;
   if (inviteQuery.isError || !inviteQuery.data) return <Recovery title="Staff access link unavailable" detail="This link may have expired, been replaced, or already been used. Ask the workspace owner for a new link." />;
   const invite = inviteQuery.data;
   const signedInAccountMismatches = Boolean(user) && invite.canAcceptWithSignedInEmail === false;
@@ -41,7 +41,7 @@ export default function StaffAccess() {
     <main className="min-h-screen bg-[var(--background)] px-4 py-10">
       <section className="mx-auto max-w-lg rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-6">
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#D4922A]/15 text-[#8a5e10]"><UsersRound className="h-5 w-5" /></div>
-        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#D4922A]">Private staff access</p>
+        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-amber-ink">Private staff access</p>
         <h1 className="mt-1 text-2xl font-bold text-[var(--foreground)]">Join {invite.teamMemberName}&apos;s assigned work</h1>
         <p className="mt-2 text-sm leading-6 text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">This access is limited to the work assigned to you. It does not grant owner finance, private CRM, or dispatch-note access. The link expires {new Date(invite.expiresAt).toLocaleString()}.</p>
 

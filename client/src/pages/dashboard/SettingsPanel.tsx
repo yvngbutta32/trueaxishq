@@ -71,7 +71,7 @@ function BillingSection() {
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-5">
       <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
-        <CreditCard className="w-4 h-4 text-[#D4922A]" />Billing &amp; Subscription
+        <CreditCard className="w-4 h-4 text-amber-ink" />Billing &amp; Subscription
       </h3>
 
       {/* Current plan status */}
@@ -87,9 +87,9 @@ function BillingSection() {
               {currentPlan === "free" ? "Free Plan" : `${currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)} Plan`}
             </p>
             <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full mt-0.5 ${
-              currentStatus === "active" ? "bg-green-500/15 text-green-400" :
+              currentStatus === "active" ? "bg-green-500/15 text-green-600" :
               currentStatus === "past_due" ? "bg-yellow-500/15 text-yellow-400" :
-              currentStatus === "cancelled" ? "bg-red-500/15 text-red-400" :
+              currentStatus === "cancelled" ? "bg-red-500/15 text-[#A0301F]" :
               "bg-[var(--muted)] text-[var(--muted-foreground)]"
             }`}>
               {currentStatus === "active" && <CheckCircle className="w-3 h-3" />}
@@ -119,7 +119,7 @@ function BillingSection() {
             {opt === "monthly" ? "Monthly" : (
               <span className="flex items-center justify-center gap-1.5">
                 Annual
-                <span className="text-[10px] bg-green-500/15 text-green-400 px-1.5 py-0.5 rounded-full font-bold">Save 20%</span>
+                <span className="text-[10px] bg-green-500/15 text-green-600 px-1.5 py-0.5 rounded-full font-bold">Save 20%</span>
               </span>
             )}
           </button>
@@ -148,7 +148,7 @@ function BillingSection() {
                 }`}
               >
                 {plan.highlighted && (
-                  <div className="text-[10px] font-bold text-[#D4922A] bg-[#D4922A]/10 rounded-full px-2 py-0.5 text-center mb-3 -mt-0.5">Most Popular</div>
+                  <div className="text-[10px] font-bold text-amber-ink bg-[#D4922A]/10 rounded-full px-2 py-0.5 text-center mb-3 -mt-0.5">Most Popular</div>
                 )}
                 {isCurrent && !plan.highlighted && (
                   <div className="text-[10px] font-bold text-blue-600 bg-blue-50 rounded-full px-2 py-0.5 text-center mb-3 -mt-0.5">Current Plan</div>
@@ -166,7 +166,7 @@ function BillingSection() {
                 <ul className="space-y-1.5 mb-4 flex-1">
                   {plan.features.slice(0, 4).map((feature: string) => (
                     <li key={feature} className="flex items-start gap-1.5 text-[11px] text-[var(--muted-foreground)]">
-                      <CheckCircle className="w-3 h-3 text-[#D4922A] flex-shrink-0 mt-0.5" />{feature}
+                      <CheckCircle className="w-3 h-3 text-amber-ink flex-shrink-0 mt-0.5" />{feature}
                     </li>
                   ))}
                 </ul>
@@ -237,7 +237,7 @@ function ChangePasswordSection() {
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
       <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
-        <Settings className="w-4 h-4 text-[#D4922A]" />Change Password
+        <Settings className="w-4 h-4 text-amber-ink" />Change Password
       </h3>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -313,7 +313,7 @@ function CopyBookingLinkButton({ url }: { url: string }) {
       className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 ${
         copied
           ? "bg-green-500/10 text-green-600 border border-green-200"
-          : "bg-[#D4922A]/10 text-[#D4922A] border border-[#D4922A]/30 hover:bg-[#D4922A]/20"
+          : "bg-[#D4922A]/10 text-amber-ink border border-[#D4922A]/30 hover:bg-[#D4922A]/20"
       }`}
       aria-label="Copy booking link to clipboard"
     >
@@ -373,7 +373,7 @@ function TwoFactorSection() {
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
       <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-[#D4922A]" />Two-Factor Authentication
+        <ShieldCheck className="w-4 h-4 text-amber-ink" />Two-Factor Authentication
         <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${enabled ? "bg-emerald-100 text-emerald-700" : "bg-[#F2F0EC] text-[var(--muted-foreground)]"}`}>
           {enabled ? "Enabled" : "Off"}
         </span>
@@ -463,7 +463,7 @@ function SessionsSection() {
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
       <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
-        <Monitor className="w-4 h-4 text-[#D4922A]" />Active Sessions
+        <Monitor className="w-4 h-4 text-amber-ink" />Active Sessions
       </h3>
       <p className="text-xs text-[var(--muted-foreground)]">
         Devices currently signed in to your account. Revoking signs them out immediately — useful if you lost a phone or used a shared computer.
@@ -526,7 +526,7 @@ function ApiKeysSection() {
       <FeatureLock feature="restApi" label="REST API keys">
       
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-      <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Zap className="w-4 h-4 text-[#D4922A]" />API Keys</h3>
+      <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Zap className="w-4 h-4 text-amber-ink" />API Keys</h3>
       <p className="text-xs text-[var(--muted-foreground)]">Use API keys to integrate TrueAxis HQ with Zapier, Make, or your own tools.</p>
       {createdKey && (
         <div className="bg-green-500/10 border border-green-200 rounded-xl p-3">
@@ -583,7 +583,7 @@ function ApiReference() {
   return (
     <div className="border-t border-[#EFEEE9] pt-4 space-y-3">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-left py-2" aria-expanded={open}>
-        <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-[#D4922A]" />REST API reference {open ? "—" : "+"}</span>
+        <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-amber-ink" />REST API reference {open ? "—" : "+"}</span>
       </button>
       {open && (
         <>
@@ -591,7 +591,7 @@ function ApiReference() {
           <div className="rounded-lg border border-[#EFEEE9] divide-y divide-[#EFEEE9]">
             {API_ENDPOINTS.map(endpoint => (
               <div key={`${endpoint.method} ${endpoint.path}`} className="p-2.5">
-                <p className="text-xs font-mono"><span className={endpoint.method === "GET" ? "text-emerald-700" : endpoint.method === "POST" ? "text-[#D4922A]" : "text-blue-700"}>{endpoint.method}</span> <span className="text-[var(--foreground)]">{endpoint.path}</span></p>
+                <p className="text-xs font-mono"><span className={endpoint.method === "GET" ? "text-emerald-700" : endpoint.method === "POST" ? "text-amber-ink" : "text-blue-700"}>{endpoint.method}</span> <span className="text-[var(--foreground)]">{endpoint.path}</span></p>
                 <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5">{endpoint.description}</p>
               </div>
             ))}
@@ -608,7 +608,7 @@ function AuditLogSection() {
   const { data: logs, isLoading } = trpc.auditLog.list.useQuery({ limit: 20, offset: 0 }, { retry: 1 });
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-      <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Activity className="w-4 h-4 text-[#D4922A]" />Activity Log</h3>
+      <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Activity className="w-4 h-4 text-amber-ink" />Activity Log</h3>
       <p className="text-xs text-[var(--muted-foreground)]">A record of your recent account activity.</p>
       {isLoading ? <div className="space-y-2">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-8" />)}</div> : !logs || logs.length === 0 ? (
         <p className="text-xs text-[var(--muted-foreground)]">No activity recorded yet.</p>
@@ -663,7 +663,7 @@ function ReviewsSection() {
   };
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-      <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Star className="w-4 h-4 text-[#D4922A]" />Public Reviews</h3>
+      <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Star className="w-4 h-4 text-amber-ink" />Public Reviews</h3>
       <p className="text-xs text-[var(--muted-foreground)]">
         Turn happy clients into public Google (or any site) reviews. One tap per client, or automatically 24h after a job completes — never more than once per client per {status?.cooldownDays ?? 90} days, and only by SMS if the client explicitly opted in.
       </p>
@@ -891,7 +891,7 @@ function SettingsPanel() {
 
       {/* Profile */}
       <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><User className="w-4 h-4 text-[#D4922A]" />Profile</h3>
+        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><User className="w-4 h-4 text-amber-ink" />Profile</h3>
 
         {/* Avatar Upload */}
         <div className="flex items-center gap-4">
@@ -919,7 +919,7 @@ function SettingsPanel() {
               <button
                 onClick={() => avatarInputRef.current?.click()}
                 disabled={avatarUploading}
-                className="text-xs font-semibold text-[#D4922A] hover:underline disabled:opacity-50 transition-opacity"
+                className="text-xs font-semibold text-amber-ink hover:underline disabled:opacity-50 transition-opacity"
                 style={{ background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
               >
                 {avatarUrl ? "Change photo" : "Upload photo"}
@@ -959,7 +959,7 @@ function SettingsPanel() {
 
       {/* Business */}
       <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Building className="w-4 h-4 text-[#D4922A]" />Business Info</h3>
+        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Building className="w-4 h-4 text-amber-ink" />Business Info</h3>
         <Field label="Business Name" value={business.businessName} onChange={setBusinessName} placeholder="My Coaching Studio" autoComplete="organization" enterKeyHint="next" />
         <Field label="Business Phone" value={business.businessPhone} onChange={setBusinessPhone} placeholder="+1 (555) 000-0000" type="tel" autoComplete="tel" enterKeyHint="next" />
         <Field label="Business Address" value={business.businessAddress} onChange={setBusinessAddress} placeholder="123 Main St, New York, NY 10001" autoComplete="street-address" enterKeyHint="next" />
@@ -971,7 +971,7 @@ function SettingsPanel() {
 
       {/* Booking Page */}
       <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Globe className="w-4 h-4 text-[#D4922A]" />Booking Page</h3>
+        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Globe className="w-4 h-4 text-amber-ink" />Booking Page</h3>
         <div>
           <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Your Booking URL</label>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
@@ -990,7 +990,7 @@ function SettingsPanel() {
             <div className="mt-3 space-y-2">
               <div className="flex items-center gap-2 bg-[var(--background)] rounded-xl px-3 py-2 border border-[var(--border)] min-w-0">
                 <span className="text-xs text-[var(--muted-foreground)] flex-1 truncate font-mono min-w-0">{bookingUrl}</span>
-                <a href={bookingUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--muted-foreground)] hover:text-[#D4922A] transition-colors flex-shrink-0" title="Preview booking page">
+                <a href={bookingUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--muted-foreground)] hover:text-amber-ink transition-colors flex-shrink-0" title="Preview booking page">
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -1023,7 +1023,7 @@ function SettingsPanel() {
                   placeholder="Deposit $"
                   aria-label={`${s.name} booking deposit in dollars`}
                 />
-                <button type="button" onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, active: !service.active } : service) }))} className="py-1 text-xs font-semibold text-[#D4922A]" aria-pressed={s.active}>{s.active ? "Live" : "Hidden"}</button>
+                <button type="button" onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, active: !service.active } : service) }))} className="py-1 text-xs font-semibold text-amber-ink" aria-pressed={s.active}>{s.active ? "Live" : "Hidden"}</button>
                 <button onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.filter((_, j) => j !== i) }))} className="tap-target p-1 text-[var(--muted-foreground)] hover:text-red-500 transition-colors" aria-label={`Remove ${s.name}`}>
                   <X className="w-4 h-4" />
                 </button>
@@ -1039,7 +1039,7 @@ function SettingsPanel() {
           <button
             type="button"
             onClick={() => setShowPresetServices(p => !p)}
-            className="text-xs text-[#D4922A] hover:text-[#d4901c] font-semibold flex items-center gap-1 my-1 py-1.5 transition-colors"
+            className="text-xs text-amber-ink hover:text-[#d4901c] font-semibold flex items-center gap-1 my-1 py-1.5 transition-colors"
           >
             <Zap className="w-3 h-3" />
             {showPresetServices ? "Hide" : "Browse"} 50+ preset services
@@ -1051,7 +1051,7 @@ function SettingsPanel() {
                   key={s}
                   type="button"
                   onClick={() => setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: s, durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] }))}
-                  className="text-xs bg-white border border-[var(--border)] hover:border-[#D4922A] hover:text-[#D4922A] text-[var(--muted-foreground)] rounded-full px-2.5 py-1 transition-colors"
+                  className="text-xs bg-white border border-[var(--border)] hover:border-[#D4922A] hover:text-amber-ink text-[var(--muted-foreground)] rounded-full px-2.5 py-1 transition-colors"
                 >
                   + {s}
                 </button>
@@ -1124,7 +1124,7 @@ function SettingsPanel() {
 
       {/* iCal Feed */}
       <div className="space-y-3 p-5 bg-white rounded-xl border border-[var(--border)]">
-        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Calendar className="w-4 h-4 text-[#D4922A]" />Calendar Sync (iCal)</h3>
+        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Calendar className="w-4 h-4 text-amber-ink" />Calendar Sync (iCal)</h3>
         <p className="text-xs text-[var(--muted-foreground)]">Create a private, revocable subscription URL for Google Calendar, Apple Calendar, or Outlook. It contains service-level schedule details only, so treat it like a password.</p>
         {issuedCalendarFeedUrl ? (
           <div className="flex items-center gap-2 bg-[var(--background)] rounded-xl px-3 py-2 border border-[var(--border)] min-w-0">
@@ -1133,13 +1133,13 @@ function SettingsPanel() {
               onClick={() => {
                 navigator.clipboard.writeText(issuedCalendarFeedUrl).then(() => toast.success("Private iCal URL copied.")).catch(() => toast.info("Copy the private feed URL shown above."));
               }}
-              className="text-[var(--muted-foreground)] hover:text-[#D4922A] transition-colors flex-shrink-0 p-2 rounded hover:bg-[#D4922A]/10"
+              className="text-[var(--muted-foreground)] hover:text-amber-ink transition-colors flex-shrink-0 p-2 rounded hover:bg-[#D4922A]/10"
               title="Copy private iCal feed URL"
               aria-label="Copy private iCal feed URL"
             >
               <Copy className="w-3.5 h-3.5" />
             </button>
-            <a href={issuedCalendarFeedUrl} download className="text-[var(--muted-foreground)] hover:text-[#D4922A] transition-colors flex-shrink-0 p-2 rounded hover:bg-[#D4922A]/10" title="Download .ics file" aria-label="Download private iCal file">
+            <a href={issuedCalendarFeedUrl} download className="text-[var(--muted-foreground)] hover:text-amber-ink transition-colors flex-shrink-0 p-2 rounded hover:bg-[#D4922A]/10" title="Download .ics file" aria-label="Download private iCal file">
               <Download className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -1186,7 +1186,7 @@ function SettingsPanel() {
 
       {/* Notifications */}
       <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
-        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Bell className="w-4 h-4 text-[#D4922A]" />Notifications</h3>
+        <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Bell className="w-4 h-4 text-amber-ink" />Notifications</h3>
         {[
           { key: "notifyNewBooking" as const, label: "New Booking", desc: "Get notified when a client books a session" },
           { key: "notifyInvoicePaid" as const, label: "Invoice Paid", desc: "Get notified when an invoice is marked as paid" },
@@ -1292,7 +1292,7 @@ function IntegrationsSection() {
   return (
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-5">
       <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
-        <Zap className="w-4 h-4 text-[#D4922A]" />Integrations & Automation
+        <Zap className="w-4 h-4 text-amber-ink" />Integrations & Automation
       </h3>
 
       {/* Google Calendar */}
@@ -1358,7 +1358,7 @@ function IntegrationsSection() {
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
-              <Webhook className="w-5 h-5 text-amber-500" />
+              <Webhook className="w-5 h-5 text-amber-ink" />
             </div>
             <div>
               <p className="text-sm font-semibold text-[var(--foreground)]">Email &amp; Payments check</p>

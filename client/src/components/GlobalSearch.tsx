@@ -23,8 +23,8 @@ interface GlobalSearchProps {
 
 const TYPE_META = {
   client:   { icon: Users,          label: "Client",   panel: "clients",    color: "#1b2d4f" },
-  invoice:  { icon: FileText,        label: "Invoice",  panel: "billing",    color: "#D4922A" },
-  booking:  { icon: Calendar,        label: "Booking",  panel: "scheduling", color: "#D4922A" },
+  invoice:  { icon: FileText,        label: "Invoice",  panel: "billing",    color: "#8A5E10" },
+  booking:  { icon: Calendar,        label: "Booking",  panel: "scheduling", color: "#8A5E10" },
   contract: { icon: FileSignature,   label: "Contract", panel: "deals",      color: "#1e6b45" },
 } as const;
 
@@ -58,7 +58,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 const OPERATIONAL_SHORTCUTS = [
   { panel: "clients", label: "Clients", detail: "CRM and relationships", icon: Users, color: "#1b2d4f" },
-  { panel: "scheduling", label: "Schedule", detail: "Bookings and calendar", icon: Calendar, color: "#D4922A" },
+  { panel: "scheduling", label: "Schedule", detail: "Bookings and calendar", icon: Calendar, color: "#8A5E10" },
   { panel: "jobs", label: "Jobs", detail: "Work and proof", icon: BriefcaseBusiness, color: "#175537" },
   { panel: "team", label: "Team", detail: "Capacity and assignments", icon: UsersRound, color: "#2c3d56" },
   { panel: "dispatch", label: "Dispatch", detail: "Service visits", icon: MapPin, color: "#C07F1D" },
@@ -161,7 +161,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
         {/* Search input row */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)]">
           {isFetching
-            ? <Loader2 className="w-4 h-4 text-[#D4922A] animate-spin flex-shrink-0" />
+            ? <Loader2 className="w-4 h-4 text-amber-ink animate-spin flex-shrink-0" />
             : <Search className="w-4 h-4 text-[color-mix(in oklab, var(--foreground) 70%, transparent)] flex-shrink-0" />
           }
           <input
@@ -190,7 +190,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
           {!debouncedQuery && (
             <div className="px-4 py-6">
               <div className="w-10 h-10 rounded-xl bg-[#D4922A]/10 flex items-center justify-center mx-auto mb-3">
-                <Command className="w-5 h-5 text-[#D4922A]" />
+                <Command className="w-5 h-5 text-amber-ink" />
               </div>
               <p className="text-center text-sm font-medium text-[color-mix(in oklab, var(--foreground) 72%, transparent)]">Find a record or jump into an operation</p>
               <p className="mt-1 text-center text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Search clients, invoices, bookings, and contracts—or use a workflow shortcut.</p>
@@ -255,7 +255,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
                               </p>
                             )}
                           </div>
-                          {isActive && <ArrowRight className="w-3.5 h-3.5 text-[#D4922A] flex-shrink-0" />}
+                          {isActive && <ArrowRight className="w-3.5 h-3.5 text-amber-ink flex-shrink-0" />}
                         </button>
                       );
                     })}

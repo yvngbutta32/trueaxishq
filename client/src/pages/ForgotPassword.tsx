@@ -51,7 +51,7 @@ export default function ForgotPassword() {
               className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(212,146,42,0.10)", border: "1px solid rgba(212,146,42,0.20)" }}
             >
-              <CheckCircle2 size={32} style={{ color: "#D4922A" }} />
+              <CheckCircle2 size={32} style={{ color: "#8A5E10" }} />
             </div>
             <h1
               className="mb-3"
@@ -61,7 +61,7 @@ export default function ForgotPassword() {
             </h1>
             <p className="mb-8 leading-relaxed" style={{ fontSize: "0.9rem", color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
               If an account exists for{" "}
-              <strong style={{ color: "#D4922A" }}>{email}</strong>, a password reset link has been
+              <strong style={{ color: "#8A5E10" }}>{email}</strong>, a password reset link has been
               delivered to the account owner's notification inbox. The link expires in 1 hour.
             </p>
             <button
@@ -85,7 +85,7 @@ export default function ForgotPassword() {
               className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(212,146,42,0.10)", border: "1px solid rgba(212,146,42,0.20)" }}
             >
-              <Mail size={24} style={{ color: "#D4922A" }} />
+              <Mail size={24} style={{ color: "#8A5E10" }} />
             </div>
             <h1
               className="text-center mb-2"
@@ -146,7 +146,7 @@ export default function ForgotPassword() {
               <button
                 onClick={() => navigate("/login")}
                 className="font-semibold transition-colors hover:opacity-80"
-                style={{ color: "#D4922A", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+                style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
               >
                 Sign in
               </button>

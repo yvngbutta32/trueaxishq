@@ -120,7 +120,7 @@ export default function RecurringInvoicesPanel() {
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white rounded-xl p-4 border border-[var(--border)] card-lift">
           <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center mb-3">
-            <RefreshCw className="w-4 h-4 text-[#D4922A]" />
+            <RefreshCw className="w-4 h-4 text-amber-ink" />
           </div>
           <p className="text-2xl font-extrabold text-[var(--foreground)]">{activeCount}</p>
           <p className="text-xs text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mt-0.5">Active Schedules</p>
@@ -250,12 +250,12 @@ export default function RecurringInvoicesPanel() {
         </div>
         {isLoading ? (
           <div className="p-8 text-center">
-            <Loader2 className="w-6 h-6 text-[#D4922A] animate-spin mx-auto" />
+            <Loader2 className="w-6 h-6 text-amber-ink animate-spin mx-auto" />
           </div>
         ) : !schedules || schedules.length === 0 ? (
           <div className="p-12 text-center">
             <div className="w-12 h-12 rounded-xl bg-[#D4922A]/10 flex items-center justify-center mx-auto mb-3">
-              <RefreshCw className="w-5 h-5 text-[#D4922A] opacity-50" />
+              <RefreshCw className="w-5 h-5 text-amber-ink opacity-50" />
             </div>
             <p className="text-sm font-semibold text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">No recurring schedules yet</p>
             <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mt-1">Create a schedule and invoices will be generated automatically</p>
@@ -324,7 +324,7 @@ export default function RecurringInvoicesPanel() {
 
       {/* Info box */}
       <div className="bg-[#D4922A]/8 border border-[#D4922A]/20 rounded-xl p-4 flex gap-3">
-        <Info className="w-4 h-4 text-[#D4922A] flex-shrink-0 mt-0.5" />
+        <Info className="w-4 h-4 text-amber-ink flex-shrink-0 mt-0.5" />
         <div>
           <p className="text-sm font-semibold text-[var(--foreground)]">Automatic Invoice Generation</p>
           <p className="text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mt-0.5">

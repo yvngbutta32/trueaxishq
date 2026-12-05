@@ -29,7 +29,7 @@ export default function TestimonialSubmit() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-[#D4922A] animate-spin" />
+        <Loader2 className="w-8 h-8 text-amber-ink animate-spin" />
       </div>
     );
   }
@@ -80,7 +80,7 @@ export default function TestimonialSubmit() {
                   <Star
                     className={`w-9 h-9 transition-colors ${
                       star <= (hovered || rating)
-                        ? "fill-[#D4922A] text-[#D4922A]"
+                        ? "fill-[#D4922A] text-amber-ink"
                         : "text-gray-300"
                     }`}
                   />

@@ -38,7 +38,7 @@ export default function Compare() {
         </div>
 
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Scale className="w-6 h-6 text-[#D4922A]" /> Compare
+          <Scale className="w-6 h-6 text-amber-ink" /> Compare
         </h1>
         <p className="mt-2 text-sm text-[var(--muted-foreground)]">
           An honest look at how TrueAxis HQ stacks up against the field-service apps companies switch between.
@@ -57,7 +57,7 @@ export default function Compare() {
                   <CheckCircle2 className="w-3.5 h-3.5" /> TrueAxis HQ
                 </p>
                 <p className="text-sm text-[#4A4A4A] mt-1 leading-6">{row.us}</p>
-                <p className="text-[11px] text-[#8A8A8A] mt-1">
+                <p className="text-[11px] text-ink-muted mt-1">
                   Verified by our test suite: {row.usEvidence.join(", ")}
                 </p>
               </div>
@@ -66,7 +66,7 @@ export default function Compare() {
                 {(Object.entries(row.competitors) as [CompetitorKey, (typeof row.competitors)[CompetitorKey]][]).map(([key, claim]) =>
                   claim ? (
                     <div key={key}>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A8A8A]">{COMPETITOR_NAMES[key]}</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{COMPETITOR_NAMES[key]}</p>
                       <p className="text-sm text-[#4A4A4A] leading-6">{claim.summary}</p>
                       <SourceLink url={claim.sourceUrl} label={claim.sourceLabel} />
                     </div>

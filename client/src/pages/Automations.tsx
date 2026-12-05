@@ -323,7 +323,7 @@ export default function Automations() {
                 const succeeded = log.status === "success";
                 return (
                   <div key={log.id} className="p-4 flex gap-3">
-                    {succeeded ? <CheckCircle className="w-5 h-5 text-emerald-500 mt-0.5 flex-shrink-0" /> : log.status === "failed" ? <XCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" /> : <Clock className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />}
+                    {succeeded ? <CheckCircle className="w-5 h-5 text-emerald-500 mt-0.5 flex-shrink-0" /> : log.status === "failed" ? <XCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" /> : <Clock className="w-5 h-5 text-amber-ink mt-0.5 flex-shrink-0" />}
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-[color-mix(in oklab, var(--foreground) 85%, transparent)] capitalize">{log.status} · {log.actionsExecuted} action{log.actionsExecuted === 1 ? "" : "s"} executed</p>
                       <p className="text-xs text-[color-mix(in oklab, var(--foreground) 50%, transparent)] mt-0.5">{log.createdAt ? new Date(log.createdAt).toLocaleString() : "Time unavailable"} · Trigger: {log.trigger}</p>

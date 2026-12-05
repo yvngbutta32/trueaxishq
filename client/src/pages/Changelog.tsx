@@ -25,7 +25,7 @@ export default function Changelog() {
           <button onClick={() => navigate("/status")} className="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">System status →</button>
         </div>
 
-        <h1 className="text-2xl font-bold flex items-center gap-2"><History className="w-6 h-6 text-[#D4922A]" /> Changelog</h1>
+        <h1 className="text-2xl font-bold flex items-center gap-2"><History className="w-6 h-6 text-amber-ink" /> Changelog</h1>
         <p className="mt-2 text-sm text-[var(--muted-foreground)]">
           Every meaningful change we ship to TrueAxis HQ, newest first — written the day it reaches the main branch.
           No marketing gloss: if a feature is marked live here, it's live in the product.
@@ -38,7 +38,7 @@ export default function Changelog() {
                 <p className="text-sm font-bold">{entry.title}</p>
                 <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${TAG_COLORS[entry.tag] ?? "bg-slate-100 text-slate-700"}`}>{entry.tag}</span>
               </div>
-              <p className="text-xs text-[#8A8A8A] mt-1">
+              <p className="text-xs text-ink-muted mt-1">
                 {formatChangelogDate(entry.date)}{entry.commit && <> · <code className="font-mono">{entry.commit}</code></>}
               </p>
               <p className="text-sm text-[#4A4A4A] mt-2 leading-6">{entry.description}</p>

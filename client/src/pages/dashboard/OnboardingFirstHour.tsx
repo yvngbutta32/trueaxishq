@@ -37,7 +37,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
       <div className="rounded-lg border border-[#D4922A]/25 bg-[#fffaf0] p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex gap-3">
-            <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-[#D4922A]" />
+            <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-amber-ink" />
             <div>
               <h2 id="first-hour-heading" className="text-sm font-bold text-[var(--foreground)]">
                 Be fully operational in {data.remainingMinutes} minutes
@@ -48,7 +48,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D4922A]" aria-label="Updating progress" />}
+            {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-ink" aria-label="Updating progress" />}
             <button onClick={hideForSession} className="tap-target rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[#F0EEE9]" aria-label="Hide the first-hour checklist (reappears on your next visit until complete)"> <X className="h-5 w-5" /> </button>
           </div>
         </div>
@@ -65,7 +65,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
             <li key={step.id} className={`flex items-center gap-3 rounded-xl border p-3 ${step.done ? "border-emerald-100 bg-emerald-50/45" : "border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white"}`}>
               {step.done
                 ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Done" />
-                : <Circle className="h-4 w-4 shrink-0 text-[#D4922A]" aria-label="Not done yet" />}
+                : <Circle className="h-4 w-4 shrink-0 text-amber-ink" aria-label="Not done yet" />}
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-[var(--foreground)]">{step.label}</p>
                 <p className="mt-0.5 text-[11px] leading-4 text-[color-mix(in oklab, var(--foreground) 58.0%, transparent)]">{step.detail}</p>
@@ -83,7 +83,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
         </ol>
 
         <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">
-          <Clock className="h-3.5 w-3.5 text-[#D4922A]" />
+          <Clock className="h-3.5 w-3.5 text-amber-ink" />
           Estimated remaining work: {data.remainingMinutes} min — part of our operational-in-under-an-hour guarantee.
         </p>
       </div>

@@ -125,7 +125,7 @@ export default function Expenses() {
                 { label: "Total Revenue", value: `$${pnl.totalRevenue.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingUp, color: "#1E6B45", sub: "Paid invoices" },
                 { label: "Total Expenses", value: `$${pnl.totalExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingDown, color: "#C0392B", sub: `${expenseList.length} entries` },
                 { label: "Net Profit", value: `$${pnl.netProfit.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: pnl.netProfit >= 0 ? ArrowUpRight : ArrowDownRight, color: pnl.netProfit >= 0 ? "#5C9275" : "#C0392B", sub: `${pnl.profitMargin}% margin` },
-                { label: "Tax Deductible", value: `$${pnl.taxDeductibleExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: CheckCircle, color: "#D4922A", sub: "Deductible expenses" },
+                { label: "Tax Deductible", value: `$${pnl.taxDeductibleExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: CheckCircle, color: "#8A5E10", sub: "Deductible expenses" },
               ].map(kpi => (
                 <div key={kpi.label} className="bg-white border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -205,7 +205,7 @@ export default function Expenses() {
                   <Badge variant="outline" className="text-xs border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 45%, transparent)] capitalize py-0">{e.category}</Badge>
                   {e.vendor && <span className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)]">{e.vendor}</span>}
                   <span className="text-xs text-[color-mix(in oklab, var(--foreground) 35%, transparent)] flex items-center gap-1"><Calendar className="w-3 h-3" />{e.date}</span>
-                  {e.taxDeductible && <span className="text-xs text-[#D4922A]">Tax deductible</span>}
+                  {e.taxDeductible && <span className="text-xs text-amber-ink">Tax deductible</span>}
                 </div>
               </div>
               <span className="font-bold text-[#C0392B] text-base">${parseFloat(String(e.amount)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>

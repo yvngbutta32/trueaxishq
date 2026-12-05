@@ -99,7 +99,7 @@ export default function Terms() {
   return (
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
-        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-[#D4922A] hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
+        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
           <ArrowLeft className="w-4 h-4" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
@@ -115,9 +115,9 @@ export default function Terms() {
       <div className="max-w-3xl mx-auto px-4 py-16 sm:py-20">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-10 h-10 rounded-xl bg-[#D4922A]/15 flex items-center justify-center">
-            <FileText className="w-5 h-5 text-[#D4922A]" />
+            <FileText className="w-5 h-5 text-amber-ink" />
           </div>
-          <span className="text-xs font-semibold text-[#D4922A] uppercase tracking-wider">Legal</span>
+          <span className="text-xs font-semibold text-amber-ink uppercase tracking-wider">Legal</span>
         </div>
         <h1 className="text-4xl sm:text-5xl font-extrabold mb-3 text-[var(--foreground)]">Terms of Service</h1>
         <p className="text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mb-12">{REVIEW_STATUS}</p>

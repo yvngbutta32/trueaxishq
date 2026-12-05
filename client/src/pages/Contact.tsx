@@ -79,7 +79,7 @@ export default function Contact() {
   return (
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
-        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-[#D4922A] hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
+        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
           <ArrowLeft className="w-4 h-4" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
@@ -96,12 +96,12 @@ export default function Contact() {
         <div className="grid md:grid-cols-2 gap-12 items-start">
           {/* Left */}
           <div>
-            <div className="inline-flex items-center gap-2 bg-[#D4922A]/15 text-[#D4922A] border border-[#D4922A]/30 rounded-full px-4 py-1.5 text-xs font-semibold mb-6">
+            <div className="inline-flex items-center gap-2 bg-[#D4922A]/15 text-amber-ink border border-[#D4922A]/30 rounded-full px-4 py-1.5 text-xs font-semibold mb-6">
               <Mail className="w-3 h-3" />
               Get in Touch
             </div>
             <h1 className="text-4xl sm:text-5xl font-extrabold mb-4 leading-tight">
-              We'd love to<br /><span className="text-[#D4922A]">hear from you.</span>
+              We'd love to<br /><span className="text-amber-ink">hear from you.</span>
             </h1>
             <p className="text-[var(--foreground-soft)] leading-relaxed mb-10">
               For product, pricing, or account questions, send a message for review in TrueAxis HQ.
@@ -115,7 +115,7 @@ export default function Contact() {
               ].map(({ icon: Icon, title, value, sub }) => (
                 <div key={title} className="flex items-start gap-4 bg-white border border-[var(--border)] rounded-xl p-4">
                   <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
-                    <Icon className="w-4 h-4 text-[#D4922A]" />
+                    <Icon className="w-4 h-4 text-amber-ink" />
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-[var(--foreground-soft)] mb-0.5">{title}</p>
@@ -132,7 +132,7 @@ export default function Contact() {
             {submitted ? (
               <div className="text-center py-8">
                 <div className="w-16 h-16 rounded-full bg-[#D4922A]/15 flex items-center justify-center mx-auto mb-4">
-                  <CheckCircle className="w-8 h-8 text-[#D4922A]" />
+                  <CheckCircle className="w-8 h-8 text-amber-ink" />
                 </div>
                 <h2 className="text-xl font-bold mb-2">Message Received!</h2>
                 <p className="text-[var(--foreground-soft)] text-sm mb-6">Thank you for reaching out. Your message was received in TrueAxis HQ. Follow-up to <strong className="text-[var(--foreground)]">{form.email}</strong> depends on configured support delivery.</p>

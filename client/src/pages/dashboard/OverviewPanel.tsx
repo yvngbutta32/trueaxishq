@@ -74,7 +74,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
   );
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "+12% this month", icon: DollarSign, color: "#D4922A" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "+12% this month", icon: DollarSign, color: "#8A5E10" },
     { label: "Active Clients", value: String(analytics?.activeClients || 0), change: `${analytics?.totalClients || 0} total`, icon: Users, color: "#1B2D4F" },
     { label: "Sessions Completed", value: String(analytics?.completedSessions || 0), change: `${analytics?.upcomingSessions || 0} upcoming`, icon: CheckCircle, color: "#1E6B45" },
     { label: "Outstanding", value: formatCurrency(analytics?.outstanding || 0), change: "Awaiting payment", icon: Clock, color: "#C0392B" },
@@ -105,17 +105,17 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
           aria-label={`${overdueInvoices.length} overdue invoice${overdueInvoices.length > 1 ? 's' : ''} — click to view`}
         >
           <div className="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center flex-shrink-0">
-            <AlertCircle className="w-4 h-4 text-red-400" />
+            <AlertCircle className="w-4 h-4 text-red-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-red-400">
+            <p className="text-sm font-semibold text-red-600">
               {overdueInvoices.length} overdue invoice{overdueInvoices.length > 1 ? 's' : ''} — {formatCurrency(overdueInvoices.reduce((s, i) => s + parseFloat(String(i.amount)), 0))} outstanding
             </p>
             <p className="text-xs text-[var(--foreground-soft)] mt-0.5">
               {overdueInvoices.slice(0, 2).map(i => i.clientName).join(", ")}{overdueInvoices.length > 2 ? ` +${overdueInvoices.length - 2} more` : ""}
             </p>
           </div>
-          <ArrowRight className="w-4 h-4 text-red-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+          <ArrowRight className="w-4 h-4 text-red-600 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
         </button>
       )}
 
@@ -123,17 +123,17 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
       {todayBookings.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-[#D4922A]/25 bg-[#D4922A]/6">
           <div className="w-8 h-8 rounded-lg bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
-            <Calendar className="w-4 h-4 text-[#D4922A]" />
+            <Calendar className="w-4 h-4 text-amber-ink" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-[#D4922A]">
+            <p className="text-sm font-semibold text-amber-ink">
               {todayBookings.length} session{todayBookings.length > 1 ? 's' : ''} today
             </p>
             <p className="text-xs text-[var(--foreground-soft)] mt-0.5 truncate">
               {todayBookings.map(b => `${b.clientName} at ${formatBookingTime(b.time)}`).join(" · ")}
             </p>
           </div>
-          <button onClick={() => setActivePanel("scheduling")} className="text-xs text-[#D4922A] font-semibold hover:underline flex-shrink-0">View</button>
+          <button onClick={() => setActivePanel("scheduling")} className="text-xs text-amber-ink font-semibold hover:underline flex-shrink-0">View</button>
         </div>
       )}
 
@@ -173,14 +173,14 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               <span className="text-xs text-[var(--foreground-soft)]">this period</span>
             </div>
             <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-              <span className="text-xs text-[var(--muted-foreground)]">Revenue: <span className="text-[#D4922A] font-semibold">{formatCurrency(pnlData.totalRevenue)}</span></span>
+              <span className="text-xs text-[var(--muted-foreground)]">Revenue: <span className="text-amber-ink font-semibold">{formatCurrency(pnlData.totalRevenue)}</span></span>
               <span className="text-xs text-[var(--muted-foreground)]">·</span>
-              <span className="text-xs text-[var(--muted-foreground)]">Expenses: <span className="text-red-400 font-semibold">{formatCurrency(pnlData.totalExpenses)}</span></span>
+              <span className="text-xs text-[var(--muted-foreground)]">Expenses: <span className="text-red-600 font-semibold">{formatCurrency(pnlData.totalExpenses)}</span></span>
               <span className="text-xs text-[var(--muted-foreground)]">·</span>
               <span className="text-xs text-[var(--muted-foreground)]">Margin: <span className="font-semibold" style={{ color: pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' }}>{pnlData.profitMargin}%</span></span>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)] group-hover:text-[#D4922A] transition-colors flex-shrink-0" />
+          <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)] group-hover:text-amber-ink transition-colors flex-shrink-0" />
         </button>
       )}
 
@@ -275,11 +275,11 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
           <div className="bg-white rounded-xl border border-[var(--border)] p-5">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <HeartPulse className="w-4 h-4 text-[#D4922A]" />
+                <HeartPulse className="w-4 h-4 text-amber-ink" />
                 <h3 className="font-bold text-sm text-[var(--foreground)]">Client Pulse</h3>
-                <span className="text-xs bg-[#D4922A]/10 text-[#D4922A] font-semibold px-2 py-0.5 rounded-full">AI</span>
+                <span className="text-xs bg-[#D4922A]/10 text-amber-ink font-semibold px-2 py-0.5 rounded-full">AI</span>
               </div>
-              <button onClick={() => setActivePanel("pulse")} className="text-xs text-[#D4922A] hover:underline font-medium flex items-center gap-1">
+              <button onClick={() => setActivePanel("pulse")} className="text-xs text-amber-ink hover:underline font-medium flex items-center gap-1">
                 View All <ChevronRight className="w-3 h-3" />
               </button>
             </div>
@@ -297,7 +297,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Going Silent</p>
               </div>
               <div className="text-center p-3 bg-[#D4922A]/10 rounded-xl">
-                <p className="text-2xl font-extrabold text-[#D4922A]">{upsellReady}</p>
+                <p className="text-2xl font-extrabold text-amber-ink">{upsellReady}</p>
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Upsell Ready</p>
               </div>
             </div>
@@ -318,7 +318,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
         <div className="bg-white rounded-xl border border-[var(--border)] overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--muted)]">
             <h3 className="font-bold text-sm text-[var(--foreground)]">Recent Clients</h3>
-            <span className="text-xs text-[#D4922A] font-medium">{recentClients?.length || 0} total</span>
+            <span className="text-xs text-amber-ink font-medium">{recentClients?.length || 0} total</span>
           </div>
           {!recentClients || recentClients.length === 0 ? (
             <div className="py-10 text-center text-[var(--muted-foreground)]">
@@ -344,7 +344,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
         <div className="bg-white rounded-xl border border-[var(--border)] overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--muted)]">
             <h3 className="font-bold text-sm text-[var(--foreground)]">Upcoming Sessions</h3>
-            <span className="text-xs text-[#D4922A] font-medium">{recentBookings?.length || 0} scheduled</span>
+            <span className="text-xs text-amber-ink font-medium">{recentBookings?.length || 0} scheduled</span>
           </div>
           {!recentBookings || recentBookings.length === 0 ? (
             <div className="py-10 text-center text-[var(--muted-foreground)]">
@@ -354,7 +354,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
           ) : recentBookings.slice(0, 5).map(b => (
             <div key={b.id} className="flex items-center gap-3 px-5 py-3 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors">
               <div className="w-8 h-8 rounded-xl bg-[#D4922A]/10 flex items-center justify-center flex-shrink-0">
-                <Calendar className="w-4 h-4 text-[#D4922A]" />
+                <Calendar className="w-4 h-4 text-amber-ink" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-[var(--foreground)] truncate">{b.clientName}</p>

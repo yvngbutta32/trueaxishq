@@ -237,8 +237,8 @@ This agreement is governed by the laws of [State/Country].`,
   const statusColors: Record<string, string> = {
     draft: "bg-[var(--muted)] text-[var(--muted-foreground)]",
     sent: "bg-[#1B2D4F]/10 text-[#1B2D4F]",
-    signed: "bg-green-500/15 text-green-400",
-    declined: "bg-red-500/15 text-red-400",
+    signed: "bg-green-500/15 text-green-600",
+    declined: "bg-red-500/15 text-[#A0301F]",
     expired: "bg-orange-500/15 text-orange-400",
   };
 
@@ -297,7 +297,7 @@ This agreement is governed by the laws of [State/Country].`,
                   <div className="flex items-center gap-2 mb-1">
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${ c.type === "proposal" ? "bg-[#D4922A]/15 text-[#8A5E10]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]" }`}>{c.type}</span>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${statusColors[c.status] || "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{c.status}</span>
-                    {c.proposalAmount && <span className="text-xs font-semibold text-[#D4922A]">{formatCurrency(c.proposalAmount)}</span>}
+                    {c.proposalAmount && <span className="text-xs font-semibold text-amber-ink">{formatCurrency(c.proposalAmount)}</span>}
                   </div>
                   <p className="font-semibold text-[var(--foreground)] truncate">{c.title}</p>
                   <p className="text-sm text-[var(--muted-foreground)]">{c.clientName}{c.clientEmail ? ` · ${c.clientEmail}` : ""}</p>
@@ -398,9 +398,9 @@ This agreement is governed by the laws of [State/Country].`,
                   previewContract.type === "proposal" ? "bg-[#D4922A]/15 text-[#8A5E10]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]"
                 }`}>{previewContract.type}</span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${
-                  previewContract.status === "signed" ? "bg-green-500/15 text-green-400" :
+                  previewContract.status === "signed" ? "bg-green-500/15 text-green-600" :
                   previewContract.status === "sent" ? "bg-[#1B2D4F]/10 text-[#1B2D4F]" :
-                  previewContract.status === "declined" ? "bg-red-500/15 text-red-400" :
+                  previewContract.status === "declined" ? "bg-red-500/15 text-[#A0301F]" :
                   "bg-[var(--muted)] text-[var(--muted-foreground)]"
                 }`}>{previewContract.status}</span>
                 <h2 className="text-xl font-extrabold text-[var(--foreground)] mt-2 tracking-tight">{previewContract.title}</h2>
@@ -408,7 +408,7 @@ This agreement is governed by the laws of [State/Country].`,
               {previewContract.proposalAmount && (
                 <div className="text-right">
                   <p className="text-[10px] text-[var(--foreground-soft)] uppercase tracking-wide">Value</p>
-                  <p className="text-xl font-extrabold text-[#D4922A]">{formatCurrency(previewContract.proposalAmount)}</p>
+                  <p className="text-xl font-extrabold text-amber-ink">{formatCurrency(previewContract.proposalAmount)}</p>
                 </div>
               )}
             </div>

@@ -52,7 +52,7 @@ export default function BookingCancel() {
   if (!token) return null;
 
   if (isLoading) {
-    return <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center"><Loader2 className="w-8 h-8 text-[#D4922A] animate-spin" /></div>;
+    return <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center"><Loader2 className="w-8 h-8 text-amber-ink animate-spin" /></div>;
   }
 
   if (error || !data) {
@@ -92,7 +92,7 @@ export default function BookingCancel() {
         <div className="p-6 space-y-5">
           <div className="bg-gray-50 rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#D4922A]/10 flex items-center justify-center"><Calendar className="w-4 h-4 text-[#D4922A]" /></div>
+              <div className="w-8 h-8 rounded-lg bg-[#D4922A]/10 flex items-center justify-center"><Calendar className="w-4 h-4 text-amber-ink" /></div>
               <div><p className="text-xs text-gray-500">Service</p><p className="font-semibold text-gray-900">{booking.service ?? "Session"}</p></div>
             </div>
             <div className="flex items-center gap-3">

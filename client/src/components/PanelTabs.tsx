@@ -50,7 +50,7 @@ export function PanelTabs({ tabs, defaultTab, onTabChange }: PanelTabsProps) {
               onClick={() => handleTab(tab.id)}
               className={`flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 transition-all duration-150 whitespace-nowrap relative -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-1 ${
                 isActive
-                  ? "border-[#D4922A] text-[#D4922A] bg-[rgba(212,146,42,0.08)]"
+                  ? "border-[#D4922A] text-amber-ink bg-[rgba(212,146,42,0.08)]"
                   : "border-transparent text-[color-mix(in oklab, var(--foreground) 70%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 92%, transparent)] hover:bg-[rgba(0,0,0,0.04)]"
               }`}
             >
@@ -58,7 +58,7 @@ export function PanelTabs({ tabs, defaultTab, onTabChange }: PanelTabsProps) {
               <span>{tab.label}</span>
               {tab.badge && (
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                  isActive ? "bg-[#D4922A]/20 text-[#D4922A]" : "bg-[rgba(0,0,0,0.10)] text-[color-mix(in oklab, var(--foreground) 70%, transparent)]"
+                  isActive ? "bg-[#D4922A]/20 text-amber-ink" : "bg-[rgba(0,0,0,0.10)] text-[color-mix(in oklab, var(--foreground) 70%, transparent)]"
                 }`}>
                   {tab.badge}
                 </span>

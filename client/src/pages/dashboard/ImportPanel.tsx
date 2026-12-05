@@ -167,7 +167,7 @@ export default function ImportPanel() {
           const active = step === id;
           return (
             <li key={id} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-white" : reached ? "bg-[#EDE9E1] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
-              <span className={active ? "" : reached ? "text-[#D4922A]" : ""}>{i + 1}.</span> {label}
+              <span className={active ? "" : reached ? "text-amber-ink" : ""}>{i + 1}.</span> {label}
             </li>
           );
         })}
@@ -184,13 +184,13 @@ export default function ImportPanel() {
           <div className="grid gap-4 sm:grid-cols-2">
             <button onClick={() => { setTarget("clients"); setStep("paste"); }}
               className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5 text-left transition hover:border-[#D4922A]/50">
-              <Users className="h-6 w-6 text-[#D4922A]" />
+              <Users className="h-6 w-6 text-amber-ink" />
               <h2 className="mt-3 font-bold text-[var(--foreground)]">Client list</h2>
               <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Names, emails, phones, service types, and notes. Duplicates against your existing clients are detected before anything is saved.</p>
             </button>
             <button onClick={() => { setTarget("services"); setStep("paste"); }}
               className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5 text-left transition hover:border-[#D4922A]/50">
-              <Wrench className="h-6 w-6 text-[#D4922A]" />
+              <Wrench className="h-6 w-6 text-amber-ink" />
               <h2 className="mt-3 font-bold text-[var(--foreground)]">Price book services</h2>
               <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Service names, prices, units, and categories — ready for proposals and invoices.</p>
             </button>
@@ -219,7 +219,7 @@ export default function ImportPanel() {
               <div>
                 <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f); }} />
                 <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in oklab, var(--foreground) 20%, transparent)] px-5 py-4 text-sm font-bold text-[var(--foreground)] hover:border-[#D4922A]/60 hover:bg-[#fffaf0]">
-                  <FileUp className="h-5 w-5 text-[#D4922A]" /> Choose CSV file
+                  <FileUp className="h-5 w-5 text-amber-ink" /> Choose CSV file
                 </button>
               </div>
               <div className="text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">

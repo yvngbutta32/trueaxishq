@@ -105,7 +105,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
       content: (
         <div className="space-y-4">
           <div>
-            <label htmlFor="ob-name" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#D4922A" }}>
+            <label htmlFor="ob-name" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#8A5E10" }}>
               Your Name <span aria-hidden="true">*</span>
             </label>
             <input
@@ -123,7 +123,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
             {errors.name && <p role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>{errors.name}</p>}
           </div>
           <div>
-            <label htmlFor="ob-email" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#D4922A" }}>
+            <label htmlFor="ob-email" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#8A5E10" }}>
               Email Address <span aria-hidden="true">*</span>
             </label>
             <input
@@ -149,7 +149,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
       content: (
         <div className="space-y-4">
           <div>
-            <label htmlFor="ob-business" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#D4922A" }}>
+            <label htmlFor="ob-business" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#8A5E10" }}>
               Business Name
             </label>
             <input
@@ -163,7 +163,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
             />
           </div>
           <div>
-            <label htmlFor="ob-service" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#D4922A" }}>
+            <label htmlFor="ob-service" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#8A5E10" }}>
               What do you do?
             </label>
             <select
@@ -192,7 +192,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
       content: (
         <div className="text-center py-4 space-y-5">
           <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto" style={{ background: "rgba(212,146,42,0.12)", border: "1px solid rgba(212,146,42,0.25)" }}>
-            <CheckCircle className="w-8 h-8" style={{ color: "#D4922A" }} />
+            <CheckCircle className="w-8 h-8" style={{ color: "#8A5E10" }} />
           </div>
           <div>
             <p className="font-bold text-lg" style={{ color: "var(--foreground)" }}>
@@ -204,7 +204,7 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             {["Client CRM", "AI Scheduling", "Smart Invoices", "Client Pulse AI"].map(f => (
-              <div key={f} className="rounded p-2 text-center flex items-center justify-center gap-1.5" style={{ background: "rgba(212,146,42,0.07)", border: "1px solid rgba(212,146,42,0.15)", color: "#D4922A" }}>
+              <div key={f} className="rounded p-2 text-center flex items-center justify-center gap-1.5" style={{ background: "rgba(212,146,42,0.07)", border: "1px solid rgba(212,146,42,0.15)", color: "#8A5E10" }}>
                 <CheckCircle className="w-3 h-3" />
                 {f}
               </div>
@@ -567,7 +567,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
                     <div key={s.label} className="rounded-lg p-2.5" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.08)" }}>
                       <div className="text-[10px] mb-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>{s.label}</div>
                       <div className="font-bold text-sm" style={{ color: "var(--foreground)" }}>{s.value}</div>
-                      <div className="text-[10px] mt-0.5" style={{ color: "#D4922A" }}>{s.change}</div>
+                      <div className="text-[10px] mt-0.5" style={{ color: "#8A5E10" }}>{s.change}</div>
                     </div>
                   ))}
                 </div>
@@ -575,7 +575,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
                 {/* Upcoming booking */}
                 <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.10)" }}>
                   <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0" style={{ background: "rgba(27,45,79,0.60)", border: "1px solid rgba(212,146,42,0.18)" }}>
-                    <Calendar className="w-4 h-4" style={{ color: "#D4922A" }} />
+                    <Calendar className="w-4 h-4" style={{ color: "#8A5E10" }} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>Upcoming appointment</div>
@@ -587,20 +587,20 @@ function Hero({ onCTA }: { onCTA: () => void }) {
                 {/* Recent invoice */}
                 <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.10)" }}>
                   <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0" style={{ background: "rgba(27,45,79,0.60)", border: "1px solid rgba(212,146,42,0.18)" }}>
-                    <FileText className="w-4 h-4" style={{ color: "#D4922A" }} />
+                    <FileText className="w-4 h-4" style={{ color: "#8A5E10" }} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>Invoice status</div>
                     <div className="text-[10px] mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Track balances, due dates, and payments</div>
                   </div>
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A" }}>Pending</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(212,146,42,0.12)", color: "#8A5E10" }}>Pending</span>
                 </div>
 
                 {/* AI suggestion */}
                 <div className="rounded-lg p-3 flex items-start gap-2.5" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.14)" }}>
-                  <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#D4922A" }} />
+                  <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#8A5E10" }} />
                   <div>
-                    <div className="text-[10px] font-bold mb-0.5" style={{ color: "#D4922A" }}>AI workflow prompt</div>
+                    <div className="text-[10px] font-bold mb-0.5" style={{ color: "#8A5E10" }}>AI workflow prompt</div>
                     <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Review activity signals and draft the next appropriate client follow-up.</div>
                   </div>
                 </div>
@@ -630,8 +630,8 @@ function TickerBar() {
     >
       <div className="marquee-track">
         {doubled.map((item, i) => (
-          <span key={i} className="flex items-center gap-3 px-6 whitespace-nowrap text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(212,146,42,0.60)" }}>
-            <span style={{ color: "#D4922A" }}>◆</span>
+          <span key={i} className="flex items-center gap-3 px-6 whitespace-nowrap text-xs font-bold uppercase tracking-widest" style={{ color: "#8A5E10" }}>
+            <span style={{ color: "#8A5E10" }}>◆</span>
             {item}
           </span>
         ))}
@@ -712,7 +712,7 @@ function FeaturesSection() {
                   className="tag"
                   style={
                     f.tag === "Exclusive"
-                      ? { background: "rgba(212,146,42,0.12)", color: "#D4922A", border: "1px solid rgba(212,146,42,0.25)" }
+                      ? { background: "rgba(212,146,42,0.12)", color: "#8A5E10", border: "1px solid rgba(212,146,42,0.25)" }
                       : f.tag === "AI"
                       ? { background: "rgba(30,107,69,0.12)", color: "#1E6B45", border: "1px solid rgba(30,107,69,0.25)" }
                       : { background: "color-mix(in oklab, var(--foreground) 5%, transparent)", color: "color-mix(in oklab, var(--foreground) 65%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)" }
@@ -771,13 +771,13 @@ function HowItWorksSection() {
             <div className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>This Week</div>
             {[
               { day: "Mon", time: "10:00 AM", client: "Sarah Chen", service: "Strategy Session", status: "Confirmed", statusColor: "#1E6B45" },
-              { day: "Wed", time: "2:00 PM", client: "Marcus Lee", service: "Consulting Call", status: "Pending", statusColor: "#D4922A" },
+              { day: "Wed", time: "2:00 PM", client: "Marcus Lee", service: "Consulting Call", status: "Pending", statusColor: "#7A520D" },
               { day: "Fri", time: "11:30 AM", client: "Priya Patel", service: "Design Review", status: "Confirmed", statusColor: "#1E6B45" },
             ].map((b, i) => (
               <div key={i} className="flex items-center gap-3 py-2" style={{ borderBottom: i < 2 ? "1px solid rgba(212,146,42,0.06)" : "none" }}>
                 <div className="w-10 text-center">
                   <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 40%, transparent)" }}>{b.day}</div>
-                  <div className="text-xs font-bold" style={{ color: "#D4922A" }}>{b.time.split(" ")[0]}</div>
+                  <div className="text-xs font-bold" style={{ color: "#8A5E10" }}>{b.time.split(" ")[0]}</div>
                   <div className="text-[9px]" style={{ color: "color-mix(in oklab, var(--foreground) 40%, transparent)" }}>{b.time.split(" ")[1]}</div>
                 </div>
                 <div className="flex-1 min-w-0">
@@ -789,7 +789,7 @@ function HowItWorksSection() {
             ))}
           </div>
           <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.14)" }}>
-            <Zap className="w-4 h-4 flex-shrink-0" style={{ color: "#D4922A" }} />
+            <Zap className="w-4 h-4 flex-shrink-0" style={{ color: "#8A5E10" }} />
             <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>Booking details stay visible in the shared workflow</span>
           </div>
         </div>
@@ -811,7 +811,7 @@ function HowItWorksSection() {
               { id: "INV-0044", client: "Sarah Chen", amount: "$2,400", status: "Paid", color: "#1E6B45" },
               { id: "INV-0043", client: "James Wu", amount: "$3,200", status: "Paid", color: "#1E6B45" },
               { id: "INV-0042", client: "Marcus Lee", amount: "$1,800", status: "Overdue", color: "#C0392B" },
-              { id: "INV-0041", client: "Priya Patel", amount: "$950", status: "Sent", color: "#D4922A" },
+              { id: "INV-0041", client: "Priya Patel", amount: "$950", status: "Sent", color: "#8A5E10" },
             ].map((inv, i) => (
               <div key={i} className="px-3 py-2.5 flex items-center gap-3" style={{ borderBottom: i < 3 ? "1px solid rgba(212,146,42,0.06)" : "none" }}>
                 <div className="flex-1 min-w-0">
@@ -823,7 +823,7 @@ function HowItWorksSection() {
             ))}
           </div>
           <div className="rounded-lg p-3 flex items-center gap-3" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.14)" }}>
-            <Brain className="w-4 h-4 flex-shrink-0" style={{ color: "#D4922A" }} />
+            <Brain className="w-4 h-4 flex-shrink-0" style={{ color: "#8A5E10" }} />
             <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>AI drafted a payment reminder for Marcus Lee</span>
           </div>
         </div>
@@ -839,7 +839,7 @@ function HowItWorksSection() {
           <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>AI Draft — Marcus Lee</span>
-              <span className="tag" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A", border: "1px solid rgba(212,146,42,0.25)", fontSize: "0.6rem" }}>Ready to Send</span>
+              <span className="tag" style={{ background: "rgba(212,146,42,0.12)", color: "#8A5E10", border: "1px solid rgba(212,146,42,0.25)", fontSize: "0.6rem" }}>Ready to Send</span>
             </div>
             <div className="text-xs mb-1 font-semibold" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>Subject: Checking in — your Q2 strategy</div>
             <div className="text-[11px] leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
@@ -852,7 +852,7 @@ function HowItWorksSection() {
           </div>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { label: "Drafts Ready", value: "5", color: "#D4922A" },
+              { label: "Drafts Ready", value: "5", color: "#8A5E10" },
               { label: "Sent This Mo", value: "18", color: "#1E6B45" },
               { label: "Response Rate", value: "74%", color: "#1E6B45" },
             ].map(s => (
@@ -996,7 +996,7 @@ function HowItWorksSection() {
               <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#D4922A" }} />
               <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#1E6B45" }} />
               <div className="flex items-center gap-1.5 ml-3">
-                <active.icon className="w-3 h-3" style={{ color: "#D4922A" }} />
+                <active.icon className="w-3 h-3" style={{ color: "#8A5E10" }} />
                 <span className="text-xs font-mono" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>TrueAxis HQ — {active.label}</span>
               </div>
             </div>
@@ -1014,9 +1014,9 @@ function HowItWorksSection() {
 // ─── Client Pulse Showcase ────────────────────────────────────────────────────
 function ClientPulseShowcase() {
   const clients = [
-    { name: "Sarah Chen", role: "Life Coach", score: 94, status: "Upsell Ready", color: "#D4922A", days: 2, revenue: "$3,200" },
+    { name: "Sarah Chen", role: "Life Coach", score: 94, status: "Upsell Ready", color: "#7A520D", days: 2, revenue: "$3,200" },
     { name: "Marcus Lee", role: "Consultant", score: 62, status: "Going Silent", color: "#1E6B45", days: 18, revenue: "$1,800" },
-    { name: "Priya Patel", role: "Designer", score: 28, status: "Churn Risk", color: "#C0392B", days: 47, revenue: "$950" },
+    { name: "Priya Patel", role: "Designer", score: 28, status: "Churn Risk", color: "#8C2417", days: 47, revenue: "$950" },
     { name: "James Wu", role: "Developer", score: 81, status: "Healthy", color: "#1E6B45", days: 5, revenue: "$4,100" },
   ];
 
@@ -1037,7 +1037,7 @@ function ClientPulseShowcase() {
             <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em", lineHeight: 1.1 }}>
               Client Pulse AI™
               <br />
-              <span style={{ color: "#D4922A" }}>Know before they leave.</span>
+              <span style={{ color: "#8A5E10" }}>Know before they leave.</span>
             </h2>
             <p className="mt-4 mb-8" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem", lineHeight: 1.7 }}>
               Our proprietary AI engine scores every client relationship 0–100 in real time. It detects churn risk, identifies upsell opportunities, and drafts personalized re-engagement messages — automatically.
@@ -1050,7 +1050,7 @@ function ClientPulseShowcase() {
               ].map((item, i) => (
                 <div key={i} className="flex items-start gap-3">
                   <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "rgba(212,146,42,0.08)", border: "1px solid rgba(212,146,42,0.18)" }}>
-                    <item.icon className="w-4 h-4" style={{ color: "#D4922A" }} />
+                    <item.icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
                   </div>
                   <p className="text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 80%, transparent)", lineHeight: 1.65 }}>{item.text}</p>
                 </div>
@@ -1062,7 +1062,7 @@ function ClientPulseShowcase() {
           <div className="retro-card overflow-hidden" style={{ border: "1px solid rgba(212,146,42,0.18)" }}>
             <div className="px-5 py-3 flex items-center justify-between" style={{ background: "var(--muted)", borderBottom: "1px solid rgba(212,146,42,0.10)" }}>
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4" style={{ color: "#D4922A" }} />
+                <Activity className="w-4 h-4" style={{ color: "#8A5E10" }} />
                 <span style={{ fontWeight: 600, fontSize: "0.875rem", color: "var(--foreground)" }}>Client Pulse</span>
               </div>
               <span className="tag tag-amber">Live</span>
@@ -1090,7 +1090,7 @@ function ClientPulseShowcase() {
                       <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>·</span>
                       <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)" }}>{c.days}d ago</span>
                       <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>·</span>
-                      <span className="text-xs font-semibold" style={{ color: "#D4922A" }}>{c.revenue}</span>
+                      <span className="text-xs font-semibold" style={{ color: "#8A5E10" }}>{c.revenue}</span>
                     </div>
                   </div>
                 </div>
@@ -1098,9 +1098,9 @@ function ClientPulseShowcase() {
             </div>
             <div className="px-5 py-3" style={{ background: "rgba(212,146,42,0.03)", borderTop: "1px solid rgba(212,146,42,0.08)" }}>
               <div className="flex items-start gap-2">
-                <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#D4922A" }} />
+                <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#8A5E10" }} />
                 <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
-                  <strong style={{ color: "#D4922A" }}>AI:</strong> Priya hasn't booked in 47 days. Her revenue is down 40%. Re-engagement email drafted and ready to send.
+                  <strong style={{ color: "#8A5E10" }}>AI:</strong> Priya hasn't booked in 47 days. Her revenue is down 40%. Re-engagement email drafted and ready to send.
                 </p>
               </div>
             </div>
@@ -1137,7 +1137,7 @@ function ProductPrinciplesSection() {
             const Icon = item.icon;
             return (
             <div key={i} className="retro-card card-lift p-6">
-              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A" }}>
+              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "rgba(212,146,42,0.12)", color: "#8A5E10" }}>
                 <Icon className="h-5 w-5" />
               </div>
               <h3 className="text-base font-bold" style={{ color: "var(--foreground)" }}>{item.title}</h3>
@@ -1173,7 +1173,7 @@ function EmailCapture({ onCTA }: { onCTA: () => void }) {
     <section className="py-16" style={{ background: "#1B2D4F" }}>
         <Reveal>
       <div className="container text-center max-w-2xl mx-auto">
-        <div className="section-label mb-4">Start Today</div>
+        <div className="section-label on-dark mb-4">Start Today</div>
           <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
           Your business command center is waiting.
         </h2>
@@ -1183,7 +1183,7 @@ function EmailCapture({ onCTA }: { onCTA: () => void }) {
 
         {submitted ? (
           <div className="inline-flex items-center gap-3 px-6 py-4 rounded-lg" style={{ background: "rgba(212,146,42,0.08)", border: "1px solid rgba(212,146,42,0.22)" }}>
-            <CheckCircle className="w-5 h-5" style={{ color: "#D4922A" }} />
+            <CheckCircle className="w-5 h-5" style={{ color: "#8A5E10" }} />
             <span style={{ color: "var(--foreground)", fontWeight: 600 }}>You're on the list — thanks for your interest!</span>
           </div>
         ) : (
@@ -1229,7 +1229,7 @@ function FAQSection() {
       <div className="max-w-3xl mx-auto">
         <Reveal>
         <div className="text-center mb-12">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold mb-4" style={{ background: "rgba(212,146,42,0.12)", color: "#D4922A" }}>FAQ</span>
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold mb-4" style={{ background: "rgba(212,146,42,0.12)", color: "#8A5E10" }}>FAQ</span>
           <h2 className="text-3xl md:text-4xl font-extrabold mb-3" style={{ color: "var(--foreground)", letterSpacing: "-0.02em" }}>Frequently Asked Questions</h2>
           <p className="text-[var(--foreground-soft)] text-base">Everything you need to know before getting started.</p>
         </div>
@@ -1256,7 +1256,7 @@ function FAQSection() {
           ))}
         </div>
         <p className="text-center text-sm text-[var(--muted-foreground)] mt-10">
-          Still have questions? <a href="/contact" className="text-[#D4922A] hover:underline font-medium inline-block py-1">Contact our team →</a>
+          Still have questions? <a href="/contact" className="text-amber-ink hover:underline font-medium inline-block py-1">Contact our team →</a>
         </p>
       </div>
     </section>

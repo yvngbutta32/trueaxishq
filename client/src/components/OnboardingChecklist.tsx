@@ -83,7 +83,7 @@ export function OnboardingChecklist({ onNavigate }: Props) {
         <div className="flex items-center gap-3">
           <div className="relative w-9 h-9">
             {isLoading ? (
-              <Loader2 className="w-9 h-9 text-[#D4922A] animate-spin" />
+              <Loader2 className="w-9 h-9 text-amber-ink animate-spin" />
             ) : (
               <>
                 <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
@@ -147,7 +147,7 @@ export function OnboardingChecklist({ onNavigate }: Props) {
       {!collapsed && (
         <div id="onboarding-checklist-content" className="px-5 pb-4 pt-3 space-y-2">
           <div className="mb-4 rounded-xl border border-[#D4922A]/25 bg-[#fffaf0] p-3">
-            <div className="flex items-start gap-2"><Rocket className="mt-0.5 h-4 w-4 shrink-0 text-[#D4922A]" /><div><p className="text-xs font-bold text-[var(--foreground)]">Start with a workflow kit</p><p className="mt-0.5 text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Add editable starter services for the way you work. Prices stay at $0 until you set them.</p></div></div>
+            <div className="flex items-start gap-2"><Rocket className="mt-0.5 h-4 w-4 shrink-0 text-amber-ink" /><div><p className="text-xs font-bold text-[var(--foreground)]">Start with a workflow kit</p><p className="mt-0.5 text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Add editable starter services for the way you work. Prices stay at $0 until you set them.</p></div></div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {kits.map(kit => <button key={kit.id} type="button" onClick={() => applyKit.mutate({ kitId: kit.id as "consultant" | "creative" | "agency" | "field_service" })} disabled={applyKit.isPending} className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 12%, transparent)] bg-white p-2.5 text-left transition-colors hover:border-[#D4922A]/45 hover:bg-[#fffdf8] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4922A]"><span className="block text-xs font-semibold text-[var(--foreground)]">{kit.name}</span><span className="mt-0.5 block text-[11px] leading-snug text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">{kit.description}</span></button>)}
             </div>
@@ -173,7 +173,7 @@ export function OnboardingChecklist({ onNavigate }: Props) {
                 {step.panel && !done && (
                   <button
                     onClick={() => onNavigate(step.panel!)}
-                    className="py-1.5 text-xs text-[#D4922A] font-semibold hover:underline flex-shrink-0 mt-0.5"
+                    className="py-1.5 text-xs text-amber-ink font-semibold hover:underline flex-shrink-0 mt-0.5"
                   >
                     Go →
                   </button>

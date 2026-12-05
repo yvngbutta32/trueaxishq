@@ -21,7 +21,7 @@ function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; color: string; bg: string }> = {
     draft:    { label: "Draft",    color: "#94a3b8", bg: "rgba(148,163,184,0.1)" },
     sent:     { label: "Sent",     color: "#7290B8", bg: "rgba(114,144,184,0.1)"  },
-    viewed:   { label: "Viewed",   color: "#D4922A", bg: "rgba(212,146,42,0.1)"  },
+    viewed:   { label: "Viewed",   color: "#8A5E10", bg: "rgba(212,146,42,0.1)"  },
     signed:   { label: "Signed",   color: "#1E6B45", bg: "rgba(30,107,69,0.1)"   },
     declined: { label: "Declined", color: "#C0392B", bg: "rgba(192,57,43,0.1)"   },
   };
@@ -96,7 +96,7 @@ export default function ProposalSign() {
     return (
       <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center">
         <div className="text-center space-y-3">
-          <Loader2 className="w-10 h-10 text-[#D4922A] animate-spin mx-auto" />
+          <Loader2 className="w-10 h-10 text-amber-ink animate-spin mx-auto" />
           <p className="text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] text-sm">Loading proposal…</p>
         </div>
       </div>
@@ -139,7 +139,7 @@ export default function ProposalSign() {
           <div className="p-4 rounded-xl bg-white/4 border border-[var(--border)] text-left space-y-2">
             <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] font-semibold uppercase tracking-wider">Proposal Summary</p>
             <p className="text-[var(--foreground)] font-semibold">{proposal.title}</p>
-            <p className="text-[#D4922A] font-bold text-lg">
+            <p className="text-amber-ink font-bold text-lg">
               {proposal.currency} {parseFloat(String(proposal.total)).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </p>
           </div>
@@ -194,7 +194,7 @@ export default function ProposalSign() {
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-[#D4922A]/20 border border-[#D4922A]/30 flex items-center justify-center">
-              <FileText className="w-4 h-4 text-[#D4922A]" />
+              <FileText className="w-4 h-4 text-amber-ink" />
             </div>
             <div>
               <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] font-medium">Proposal from TrueAxis HQ</p>
@@ -211,7 +211,7 @@ export default function ProposalSign() {
         <div className="p-5 rounded-lg bg-white border border-[var(--border)]">
           <div className="flex items-start gap-4">
             <div className="w-10 h-10 rounded-full bg-[#D4922A]/15 border border-[#D4922A]/25 flex items-center justify-center shrink-0">
-              <User className="w-5 h-5 text-[#D4922A]" />
+              <User className="w-5 h-5 text-amber-ink" />
             </div>
             <div>
               <p className="text-[var(--foreground)] font-semibold text-lg">Hi {proposal.clientName},</p>
@@ -225,7 +225,7 @@ export default function ProposalSign() {
         {/* Meta row */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[
-            { icon: DollarSign, label: "Total Value", value: proposalPackages.length ? "Choose an option" : `${proposal.currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, color: "#D4922A" },
+            { icon: DollarSign, label: "Total Value", value: proposalPackages.length ? "Choose an option" : `${proposal.currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, color: "#8A5E10" },
             { icon: Calendar, label: "Valid Until", value: proposal.validUntil ? new Date(proposal.validUntil + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Open", color: "#7290B8" },
             { icon: Clock, label: "Status", value: proposal.status.charAt(0).toUpperCase() + proposal.status.slice(1), color: "#1E6B45" },
           ].map(({ icon: Icon, label, value, color }) => (
@@ -290,7 +290,7 @@ export default function ProposalSign() {
               )}
               <div className="flex justify-between text-base font-bold text-[var(--foreground)] pt-2 border-t border-[var(--border)]">
                 <span>Total</span>
-                <span className="text-[#D4922A]">{proposal.currency} {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span className="text-amber-ink">{proposal.currency} {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
           </div>
@@ -312,7 +312,7 @@ export default function ProposalSign() {
         <div className="p-5 rounded-lg bg-white border border-[#D4922A]/25 space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-[#D4922A]/15 border border-[#D4922A]/25 flex items-center justify-center">
-              <PenLine className="w-4 h-4 text-[#D4922A]" />
+              <PenLine className="w-4 h-4 text-amber-ink" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-[var(--foreground)]">Electronic Signature</h2>
@@ -331,7 +331,7 @@ export default function ProposalSign() {
               onKeyDown={e => { if (e.key === "Enter") handleSign(); }}
             />
             {signatureName.trim() && (
-              <p className="mt-2 text-[#D4922A] font-serif text-xl italic pl-1">{signatureName}</p>
+              <p className="mt-2 text-amber-ink font-serif text-xl italic pl-1">{signatureName}</p>
             )}
           </div>
 

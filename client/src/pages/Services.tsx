@@ -90,7 +90,7 @@ export default function Services() {
         {[
           { label: "Total Services", value: services.length, icon: Package, color: "#1E6B45" },
           { label: "Active", value: activeServices.length, icon: ToggleRight, color: "#5C9275" },
-          { label: "Avg Price", value: services.length ? `$${(services.reduce((s, sv) => s + parseFloat(String(sv.price)), 0) / services.length).toFixed(0)}` : "$0", icon: DollarSign, color: "#D4922A" },
+          { label: "Avg Price", value: services.length ? `$${(services.reduce((s, sv) => s + parseFloat(String(sv.price)), 0) / services.length).toFixed(0)}` : "$0", icon: DollarSign, color: "#8A5E10" },
         ].map(stat => (
           <div key={stat.label} className="bg-white border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] rounded-xl p-4 flex items-center gap-4">
             <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: `${stat.color}20` }}>

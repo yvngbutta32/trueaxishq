@@ -139,7 +139,7 @@ export default function IntakeFormPage() {
             <div className="bg-white border border-[var(--border)] rounded-lg p-5 text-left">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
-                  <CalendarDays className="w-4.5 h-4.5 text-[#D4922A]" />
+                  <CalendarDays className="w-4.5 h-4.5 text-amber-ink" />
                 </div>
                 <div>
                   <p className="font-semibold text-sm text-[var(--foreground)]">Ready to book a session?</p>
@@ -183,7 +183,7 @@ export default function IntakeFormPage() {
         {/* Header */}
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-lg bg-[#D4922A]/15 flex items-center justify-center mx-auto mb-4">
-            <ClipboardList className="w-6 h-6 text-[#D4922A]" />
+            <ClipboardList className="w-6 h-6 text-amber-ink" />
           </div>
           <h1 className="text-2xl font-bold text-[var(--foreground)]">{formData.name}</h1>
           {formData.description && (

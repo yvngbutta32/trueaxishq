@@ -242,7 +242,7 @@ export default function Proposals() {
           <Button
             onClick={() => { setForm(EMPTY_FORM); setAiOpen(true); setOpen(true); }}
             variant="outline"
-            className="border-[rgba(212,146,42,0.4)] text-[#D4922A] hover:bg-[rgba(212,146,42,0.1)] hover:border-[#D4922A] font-semibold gap-2"
+            className="border-[rgba(212,146,42,0.4)] text-amber-ink hover:bg-[rgba(212,146,42,0.1)] hover:border-[#D4922A] font-semibold gap-2"
           >
             <Sparkles className="w-4 h-4" /> Generate with AI
           </Button>
@@ -281,7 +281,7 @@ export default function Proposals() {
             <Button
               onClick={() => { setForm(EMPTY_FORM); setAiOpen(true); setOpen(true); }}
               variant="outline"
-              className="border-[rgba(212,146,42,0.4)] text-[#D4922A] hover:bg-[rgba(212,146,42,0.1)] font-semibold gap-2"
+              className="border-[rgba(212,146,42,0.4)] text-amber-ink hover:bg-[rgba(212,146,42,0.1)] font-semibold gap-2"
             >
               <Sparkles className="w-4 h-4" /> Generate with AI
             </Button>
@@ -340,7 +340,7 @@ export default function Proposals() {
         <DialogContent className="bg-white border-[rgba(212,146,42,0.25)] text-[color-mix(in oklab, var(--foreground) 95%, transparent)] max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#D4922A]" />
+              <Sparkles className="w-5 h-5 text-amber-ink" />
               <span>AI Proposal Writer</span>
             </DialogTitle>
           </DialogHeader>
@@ -436,7 +436,7 @@ export default function Proposals() {
               <DialogTitle>{editingId !== null ? "Edit Proposal Draft" : "New Proposal"}</DialogTitle>
               <button
                 onClick={() => setAiOpen(true)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-[#D4922A] hover:text-[#e1c07e] bg-[rgba(212,146,42,0.1)] hover:bg-[rgba(212,146,42,0.18)] border border-[rgba(212,146,42,0.25)] rounded-lg px-3 py-1.5 transition-all"
+                className="flex items-center gap-1.5 text-xs font-semibold text-amber-ink hover:text-[#e1c07e] bg-[rgba(212,146,42,0.1)] hover:bg-[rgba(212,146,42,0.18)] border border-[rgba(212,146,42,0.25)] rounded-lg px-3 py-1.5 transition-all"
               >
                 <Sparkles className="w-3.5 h-3.5" /> Generate with AI
               </button>

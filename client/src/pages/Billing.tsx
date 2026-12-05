@@ -56,7 +56,7 @@ export default function Billing() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading billing">
-        <Loader2 className="w-8 h-8 text-[#D4922A] animate-spin" aria-hidden="true" />
+        <Loader2 className="w-8 h-8 text-amber-ink animate-spin" aria-hidden="true" />
       </div>
     );
   }
@@ -84,7 +84,7 @@ export default function Billing() {
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
-        <button onClick={() => navigate("/dashboard")} className="flex items-center gap-2 text-[#D4922A] hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
+        <button onClick={() => navigate("/dashboard")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
           <ArrowLeft className="w-4 h-4" />
           <span className="text-sm font-medium">Back to Dashboard</span>
         </button>
@@ -177,7 +177,7 @@ export default function Billing() {
               >
                 {opt === "monthly" ? "Monthly" : "Annual"}
                 {opt === "annual" && (
-                  <span className="ml-2 text-xs bg-green-500/15 text-green-400 px-1.5 py-0.5 rounded-full font-bold">
+                  <span className="ml-2 text-xs bg-green-500/15 text-green-600 px-1.5 py-0.5 rounded-full font-bold">
                     Save 20%
                   </span>
                 )}
@@ -245,7 +245,7 @@ export default function Billing() {
                     <ul className="space-y-2 mb-6 flex-1" aria-label={`${plan.name} features`}>
                       {plan.features.map((feature: string) => (
                         <li key={feature} className="flex items-start gap-2 text-sm text-[color-mix(in oklab, var(--foreground) 75%, transparent)]">
-                          <CheckCircle className="w-4 h-4 text-[#D4922A] flex-shrink-0 mt-0.5" aria-hidden="true" />
+                          <CheckCircle className="w-4 h-4 text-amber-ink flex-shrink-0 mt-0.5" aria-hidden="true" />
                           {feature}
                         </li>
                       ))}

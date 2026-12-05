@@ -147,7 +147,7 @@ export default function Help() {
   return (
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
-        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-[#D4922A] hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
+        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
           <ArrowLeft className="w-4 h-4" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
@@ -205,7 +205,7 @@ export default function Help() {
             <section key={cat.title}>
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center">
-                  <cat.icon className="w-4 h-4 text-[#D4922A]" />
+                  <cat.icon className="w-4 h-4 text-amber-ink" />
                 </div>
                 <h2 className="text-lg font-bold">{cat.title}</h2>
               </div>
