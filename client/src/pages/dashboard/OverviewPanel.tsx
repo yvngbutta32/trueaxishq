@@ -102,7 +102,6 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
         <button
           onClick={() => setActivePanel("billing")}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-red-500/30 bg-red-500/8 hover:bg-red-500/12 transition-all text-left group alert-pulse"
-          aria-label={`${overdueInvoices.length} overdue invoice${overdueInvoices.length > 1 ? 's' : ''} — click to view`}
         >
           <div className="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center flex-shrink-0">
             <AlertCircle className="w-4 h-4 text-red-600" />
@@ -160,7 +159,6 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
           onClick={() => setActivePanel("insights")}
           className="w-full flex items-center gap-4 px-4 py-3.5 rounded-xl border border-[var(--border)] bg-white hover:border-[#D4922A]/40 hover:bg-[#D4922A]/5 transition-all text-left group card-lift"
           style={{ '--card-glow': pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' } as React.CSSProperties}
-          aria-label="View P&L breakdown in Insights"
         >
           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: pnlData.netProfit >= 0 ? 'rgba(30,107,69,0.15)' : 'rgba(255,107,107,0.15)' }}>
             <TrendingUp className="w-4 h-4" style={{ color: pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' }} />

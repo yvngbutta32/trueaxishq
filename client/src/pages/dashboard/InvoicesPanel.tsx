@@ -580,7 +580,7 @@ function InvoicesPanel() {
         ) : filteredInvoices.map(inv => (
           <div key={inv.id} className={`flex flex-col sm:grid sm:grid-cols-5 gap-2 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors ${selectedIds.has(inv.id) ? "bg-[#D4922A]/5" : ""}`}>
             <div className="sm:col-span-2 flex items-start gap-2">
-              <label className="tap-target p-1.5 -m-1.5 cursor-pointer"><input type="checkbox" className="mt-1 rounded w-4 h-4 accent-[#D4922A] cursor-pointer flex-shrink-0" checked={selectedIds.has(inv.id)} onChange={() => toggleSelect(inv.id)} /></label>
+              <label className="tap-target p-1.5 -m-1.5 cursor-pointer"><input type="checkbox" aria-label={`Select invoice ${inv.invoiceNumber}`} className="mt-1 rounded w-4 h-4 accent-[#D4922A] cursor-pointer flex-shrink-0" checked={selectedIds.has(inv.id)} onChange={() => toggleSelect(inv.id)} /></label>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-[var(--foreground)] truncate">{inv.clientName}</p>
                 <p className="text-xs text-[var(--muted-foreground)] truncate">{inv.invoiceNumber} · {inv.service || "General Service"}</p>

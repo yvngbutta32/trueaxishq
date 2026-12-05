@@ -47,6 +47,34 @@ import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LA
 function AnalyticsPanel() {
   const { data: analytics, isLoading } = trpc.analytics.overview.useQuery(undefined, { retry: 2 });
 
+  // Strip recharts' unnamed role="img"/tabindex from decorative pie sectors: the
+  // chart echoes the legend and the sr-only data list, so it must not be a tab
+  // stop nor an unnamed image in the accessibility tree. Declared here, above the
+  // loading early-return, so hook order is stable across renders.
+  const pieChartRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = pieChartRef.current;
+    if (!root) return;
+    const clean = () => {
+      // recharts makes the pie layer tabindex="0" and marks each sector
+      // role="img" with no name; neither is usable, and both make the decorative
+      // wrapper invalid to hide. Strip them and keep the sr-only data list.
+      root.querySelectorAll("[tabindex]").forEach((el) => el.removeAttribute("tabindex"));
+      root.querySelectorAll('.recharts-sector[role="img"]').forEach((el) => {
+        el.removeAttribute("role");
+        el.setAttribute("aria-hidden", "true");
+      });
+    };
+    clean();
+    // ResponsiveContainer builds the sectors after it measures, so keep watching
+    // until the chart settles rather than assuming one pass is enough.
+    const observer = new MutationObserver(clean);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+    // Re-runs when data arrives: the first render is the loading skeleton, so the
+    // chart node does not exist yet and an empty dep list would never retry.
+  }, [analytics]);
+
   if (isLoading) return (
     <div className="space-y-5">
       <Skeleton className="h-8 w-40" />
@@ -121,6 +149,10 @@ function AnalyticsPanel() {
           {pieData.length > 0 ? (
             <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
               <div className="w-36 h-36 flex-shrink-0 mx-auto sm:mx-0">
+                <ul className="sr-only">
+                  {pieData.map((d: { name: string; value: number }) => <li key={d.name}>{d.name}: {d.value}</li>)}
+                </ul>
+                <div aria-hidden="true" ref={pieChartRef} className="w-full h-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie data={pieData} cx="50%" cy="50%" innerRadius={40} outerRadius={65} paddingAngle={3} dataKey="value">
@@ -128,6 +160,7 @@ function AnalyticsPanel() {
                     </Pie>
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               </div>
               <div className="space-y-2 flex-1 min-w-0">
                 {pieData.map(d => (

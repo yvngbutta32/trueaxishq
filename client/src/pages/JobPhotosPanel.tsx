@@ -779,8 +779,9 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
               className="h-11 px-4 border-[#243A5E] text-gray-300 hover:text-white hover:border-[#D4922A] bg-transparent"
               onClick={handleCopyShareLink}
               title="Copy receipt summary to clipboard"
+              aria-label="Copy receipt summary to clipboard"
             >
-              <Link2 className="w-4 h-4" />
+              <Link2 className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
