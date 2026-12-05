@@ -8752,6 +8752,21 @@ Only include actions when you have actually generated a complete draft. For gene
         clientId: z.number().int().positive().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        if (input.bookingId) {
+          const [booking] = await db.select({ id: bookings.id, clientId: bookings.clientId })
+            .from(bookings)
+            .where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, ctx.user.id))).limit(1);
+          if (!booking) throw new TRPCError({ code: "NOT_FOUND", message: "Booking not found." });
+          if (input.clientId && booking.clientId !== input.clientId) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "The booking and client do not match." });
+          }
+        }
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
         const crypto = await import("crypto");
         const ext = input.fileName.split(".").pop()?.toLowerCase() || "jpg";
         const key = `job-photos/${ctx.user.id}/${input.photoType}/${crypto.randomBytes(12).toString("hex")}.${ext}`;
@@ -8773,6 +8788,19 @@ Only include actions when you have actually generated a complete draft. For gene
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        const expectedPrefix = `job-photos/${ctx.user.id}/${input.photoType}/`;
+        if (!input.photoKey.startsWith(expectedPrefix)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Photo key does not belong to this workspace." });
+        }
+        if (input.bookingId) {
+          const [booking] = await db.select({ id: bookings.id, clientId: bookings.clientId })
+            .from(bookings)
+            .where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, ctx.user.id))).limit(1);
+          if (!booking) throw new TRPCError({ code: "NOT_FOUND", message: "Booking not found." });
+          if (input.clientId && booking.clientId !== input.clientId) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "The booking and client do not match." });
+          }
+        }
         let verifiedClientId: number | null = null;
         if (input.clientId) {
           const [client] = await db.select({ id: clients.id })
@@ -9048,6 +9076,11 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           return { invoiceId: input.invoiceId, created: false };
         } else {
           // Create a new draft invoice
+          if (input.clientId) {
+            const [client] = await db.select({ id: clients.id }).from(clients)
+              .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+            if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+          }
           const total = input.lineItems.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
           const invoiceNumber = generateInvoiceNumber();
           const [result] = await db.insert(invoices).values({
