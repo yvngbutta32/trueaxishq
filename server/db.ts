@@ -21,11 +21,14 @@ let _db: ReturnType<typeof drizzle> | null = null;
 let _pool: Mysql2Pool | null = null;
 
 /** Reset cached connection — destroys the pool so the next call creates a fresh one */
-export function resetDbConnection() {
+export async function resetDbConnection(): Promise<void> {
   _db = null;
   if (_pool) {
-    try { _pool.end(() => {}); } catch (_) { /* ignore */ }
+    const pool = _pool;
     _pool = null;
+    await new Promise<void>((resolve) => {
+      try { pool.end(() => resolve()); } catch (_) { resolve(); }
+    });
   }
 }
 
