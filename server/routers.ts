@@ -7940,10 +7940,13 @@ Only include actions when you have actually generated a complete draft. For gene
         if (isProposalExpired(row.validUntil)) throw new TRPCError({ code: "BAD_REQUEST", message: "This proposal is no longer available for a decision." });
         if (row.status === "signed") throw new TRPCError({ code: "BAD_REQUEST", message: "This proposal has already been signed." });
         if (row.status === "declined") throw new TRPCError({ code: "BAD_REQUEST", message: "This proposal has already been declined." });
-        await db.update(proposals).set({
+        const declineClaim = await db.update(proposals).set({
           status: "declined",
           declineReason: input.reason || null,
         }).where(and(eq(proposals.id, row.id), eq(proposals.token, input.token), eq(proposals.status, row.status)));
+        if (!declineClaim?.[0]?.affectedRows || declineClaim[0].affectedRows !== 1) {
+          throw new TRPCError({ code: "CONFLICT", message: "This proposal was updated by another request." });
+        }
         return { success: true };
       }),
 
@@ -7954,6 +7957,13 @@ Only include actions when you have actually generated a complete draft. For gene
         const [row] = await db.select().from(proposals)
           .where(and(eq(proposals.id, input.id), eq(proposals.userId, ctx.user.id))).limit(1);
         if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+        if (row.linkedInvoiceId) {
+          const [linkedInvoice] = await db.select({ id: invoices.id, invoiceNumber: invoices.invoiceNumber })
+            .from(invoices)
+            .where(and(eq(invoices.id, row.linkedInvoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
+          if (linkedInvoice) return { invoiceId: linkedInvoice.id, invoiceNumber: linkedInvoice.invoiceNumber };
+          throw new TRPCError({ code: "CONFLICT", message: "This proposal is linked to an unavailable invoice." });
+        }
         if (row.packageOptions && row.status !== "signed") throw new TRPCError({ code: "BAD_REQUEST", message: "A package proposal can only be converted after the client signs a selected option." });
         if (row.packageOptions && !row.selectedPackageId) throw new TRPCError({ code: "BAD_REQUEST", message: "The signed proposal does not include a package selection." });
         const lineItems = JSON.parse(row.lineItems || "[]");
