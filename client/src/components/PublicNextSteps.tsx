@@ -23,7 +23,7 @@ export function PublicNextSteps({
       {payUrl && !paid && (
         <a href={payUrl} className="flex items-center justify-between rounded-xl border border-[#D4922A]/30 bg-white px-4 py-3 transition hover:border-[#D4922A]/60">
           <span className="text-sm font-semibold text-[var(--foreground)]">{invoiceNumber ? `Pay invoice ${invoiceNumber}` : "Pay your invoice"}</span>
-          <span className="text-sm font-bold text-[#D4922A]">Pay now →</span>
+          <span className="text-sm font-bold text-amber-ink">Pay now →</span>
         </a>
       )}
       {paid && (
@@ -35,7 +35,7 @@ export function PublicNextSteps({
       {bookingUrl && (
         <a href={bookingUrl} className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-white px-4 py-3 transition hover:border-[#D4922A]/60">
           <span className="text-sm font-semibold text-[var(--foreground)]">Schedule your service</span>
-          <span className="text-sm font-bold text-[#D4922A]">Book a time →</span>
+          <span className="text-sm font-bold text-amber-ink">Book a time →</span>
         </a>
       )}
     </div>

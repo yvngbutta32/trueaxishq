@@ -101,7 +101,7 @@ export default function Register() {
               style={{ color: "var(--foreground)" }}
             >
               Create your<br />
-              <span style={{ color: "#D4922A" }}>TrueAxis HQ workspace.</span>
+              <span style={{ color: "#8A5E10" }}>TrueAxis HQ workspace.</span>
             </h2>
             <p className="text-base leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
               Everything you need to run your freelance business — in one place.
@@ -115,7 +115,7 @@ export default function Register() {
                   className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
                   style={{ background: "rgba(212,146,42,0.12)" }}
                 >
-                  <Icon className="w-4 h-4" style={{ color: "#D4922A" }} />
+                  <Icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
                 </div>
                 <span className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
                   {text}
@@ -165,7 +165,7 @@ export default function Register() {
                 className="flex items-center gap-1.5 text-sm font-semibold mb-1.5"
                 style={{ color: "color-mix(in oklab, var(--foreground) 85%, transparent)" }}
               >
-                <KeyRound size={13} style={{ color: "#D4922A" }} />
+                <KeyRound size={13} style={{ color: "#8A5E10" }} />
                 Invite Code
               </label>
               <input
@@ -308,7 +308,7 @@ export default function Register() {
             <button
               onClick={() => navigate("/login")}
               className="font-semibold transition-colors hover:opacity-80"
-              style={{ color: "#D4922A", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+              style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
             >
               Sign in
             </button>

@@ -252,7 +252,21 @@ async function startServer() {
   // ── Global Express error handler ─────────────────────────────────────────
   // 4-argument signature is required by Express to recognise this as an error handler
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  app.use((err: Error & { status?: number; statusCode?: number; type?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    // Body-parser and other client faults carry a 4xx status. Reporting those as
+    // 500 turns a malformed request into a phantom server error (and trains
+    // clients to retry a request that can never succeed). Honour the real status.
+    const status = Number(err?.status ?? err?.statusCode ?? 500) || 500;
+    if (status >= 400 && status < 500) {
+      const message =
+        err?.type === "entity.parse.failed" ? "Malformed JSON body."
+        : err?.type === "entity.too.large" ? "Request body too large."
+        : status === 400 ? "Bad request."
+        : status === 413 ? "Request body too large."
+        : "Request rejected.";
+      if (!res.headersSent) res.status(status).json({ error: message });
+      return;
+    }
     console.error("[Server] Unhandled Express error:", err);
     if (!res.headersSent) {
       res.status(500).json({ error: "Internal server error" });

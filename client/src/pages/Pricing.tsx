@@ -16,7 +16,7 @@ import { PLANS as PLAN_SOURCE } from "@shared/plans";
 
 const planPresentation: Record<string, { accentColor: string; cta: string; notIncluded: string[] }> = {
   Starter: { accentColor: "color-mix(in oklab, var(--foreground) 30%, transparent)", cta: "Create Account", notIncluded: ["Client Pulse AI™", "Unlimited follow-ups", "Priority support"] },
-  Pro: { accentColor: "#D4922A", cta: "Create Account", notIncluded: [] },
+  Pro: { accentColor: "#8A5E10", cta: "Create Account", notIncluded: [] },
   Agency: { accentColor: "#1E6B45", cta: "Contact Sales", notIncluded: [] },
 };
 
@@ -99,7 +99,7 @@ export default function Pricing() {
           <h1 style={{ fontWeight: 800, fontSize: "clamp(2rem, 4.5vw, 3.25rem)", letterSpacing: "-0.03em", color: "var(--foreground)", lineHeight: 1.1 }}>
             Invest in your business.
             <br />
-            <span style={{ color: "#D4922A" }}>Keep operations in one place.</span>
+            <span style={{ color: "#8A5E10" }}>Keep operations in one place.</span>
           </h1>
           <p className="mt-4 mb-10 max-w-xl mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem" }}>
             Review package information and create an account to explore the workspace. Package availability and billing configuration are confirmed during onboarding.
@@ -127,7 +127,7 @@ export default function Pricing() {
       </section>
 
       {/* Pricing clarity banner */}
-      <div className="py-2.5 text-center text-xs font-semibold" style={{ background: "rgba(212,146,42,0.12)", borderTop: "1px solid rgba(212,146,42,0.20)", borderBottom: "1px solid rgba(212,146,42,0.20)", color: "#D4922A" }}>
+      <div className="py-2.5 text-center text-xs font-semibold" style={{ background: "rgba(212,146,42,0.12)", borderTop: "1px solid rgba(212,146,42,0.20)", borderBottom: "1px solid rgba(212,146,42,0.20)", color: "#8A5E10" }}>
         <span className="inline-flex items-center gap-2">
           <Shield className="w-3.5 h-3.5" />
           Review plan capabilities before creating your workspace
@@ -174,7 +174,7 @@ export default function Pricing() {
                     <span className="mb-1 text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>/mo</span>
                   </div>
                   {annual && (
-                    <p className="text-xs mt-1" style={{ color: "#D4922A" }}>
+                    <p className="text-xs mt-1" style={{ color: "#8A5E10" }}>
                       Billed annually — save ${(plan.price.monthly - plan.price.annual) * 12}/yr
                     </p>
                   )}
@@ -199,7 +199,7 @@ export default function Pricing() {
                 <ul className="space-y-2.5 flex-1">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm">
-                      <CheckCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: plan.popular ? "#D4922A" : "#1E6B45" }} />
+                      <CheckCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: plan.popular ? "#8A5E10" : "#1E6B45" }} />
                       <span style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>{feature}</span>
                     </li>
                   ))}
@@ -233,7 +233,7 @@ export default function Pricing() {
               <div className="text-xs font-bold uppercase tracking-widest" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>Feature</div>
               {["Starter", "Pro", "Agency"].map((p, i) => (
                 <div key={p} className="text-center">
-                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: i === 1 ? "#D4922A" : "color-mix(in oklab, var(--foreground) 70%, transparent)" }}>{p}</span>
+                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: i === 1 ? "#8A5E10" : "color-mix(in oklab, var(--foreground) 70%, transparent)" }}>{p}</span>
                 </div>
               ))}
             </div>
@@ -247,8 +247,8 @@ export default function Pricing() {
               >
                 <div className="text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 85%, transparent)" }}>{row.feature}</div>
                 {[row.starter, row.pro, row.agency].map((val, j) => (
-                  <div key={j} className="text-center text-sm" style={{ color: val === "—" ? "color-mix(in oklab, var(--foreground) 35%, transparent)" : j === 1 ? "#D4922A" : "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
-                    {val === "✓" ? <CheckCircle className="w-4 h-4 mx-auto" style={{ color: j === 1 ? "#D4922A" : "#1E6B45" }} /> : val}
+                  <div key={j} className="text-center text-sm" style={{ color: val === "—" ? "color-mix(in oklab, var(--foreground) 35%, transparent)" : j === 1 ? "#8A5E10" : "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
+                    {val === "✓" ? <CheckCircle className="w-4 h-4 mx-auto" style={{ color: j === 1 ? "#8A5E10" : "#1E6B45" }} /> : val}
                   </div>
                 ))}
               </div>
@@ -269,7 +269,7 @@ export default function Pricing() {
               { icon: Zap, text: "Operational health diagnostics" },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-2" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
-                <Icon className="w-4 h-4" style={{ color: "#D4922A" }} />
+                <Icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
                 {text}
               </div>
             ))}
@@ -282,7 +282,7 @@ export default function Pricing() {
         <div className="container max-w-2xl mx-auto">
           <div className="flex flex-col sm:flex-row items-center gap-6 p-7 rounded-xl" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.18)" }}>
             <div className="flex-shrink-0 w-16 h-16 rounded-full flex items-center justify-center" style={{ background: "rgba(212,146,42,0.12)", border: "2px solid rgba(212,146,42,0.30)" }}>
-              <Shield className="w-8 h-8" style={{ color: "#D4922A" }} />
+              <Shield className="w-8 h-8" style={{ color: "#8A5E10" }} />
             </div>
             <div className="text-center sm:text-left">
               <h3 style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--foreground)" }}>Clear billing guidance</h3>
@@ -310,7 +310,7 @@ export default function Pricing() {
                   style={{ background: openFaq === i ? "rgba(212,146,42,0.04)" : "var(--card)", color: "var(--foreground)", border: "none", minHeight: "auto" }}
                 >
                   {faq.q}
-                  <span className="text-lg transition-transform" style={{ color: "#D4922A", transform: openFaq === i ? "rotate(45deg)" : "none", display: "inline-block" }}>+</span>
+                  <span className="text-lg transition-transform" style={{ color: "#8A5E10", transform: openFaq === i ? "rotate(45deg)" : "none", display: "inline-block" }}>+</span>
                 </button>
                 {openFaq === i && (
                   <div className="px-5 pb-4 text-sm leading-relaxed" style={{ background: "rgba(212,146,42,0.02)", borderTop: "1px solid rgba(212,146,42,0.08)", color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>

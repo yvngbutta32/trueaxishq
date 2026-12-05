@@ -64,7 +64,7 @@ function SmartInboxPanel({ setActivePanel }: { setActivePanel: (p: ActivePanel) 
 
   const typeIcon = (type: string) => {
     if (type === "message") return <MessageSquare className="w-4 h-4 text-[#1B2D4F]" />;
-    if (type === "booking") return <Calendar className="w-4 h-4 text-[#D4922A]" />;
+    if (type === "booking") return <Calendar className="w-4 h-4 text-amber-ink" />;
     if (type === "invoice_paid") return <CheckCircle className="w-4 h-4 text-green-500" />;
     if (type === "invoice_overdue") return <AlertCircle className="w-4 h-4 text-red-500" />;
     if (type === "invoice") return <FileText className="w-4 h-4 text-[var(--foreground-soft)]" />;

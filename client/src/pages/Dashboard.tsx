@@ -414,7 +414,7 @@ export default function Dashboard() {
   if (loading) return (
     <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
       <div className="text-center">
-        <Loader2 className="w-8 h-8 text-[#D4922A] animate-spin mx-auto mb-3" />
+        <Loader2 className="w-8 h-8 text-amber-ink animate-spin mx-auto mb-3" />
         <p className="text-sm text-[var(--muted-foreground)]">Loading your dashboard...</p>
       </div>
     </div>
@@ -423,7 +423,7 @@ export default function Dashboard() {
   return (
     <div className="bg-[var(--background)] flex flex-col md:flex-row overflow-x-hidden w-full" style={{ height: '100dvh' }}>
       {/* Skip link */}
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-xl focus:shadow-lg focus:text-[#D4922A] focus:font-semibold">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-xl focus:shadow-lg focus:text-amber-ink focus:font-semibold">
         Skip to main content
       </a>
 
@@ -520,7 +520,7 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
                     <p className="text-sm font-bold text-[var(--foreground)]">Notifications</p>
                     {(notifList?.length ?? 0) > 0 && (
-                      <button onClick={() => markAllReadMutation.mutate()} className="text-xs text-[#D4922A] hover:underline font-medium">Mark all read</button>
+                      <button onClick={() => markAllReadMutation.mutate()} className="text-xs text-amber-ink hover:underline font-medium">Mark all read</button>
                     )}
                   </div>
                   <div className="max-h-80 overflow-y-auto">
@@ -551,7 +551,7 @@ export default function Dashboard() {
 
             {/* Plan Badge */}
             {settings?.subscriptionStatus === "active" && (
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D4922A]/15 text-[#D4922A] border border-[#D4922A]/30 capitalize">
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D4922A]/15 text-amber-ink border border-[#D4922A]/30 capitalize">
                 {settings.planId || "Pro"}
               </span>
             )}

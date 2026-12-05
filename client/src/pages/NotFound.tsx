@@ -54,7 +54,7 @@ export default function NotFound() {
         </div>
 
         <p className="text-xs text-gray-400 mt-8">
-          TrueAxis HQ · <a href="/help" className="underline hover:text-[#D4922A]">Help Center</a> · <a href="/contact" className="underline hover:text-[#D4922A]">Contact Support</a>
+          TrueAxis HQ · <a href="/help" className="underline hover:text-amber-ink">Help Center</a> · <a href="/contact" className="underline hover:text-amber-ink">Contact Support</a>
         </p>
       </div>
     </div>

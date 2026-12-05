@@ -86,7 +86,7 @@ export default function SubJobPage() {
       <div className="mx-auto max-w-lg space-y-4">
         {loading && !data ? (
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-10 text-center">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#D4922A]" />
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-ink" />
             <p className="mt-3 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Opening your job link…</p>
           </div>
         ) : error === "not_found" ? (
@@ -115,7 +115,7 @@ export default function SubJobPage() {
 
             {(data.schedule?.startDate || data.schedule?.targetDate) && (
               <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-5">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><CalendarDays className="h-4 w-4 text-[#D4922A]" /> Schedule</h2>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><CalendarDays className="h-4 w-4 text-amber-ink" /> Schedule</h2>
                 <p className="mt-2 text-sm text-[color-mix(in oklab, var(--foreground) 75%, transparent)]">
                   {formatDate(data.schedule?.startDate) && <>Starts {formatDate(data.schedule?.startDate)}</>}
                   {formatDate(data.schedule?.startDate) && formatDate(data.schedule?.targetDate) ? " · " : ""}
@@ -126,17 +126,17 @@ export default function SubJobPage() {
 
             {data.scopeNote && (
               <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-5">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><ClipboardList className="h-4 w-4 text-[#D4922A]" /> Scope & site details</h2>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><ClipboardList className="h-4 w-4 text-amber-ink" /> Scope & site details</h2>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[color-mix(in oklab, var(--foreground) 75%, transparent)]">{data.scopeNote}</p>
               </section>
             )}
 
             {data.clientContact && (
               <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-5">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><Phone className="h-4 w-4 text-[#D4922A]" /> On-site contact</h2>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><Phone className="h-4 w-4 text-amber-ink" /> On-site contact</h2>
                 <p className="mt-2 text-sm text-[color-mix(in oklab, var(--foreground) 75%, transparent)]">{data.clientContact.name}</p>
                 {data.clientContact.phone && (
-                  <a href={`tel:${data.clientContact.phone}`} className="mt-1 inline-block text-sm font-semibold text-[#D4922A] underline-offset-2 hover:underline">{data.clientContact.phone}</a>
+                  <a href={`tel:${data.clientContact.phone}`} className="mt-1 inline-block text-sm font-semibold text-amber-ink underline-offset-2 hover:underline">{data.clientContact.phone}</a>
                 )}
               </section>
             )}

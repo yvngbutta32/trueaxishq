@@ -74,7 +74,7 @@ export default function TrackVisit() {
       <div className="mx-auto max-w-lg space-y-4">
         {loading && !data ? (
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-10 text-center">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#D4922A]" />
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-ink" />
             <p className="mt-3 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Checking this tracking link…</p>
           </div>
         ) : error === "not_found" ? (
@@ -127,13 +127,13 @@ export default function TrackVisit() {
                   )}
                 </section>
                 <p className="flex items-start gap-2 px-1 text-xs text-[color-mix(in oklab, var(--foreground) 52%, transparent)]">
-                  <CarFront className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#D4922A]" />
+                  <CarFront className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-ink" />
                   This link shows only this visit's progress. It was shared with you directly by the business, expires on its own, and shows no address or contact details.
                 </p>
               </>
             ) : (
               <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-6 text-center">
-                <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#D4922A]" />
+                <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-ink" />
                 <p className="mt-3 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Waiting for the visit to start. This page updates automatically.</p>
               </section>
             )}

@@ -113,7 +113,7 @@ export default function ResetPassword() {
               className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(212,146,42,0.10)", border: "1px solid rgba(212,146,42,0.20)" }}
             >
-              <CheckCircle2 size={32} style={{ color: "#D4922A" }} />
+              <CheckCircle2 size={32} style={{ color: "#8A5E10" }} />
             </div>
             <h1
               className="mb-3"
@@ -145,7 +145,7 @@ export default function ResetPassword() {
               className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(212,146,42,0.10)", border: "1px solid rgba(212,146,42,0.20)" }}
             >
-              <ShieldCheck size={24} style={{ color: "#D4922A" }} />
+              <ShieldCheck size={24} style={{ color: "#8A5E10" }} />
             </div>
             <h1
               className="text-center mb-2"

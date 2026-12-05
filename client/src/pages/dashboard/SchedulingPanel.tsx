@@ -242,8 +242,8 @@ function SchedulingPanel() {
           {/* AI Smart Schedule */}
           <div className="bg-amber-500/10 rounded-xl p-3 border border-amber-500/20">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold text-amber-400 flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" />AI Time Suggestions</p>
-              <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-amber-500/30 text-amber-400 hover:bg-amber-100" onClick={() => smartSchedule.mutate({ clientName: form.clientName || "client", service: form.service, notes: form.notes })} disabled={smartSchedule.isPending}>
+              <p className="text-xs font-semibold text-amber-ink flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" />AI Time Suggestions</p>
+              <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-amber-500/30 text-amber-ink hover:bg-amber-100" onClick={() => smartSchedule.mutate({ clientName: form.clientName || "client", service: form.service, notes: form.notes })} disabled={smartSchedule.isPending}>
                 {smartSchedule.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Suggest Times"}
               </Button>
             </div>

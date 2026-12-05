@@ -312,7 +312,7 @@ export default function IntakeFormsPanel() {
                   onClick={() => setExpandedId(isExpanded ? null : form.id)}
                 >
                   <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
-                    <ClipboardList className="w-4.5 h-4.5 text-[#D4922A]" />
+                    <ClipboardList className="w-4.5 h-4.5 text-amber-ink" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -360,7 +360,7 @@ export default function IntakeFormsPanel() {
                         href={`/book/${bookingUsername}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[#D4922A] transition-colors p-1"
+                        className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-amber-ink transition-colors p-1"
                         title="Open booking page (send to clients after intake)"
                       >
                         <Link2 className="w-3.5 h-3.5" />

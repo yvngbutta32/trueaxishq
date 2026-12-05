@@ -228,7 +228,7 @@ export default function BookingPage() {
     return (
       <div className="min-h-screen bg-card flex items-center justify-center" role="status" aria-label="Loading booking page">
         <div className="text-center">
-          <Loader2 className="w-10 h-10 text-[#D4922A] animate-spin mx-auto mb-3" aria-hidden="true" />
+          <Loader2 className="w-10 h-10 text-amber-ink animate-spin mx-auto mb-3" aria-hidden="true" />
           <p className="text-gray-600 text-sm">Loading booking page…</p>
         </div>
       </div>
@@ -299,7 +299,7 @@ export default function BookingPage() {
             <div className="relative inline-flex items-center justify-center w-20 h-20 mx-auto mb-5">
               <div className="absolute inset-0 rounded-full bg-[#D4922A]/15 animate-ping opacity-40" />
               <div className="relative w-20 h-20 rounded-full bg-[#D4922A]/15 flex items-center justify-center">
-                <CheckCircle className="w-10 h-10 text-[#D4922A]" />
+                <CheckCircle className="w-10 h-10 text-amber-ink" />
               </div>
             </div>
             <h1 className="text-3xl font-extrabold text-[var(--foreground)] mb-2">
@@ -313,8 +313,8 @@ export default function BookingPage() {
           {/* Booking summary card */}
           <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl p-5 mb-5">
             <div className="flex items-center gap-2 mb-4">
-              <CalendarDays className="w-4 h-4 text-[#D4922A]" />
-              <span className="text-xs font-bold text-[#D4922A] uppercase tracking-wider">Booking Summary</span>
+              <CalendarDays className="w-4 h-4 text-amber-ink" />
+              <span className="text-xs font-bold text-amber-ink uppercase tracking-wider">Booking Summary</span>
             </div>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -346,8 +346,8 @@ export default function BookingPage() {
             return (
               <div className="bg-[#1C2333] border border-[#2c3d56] rounded-xl p-5 mb-5">
                 <div className="flex items-center gap-2 mb-2">
-                  <CreditCard className="w-4 h-4 text-[#D4922A]" />
-                  <span className="text-xs font-bold text-[#D4922A] uppercase tracking-wider">Secure Your Booking</span>
+                  <CreditCard className="w-4 h-4 text-amber-ink" />
+                  <span className="text-xs font-bold text-amber-ink uppercase tracking-wider">Secure Your Booking</span>
                 </div>
                 <p className="text-xs text-white/75 mb-4">
                   This service requires a {deposit ? `$${(deposit / 100).toFixed(deposit % 100 === 0 ? 0 : 2)}` : ""} booking deposit to hold your slot. Pay securely now with card.
@@ -366,8 +366,8 @@ export default function BookingPage() {
           {/* Calendar add section */}
           <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl p-5 mb-5">
             <div className="flex items-center gap-2 mb-3">
-              <Sparkles className="w-4 h-4 text-[#D4922A]" />
-              <span className="text-xs font-bold text-[#D4922A] uppercase tracking-wider">Add to Your Calendar</span>
+              <Sparkles className="w-4 h-4 text-amber-ink" />
+              <span className="text-xs font-bold text-amber-ink uppercase tracking-wider">Add to Your Calendar</span>
             </div>
             <p className="text-xs text-[var(--foreground-soft)] mb-4">Save this appointment so you never miss it. Includes a 1-hour reminder.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -379,7 +379,7 @@ export default function BookingPage() {
                 }}
                 className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--background)] hover:bg-[var(--muted)] transition-colors text-sm font-semibold text-[var(--foreground)]"
               >
-                <Download className="w-4 h-4 text-[#D4922A]" />
+                <Download className="w-4 h-4 text-amber-ink" />
                 Download .ics
               </button>
 
@@ -410,7 +410,7 @@ export default function BookingPage() {
 
           {/* Recordkeeping note */}
           <div className="flex items-start gap-3 bg-[#D4922A]/8 border border-[#D4922A]/20 rounded-xl p-4 mb-6">
-            <Mail className="w-4 h-4 text-[#D4922A] flex-shrink-0 mt-0.5" />
+            <Mail className="w-4 h-4 text-amber-ink flex-shrink-0 mt-0.5" />
             <p className="text-xs text-[var(--foreground-soft)]">
               Add this appointment to your calendar or save these details for your records.
             </p>
@@ -457,7 +457,7 @@ export default function BookingPage() {
             </h1>
           </div>
           <div className="ml-auto">
-            <span className="text-xs bg-[#D4922A]/15 text-[#D4922A] border border-[#D4922A]/25 rounded-full px-3 py-1 font-semibold">
+            <span className="text-xs bg-[#D4922A]/15 text-amber-ink border border-[#D4922A]/25 rounded-full px-3 py-1 font-semibold">
               Secure Booking
             </span>
           </div>
@@ -484,7 +484,7 @@ export default function BookingPage() {
                     <div
                       className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
                         isDone ? "bg-[#D4922A] text-[var(--foreground)]" :
-                        isCurrent ? "bg-[#D4922A]/20 text-[#D4922A] border-2 border-[#D4922A]" :
+                        isCurrent ? "bg-[#D4922A]/20 text-amber-ink border-2 border-[#D4922A]" :
                         "bg-[var(--muted)] text-gray-600"
                       }`}
                       aria-current={isCurrent ? "step" : undefined}
@@ -492,7 +492,7 @@ export default function BookingPage() {
                       {isDone ? <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" /> : i + 1}
                     </div>
                     <span className={`text-xs font-medium hidden sm:block ${
-                      isCurrent ? "text-[#D4922A]" : isDone ? "text-[var(--muted-foreground)]" : "text-gray-500"
+                      isCurrent ? "text-amber-ink" : isDone ? "text-[var(--muted-foreground)]" : "text-gray-500"
                     }`}>
                       {s.label}
                     </span>
@@ -687,7 +687,7 @@ export default function BookingPage() {
                         isFullyOccupied
                           ? "cursor-not-allowed border-[var(--border)] bg-[var(--muted)] text-[#9A9892] opacity-70"
                           : isSelected
-                          ? "border-[#D4922A] bg-[#D4922A]/10 text-[#D4922A]"
+                          ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink"
                           : "border-[var(--border-strong)] bg-[var(--background)] hover:border-white/25 text-[var(--foreground-soft)]"
                       }`}
                     >
@@ -718,7 +718,7 @@ export default function BookingPage() {
                           isOccupied
                             ? "cursor-not-allowed border-[var(--border)] bg-[var(--muted)] text-[#9A9892] line-through"
                             : isSelected
-                            ? "border-[#D4922A] bg-[#D4922A]/10 text-[#D4922A]"
+                            ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink"
                             : "border-[var(--border-strong)] bg-[var(--background)] hover:border-white/25 text-[var(--foreground-soft)]"
                         }`}
                       >
@@ -764,7 +764,7 @@ export default function BookingPage() {
             {/* Estimate photo upload */}
             <div className="mb-5 p-4 bg-[var(--background)] rounded-xl border border-[var(--border)]">
               <p className="text-sm font-semibold text-[var(--foreground)] mb-1 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-[#D4922A]" />
+                <Camera className="w-4 h-4 text-amber-ink" />
                 Estimate Photos
                 <span className="text-xs font-normal text-[var(--muted-foreground)]">(optional)</span>
               </p>
@@ -809,7 +809,7 @@ export default function BookingPage() {
             <div className="bg-[var(--background)] rounded-xl border border-[var(--border)] p-5 space-y-4 mb-6">
               <div className="flex items-center gap-3 pb-4 border-b border-[var(--border)]">
                 <div className="w-10 h-10 rounded-xl bg-[#D4922A]/15 border border-[#D4922A]/25 flex items-center justify-center flex-shrink-0" aria-hidden="true">
-                  <User className="w-5 h-5 text-[#D4922A]" />
+                  <User className="w-5 h-5 text-amber-ink" />
                 </div>
                 <div>
                   <p className="font-bold text-[var(--foreground)]">{host.name}</p>

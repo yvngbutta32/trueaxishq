@@ -83,7 +83,7 @@ export default function AssetScanPage() {
       <div className="mx-auto max-w-lg space-y-4">
         {loading && !data ? (
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-10 text-center">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#D4922A]" />
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-ink" />
             <p className="mt-3 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Opening asset details…</p>
           </div>
         ) : error === "not_found" ? (
@@ -108,7 +108,7 @@ export default function AssetScanPage() {
             </header>
 
             <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-5">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><ClipboardList className="h-4 w-4 text-[#D4922A]" />Service history</h2>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><ClipboardList className="h-4 w-4 text-amber-ink" />Service history</h2>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div className="rounded-lg bg-[var(--background)] px-3 py-2.5">
                   <p className="text-xs text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">Services completed</p>
@@ -132,7 +132,7 @@ export default function AssetScanPage() {
               </section>
             ) : (
               <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-5">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><Wrench className="h-4 w-4 text-[#D4922A]" />Request service for this {data.assetName}</h2>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--foreground)]"><Wrench className="h-4 w-4 text-amber-ink" />Request service for this {data.assetName}</h2>
                 <p className="mt-1 text-xs text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">Your request goes straight to {data.businessName ?? "the business"} with this equipment already identified.</p>
                 <form className="mt-3 space-y-2.5" onSubmit={e => { e.preventDefault(); if (!sending) void submit(); }}>
                   <label htmlFor="asset-req-name" className="block text-xs font-semibold text-[var(--foreground)]">Your name

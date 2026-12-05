@@ -118,7 +118,7 @@ function FollowUpsPanel() {
         {(["emails", "sequences"] as const).map(t => (
           <button key={t} onClick={() => setFuTab(t)}
             className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
-              fuTab === t ? "bg-[#D4922A]/20 text-[#D4922A]" : "text-[var(--foreground-soft)] hover:text-[#2A2A2A]"
+              fuTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[#2A2A2A]"
             }`}>
             {t === "sequences" ? "Auto-Sequences" : "AI Emails"}
           </button>
@@ -153,10 +153,10 @@ function FollowUpsPanel() {
               <div className={`w-2 h-10 rounded-full flex-shrink-0 ${r.active ? "bg-green-400" : "bg-gray-200"}`} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-[var(--foreground)]">{r.name}</p>
-                <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Triggers after <span className="font-semibold text-[#D4922A]">{r.triggerDays} days</span> of no booking · {r.emailSubject}</p>
+                <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Triggers after <span className="font-semibold text-amber-ink">{r.triggerDays} days</span> of no booking · {r.emailSubject}</p>
               </div>
               <div className="flex gap-1.5 flex-shrink-0">
-                <button onClick={() => toggleRule.mutate({ id: r.id, active: !r.active })} className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${r.active ? "bg-green-500/15 text-green-400 hover:bg-green-500/25" : "bg-[var(--muted)] text-[var(--foreground-soft)] hover:bg-white/12"}`}>
+                <button onClick={() => toggleRule.mutate({ id: r.id, active: !r.active })} className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${r.active ? "bg-green-500/15 text-green-600 hover:bg-green-500/25" : "bg-[var(--muted)] text-[var(--foreground-soft)] hover:bg-white/12"}`}>
                   {r.active ? "Active" : "Paused"}
                 </button>
                 <button onClick={() => deleteRule.mutate({ id: r.id })} className="p-2 rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors" aria-label="Delete rule">
@@ -182,7 +182,7 @@ function FollowUpsPanel() {
                 <div className="grid grid-cols-3 gap-2">
                   {(["professional", "friendly", "motivational"] as const).map(t => (
                     <button key={t} onClick={() => setRuleForm(p => ({ ...p, tone: t }))}
-                      className={`py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize ${ruleForm.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-[#D4922A]" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}>
+                      className={`py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize ${ruleForm.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}>
                       {t}
                     </button>
                   ))}
@@ -238,7 +238,7 @@ function FollowUpsPanel() {
                 <p className="text-xs text-[var(--muted-foreground)] mt-1 line-clamp-2">{f.body}</p>
               </div>
               <div className="flex gap-1.5 flex-shrink-0">
-                <button onClick={() => copyToClipboard(f.body)} className="p-2 rounded-lg hover:bg-[#D4922A]/10 text-[var(--muted-foreground)] hover:text-[#D4922A] transition-colors" aria-label="Copy email body to clipboard" title="Copy email body">
+                <button onClick={() => copyToClipboard(f.body)} className="p-2 rounded-lg hover:bg-[#D4922A]/10 text-[var(--muted-foreground)] hover:text-amber-ink transition-colors" aria-label="Copy email body to clipboard" title="Copy email body">
                   <Copy className="w-4 h-4" />
                 </button>
                 <button onClick={() => setPreviewFollowUp(f)} className="p-2 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--muted-foreground)] transition-colors" aria-label="Preview email">
@@ -279,7 +279,7 @@ function FollowUpsPanel() {
                 <button
                   key={t}
                   onClick={() => setForm(p => ({ ...p, tone: t }))}
-                  className={`py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize ${form.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-[#D4922A]" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}
+                  className={`py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize ${form.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}
                 >
                   {t}
                 </button>
@@ -340,7 +340,7 @@ function FollowUpsPanel() {
                 </div>
                 {/* Footer */}
                 <div className="px-5 py-3 bg-[var(--background)] border-t border-[var(--border)]">
-                  <p className="text-[10px] text-[var(--foreground-soft)] text-center">&copy; {new Date().getFullYear()} TrueAxis HQ &mdash; <span className="text-[#D4922A]">Unsubscribe</span></p>
+                  <p className="text-[10px] text-[var(--foreground-soft)] text-center">&copy; {new Date().getFullYear()} TrueAxis HQ &mdash; <span className="text-amber-ink">Unsubscribe</span></p>
                 </div>
               </div>
             </div>

@@ -139,7 +139,7 @@ export default function Login() {
               style={{ color: "var(--foreground)" }}
             >
               Your business,<br />
-              <span style={{ color: "#D4922A" }}>moving with clarity.</span>
+              <span style={{ color: "#8A5E10" }}>moving with clarity.</span>
             </h2>
             <p className="text-base leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
               Bring client intake, scheduling, billing, job progress, and follow-ups into one focused workspace.
@@ -153,7 +153,7 @@ export default function Login() {
                   className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
                   style={{ background: "rgba(212,146,42,0.12)" }}
                 >
-                  <Icon className="w-4 h-4" style={{ color: "#D4922A" }} />
+                  <Icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
                 </div>
                 <span className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
                   {text}
@@ -273,7 +273,7 @@ export default function Login() {
                   type="button"
                   onClick={() => { setSmsCodeSent(false); setSmsCode(""); }}
                   className="mt-1.5 text-xs font-medium"
-                  style={{ color: "#D4922A", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+                  style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
                 >
                   Use a different number
                 </button>
@@ -310,7 +310,7 @@ export default function Login() {
                     onClick={() => smsRequestMutation.mutate({ phone: phone.trim() })}
                     disabled={smsRequestMutation.isPending}
                     className="font-medium"
-                    style={{ color: "#D4922A", background: "none", border: "none", cursor: smsRequestMutation.isPending ? "not-allowed" : "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+                    style={{ color: "#8A5E10", background: "none", border: "none", cursor: smsRequestMutation.isPending ? "not-allowed" : "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
                   >
                     Resend
                   </button>
@@ -403,7 +403,7 @@ export default function Login() {
                   type="button"
                   onClick={() => navigate("/forgot-password")}
                   className="text-xs font-medium transition-colors hover:opacity-80"
-                  style={{ color: "#D4922A", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
+                  style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
                 >
                   Forgot password?
                 </button>
@@ -487,7 +487,7 @@ export default function Login() {
             <button
               onClick={() => navigate("/register")}
               className="font-semibold transition-colors hover:opacity-80"
-              style={{ color: "#D4922A", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
+              style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
             >
               Request an invite
             </button>

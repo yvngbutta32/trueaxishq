@@ -41,7 +41,7 @@ export default function CheckoutSuccess() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#0D1117] via-[#13442d] to-[#0D1117] flex items-center justify-center p-4">
         <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-10 text-center">
-          <Loader2 className="w-10 h-10 text-[#D4922A] animate-spin mx-auto mb-4" />
+          <Loader2 className="w-10 h-10 text-amber-ink animate-spin mx-auto mb-4" />
           <p className="text-gray-600 text-sm">Confirming your subscription…</p>
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function CheckoutSuccess() {
           </div>
           <p className="text-xs text-gray-500 mt-5">
             Questions?{" "}
-            <a href="mailto:support@trueaxishq.com" className="text-[#D4922A] hover:underline">
+            <a href="mailto:support@trueaxishq.com" className="text-amber-ink hover:underline">
               support@trueaxishq.com
             </a>
           </p>
@@ -107,7 +107,7 @@ export default function CheckoutSuccess() {
         {/* Success icon */}
         <div className="relative inline-flex items-center justify-center mb-6" aria-hidden="true">
           <div className="w-20 h-20 rounded-full bg-[#D4922A]/15 flex items-center justify-center">
-            <CheckCircle className="w-10 h-10 text-[#D4922A]" />
+            <CheckCircle className="w-10 h-10 text-amber-ink" />
           </div>
             <div className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-[#D4922A] flex items-center justify-center">
             <Sparkles className="w-3.5 h-3.5 text-white" />
@@ -134,7 +134,7 @@ export default function CheckoutSuccess() {
             "Business analytics",
           ].map(feature => (
             <div key={feature} className="flex items-center gap-3" role="listitem">
-              <CheckCircle className="w-4 h-4 text-[#D4922A] flex-shrink-0" aria-hidden="true" />
+              <CheckCircle className="w-4 h-4 text-amber-ink flex-shrink-0" aria-hidden="true" />
               <span className="text-sm text-gray-700">{feature}</span>
             </div>
           ))}
@@ -163,7 +163,7 @@ export default function CheckoutSuccess() {
 
         <p className="text-xs text-gray-600 mt-6">
           You can review billing details from your workspace. Questions? Email{" "}
-          <a href="mailto:support@trueaxishq.com" className="text-[#D4922A] hover:underline focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-1 rounded">
+          <a href="mailto:support@trueaxishq.com" className="text-amber-ink hover:underline focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-1 rounded">
             support@trueaxishq.com
           </a>
         </p>

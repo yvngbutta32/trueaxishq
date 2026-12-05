@@ -37,7 +37,7 @@ function StatCard({ icon: Icon, label, value, sub, color }: {
 function PlanBadge({ plan }: { plan: string }) {
   const colors: Record<string, string> = {
     agency: "bg-purple-500/15 text-purple-400",
-    pro: "bg-amber-900/30 text-amber-400",
+    pro: "bg-amber-900/30 text-amber-ink",
     starter: "bg-blue-500/15 text-blue-400",
     free: "bg-[#2C3D56] text-[rgba(245,239,227,0.60)]",
   };
@@ -312,7 +312,7 @@ export default function Admin() {
           />
           <div className="hidden sm:block w-px h-6 bg-[#161B22]/10" />
           <div className="hidden sm:flex items-center gap-1.5">
-            <Crown className="w-3.5 h-3.5 text-[#D4922A]" />
+            <Crown className="w-3.5 h-3.5 text-amber-ink" />
             <span className="text-sm font-semibold text-[rgba(245,239,227,0.70)]">Admin Panel</span>
           </div>
         </div>
@@ -321,7 +321,7 @@ export default function Admin() {
             <span className="hidden sm:inline">← Dashboard</span>
             <span className="sm:hidden">← Back</span>
           </Button>
-          <div className="w-8 h-8 rounded-full bg-[#D4922A]/20 flex items-center justify-center text-[#D4922A] text-sm font-bold">
+          <div className="w-8 h-8 rounded-full bg-[#D4922A]/20 flex items-center justify-center text-amber-ink text-sm font-bold">
             {user?.name?.[0]?.toUpperCase() ?? "A"}
           </div>
         </div>
@@ -337,7 +337,7 @@ export default function Admin() {
               aria-current={activeTab === tab.id ? "page" : undefined}
               className={`flex items-center gap-2 px-3 sm:px-4 py-3.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap min-h-[48px] ${
                 activeTab === tab.id
-                  ? "border-[#D4922A] text-[#D4922A]"
+                  ? "border-[#D4922A] text-amber-ink"
                   : "border-transparent text-[rgba(245,239,227,0.60)] hover:text-[rgba(245,239,227,0.70)] hover:border-white/10"
               }`}
             >
@@ -684,7 +684,7 @@ export default function Admin() {
                 {/* Site Identity */}
                 <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#D4922A]" />
+                    <Globe className="w-4 h-4 text-amber-ink" />
                     Site Identity
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -715,7 +715,7 @@ export default function Admin() {
                 <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <div className="flex items-center justify-between mb-5">
                     <h3 className="text-base font-bold text-[#F5EFE3] flex items-center gap-2">
-                      <Megaphone className="w-4 h-4 text-[#D4922A]" />
+                      <Megaphone className="w-4 h-4 text-amber-ink" />
                       Announcement Banner
                     </h3>
                     <Toggle
@@ -756,7 +756,7 @@ export default function Admin() {
                 {/* Social Links */}
                 <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#D4922A]" />
+                    <Globe className="w-4 h-4 text-amber-ink" />
                     Social Media Links
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -780,7 +780,7 @@ export default function Admin() {
                 {/* Feature Flags */}
                 <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-[#D4922A]" />
+                    <Zap className="w-4 h-4 text-amber-ink" />
                     Feature Flags
                     <span className="text-xs font-normal text-[rgba(245,239,227,0.60)] ml-1">— enable or disable platform features globally</span>
                   </h3>
@@ -832,7 +832,7 @@ export default function Admin() {
                 {/* Change Admin Password */}
                 <div className="bg-[#161B22] rounded-xl p-6 border border-white/8">
                   <h3 className="text-base font-bold text-[#F5EFE3] mb-5 flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-[#D4922A]" />
+                    <KeyRound className="w-4 h-4 text-amber-ink" />
                     Change Admin Password
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1338,9 +1338,9 @@ export default function Admin() {
                           <td className="py-2 px-3 font-mono text-xs text-[rgba(245,239,227,0.70)]">{event.eventType}</td>
                           <td className="py-2 px-3">
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                              event.severity === "critical" ? "bg-red-500/15 text-red-400" :
+                              event.severity === "critical" ? "bg-red-500/15 text-[#A0301F]" :
                               event.severity === "high" ? "bg-orange-100 text-orange-700" :
-                              event.severity === "medium" ? "bg-amber-500/15 text-amber-400" :
+                              event.severity === "medium" ? "bg-amber-500/15 text-amber-ink" :
                               "bg-[#2C3D56] text-[rgba(245,239,227,0.60)]"
                             }`}>
                               {event.severity}

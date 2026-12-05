@@ -123,7 +123,7 @@ export default function SubcontractorsPanel() {
       <section aria-labelledby="subs-roster">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="subs-roster" className="flex items-center gap-2 text-base font-bold text-[var(--foreground)]"><HardHat className="h-5 w-5 text-[#D4922A]" /> Subcontractor roster</h2>
+            <h2 id="subs-roster" className="flex items-center gap-2 text-base font-bold text-[var(--foreground)]"><HardHat className="h-5 w-5 text-amber-ink" /> Subcontractor roster</h2>
             <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Your trusted subs. They never need an account — invite them per job with a private link.</p>
           </div>
           <Button onClick={openAdd}><Plus className="mr-1.5 h-4 w-4" /> Add subcontractor</Button>
@@ -159,7 +159,7 @@ export default function SubcontractorsPanel() {
       <section aria-labelledby="subs-invites">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="subs-invites" className="flex items-center gap-2 text-base font-bold text-[#1A1A1A"><Link2 className="h-5 w-5 text-[#D4922A]" /> Job invitations</h2>
+            <h2 id="subs-invites" className="flex items-center gap-2 text-base font-bold text-[#1A1A1A"><Link2 className="h-5 w-5 text-amber-ink" /> Job invitations</h2>
             <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Each invitation is a private link your sub opens on their phone — no app, no signup. Revoke anytime.</p>
           </div>
           <Button onClick={() => setInviteModal(true)} disabled={activeSubs.length === 0 || (jobs.data ?? []).length === 0}>

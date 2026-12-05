@@ -70,7 +70,7 @@ export default function AdminLogin() {
             className="w-12 h-12 rounded-xl flex items-center justify-center"
             style={{ background: "rgba(212,146,42,0.15)", border: "1px solid rgba(212,146,42,0.3)" }}
           >
-            <Shield className="w-6 h-6 text-[#D4922A]" />
+            <Shield className="w-6 h-6 text-amber-ink" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-white tracking-tight">Admin Access</h1>

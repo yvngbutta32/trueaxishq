@@ -68,8 +68,8 @@ function TestimonialsPanel() {
 
   const statusColors: Record<string, string> = {
     requested: "bg-[#1B2D4F]/10 text-[#1B2D4F]",
-    submitted: "bg-amber-500/15 text-amber-400",
-    approved: "bg-green-500/15 text-green-400",
+    submitted: "bg-amber-500/15 text-amber-ink",
+    approved: "bg-green-500/15 text-green-600",
     rejected: "bg-[var(--muted)] text-[var(--foreground-soft)]",
   };
 
@@ -147,7 +147,7 @@ function TestimonialsPanel() {
                   </div>
                   {t.rating && (
                     <div className="flex gap-0.5 mb-1.5">
-                      {[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${s <= t.rating! ? "fill-[#D4922A] text-[#D4922A]" : "text-[var(--muted-foreground)]"}`} />)}
+                      {[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${s <= t.rating! ? "fill-[#D4922A] text-amber-ink" : "text-[var(--muted-foreground)]"}`} />)}
                     </div>
                   )}
                   {t.body && <p className="text-sm text-[var(--muted-foreground)] line-clamp-3">"{t.body}"</p>}

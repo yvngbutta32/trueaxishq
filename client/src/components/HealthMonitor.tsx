@@ -113,7 +113,7 @@ export function HealthMonitor() {
 
           <button
             onClick={(e) => { e.stopPropagation(); checkHealth(); }}
-            className="mt-3 w-full text-xs text-[#D4922A] hover:text-[#D4911A] transition-colors text-center"
+            className="mt-3 w-full text-xs text-amber-ink hover:text-[#D4911A] transition-colors text-center"
           >
             Refresh status
           </button>

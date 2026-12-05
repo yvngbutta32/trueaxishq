@@ -388,7 +388,7 @@ export default function ClientPortal() {
         {/* Invoices */}
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#D4922A]" />
+            <FileText className="w-4 h-4 text-amber-ink" />
             <h2 className="font-semibold text-gray-900">Invoices</h2>
             <span className="ml-auto text-xs text-gray-600">{invoices.length} total</span>
           </div>
@@ -445,7 +445,7 @@ export default function ClientPortal() {
         {/* Bookings */}
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#D4922A]" />
+            <Calendar className="w-4 h-4 text-amber-ink" />
             <h2 className="font-semibold text-gray-900">Appointments</h2>
             <span className="ml-auto text-xs text-gray-600">{bookings.length} total</span>
           </div>
@@ -524,7 +524,7 @@ export default function ClientPortal() {
         {(jobData?.jobs.length ?? 0) > 0 && (
           <section className="bg-white rounded-xl border border-gray-200 overflow-hidden" aria-labelledby="job-progress-heading">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-              <BriefcaseBusiness className="w-4 h-4 text-[#D4922A]" />
+              <BriefcaseBusiness className="w-4 h-4 text-amber-ink" />
               <div>
                 <h2 id="job-progress-heading" className="font-semibold text-gray-900">Your Work Progress</h2>
                 <p className="mt-0.5 text-xs text-gray-600">Provider-chosen summaries, milestones, updates, and proof of work in one place.</p>
@@ -556,19 +556,19 @@ export default function ClientPortal() {
                     </div>
                     <div className="mt-5 grid gap-4 lg:grid-cols-2">
                       <div className="rounded-lg bg-[#faf8f2] p-4">
-                        <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><ClipboardCheck className="h-3.5 w-3.5 text-[#D4922A]" /> Milestones</span><span className="text-xs font-semibold text-[#8A5E10]">{progress}% complete</span></div><p className="mt-1 text-[11px] leading-4 text-gray-500">Only items your provider has chosen to share appear here.</p>
+                        <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><ClipboardCheck className="h-3.5 w-3.5 text-amber-ink" /> Milestones</span><span className="text-xs font-semibold text-[#8A5E10]">{progress}% complete</span></div><p className="mt-1 text-[11px] leading-4 text-gray-500">Only items your provider has chosen to share appear here.</p>
                         <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e9e5db]"><div className="h-full rounded-full bg-[#D4922A] transition-all" style={{ width: `${progress}%` }} /></div>
                         {job.tasks.length ? <ul className="mt-3 space-y-2">{job.tasks.slice(0, 4).map(task => <li key={task.id} className="flex items-center gap-2 text-xs text-gray-700"><CheckCircle className={`h-3.5 w-3.5 shrink-0 ${task.status === "done" ? "text-emerald-600" : "text-gray-500"}`} /><span className={task.status === "done" ? "line-through text-gray-500" : ""}>{task.title}</span></li>)}</ul> : <p className="mt-3 text-xs text-gray-500">Your provider will add milestones as work is planned.</p>}
                       </div>
                       <div className="rounded-lg border border-gray-100 p-4">
-                        <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><Target className="h-3.5 w-3.5 text-[#D4922A]" /> Latest updates</span>{job.photos.length > 0 && <span className="text-[11px] text-gray-500">{job.photos.length} proof photo{job.photos.length === 1 ? "" : "s"}</span>}</div>
+                        <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><Target className="h-3.5 w-3.5 text-amber-ink" /> Latest updates</span>{job.photos.length > 0 && <span className="text-[11px] text-gray-500">{job.photos.length} proof photo{job.photos.length === 1 ? "" : "s"}</span>}</div>
                         {recentActivity.length ? <div className="mt-3 space-y-3">{recentActivity.map(activity => <div key={activity.id}><p className="text-xs text-gray-700">{activity.message}</p><p className="mt-0.5 text-[11px] text-gray-500">{formatPortalTimestamp(activity.createdAt)}</p></div>)}</div> : <p className="mt-3 text-xs text-gray-500">Your provider will post updates here as the job moves forward.</p>}
                       </div>
                     </div>
                     {job.visits.length > 0 && <div className="mt-4 rounded-lg border border-teal-100 bg-teal-50/60 p-4"><div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-teal-950"><Calendar className="h-3.5 w-3.5 text-teal-700" /> Upcoming service visits</span><span className="text-[11px] text-teal-800">Shared by your provider</span></div><div className="mt-3 space-y-3">{job.visits.map(visit => <div key={visit.id} className="rounded-lg border border-teal-100 bg-white p-3"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-xs font-semibold text-gray-900">{visit.title}</p><p className="mt-0.5 text-xs text-gray-700">{formatPortalTimestamp(visit.scheduledStart)} – {new Date(visit.scheduledEnd).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>{visit.siteLabel && <p className="mt-1 text-xs text-gray-600">Location: {visit.siteLabel}</p>}</div>{statusBadge(visit.status)}</div>{visit.clientUpdate && <p className="mt-2 rounded-md bg-teal-50 px-2.5 py-2 text-xs leading-5 text-teal-950">{visit.clientUpdate}</p>}</div>)}</div><p className="mt-3 text-[11px] leading-4 text-teal-900">Visit sharing shows the planned window and provider-approved update only. It does not show live location, routing, or staff details.</p></div>}
                     {job.approvals.length > 0 && <section className="mt-4 rounded-lg border border-violet-200 bg-violet-50/60 p-4" aria-label="Deliverables needing your review"><div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-violet-950"><ClipboardCheck className="h-3.5 w-3.5 text-violet-700" /> Deliverable review</span><span className="text-[11px] text-violet-800">Shared by your provider</span></div><div className="mt-3 space-y-3">{job.approvals.map(approval => <div key={approval.id} className="rounded-lg border border-violet-100 bg-white p-3"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-gray-900">{approval.title}</p>{approval.description && <p className="mt-1 text-xs leading-5 text-gray-700">{approval.description}</p>}</div>{statusBadge(approval.status)}</div>{approval.status === "pending" ? <div className="mt-3"><label className="text-[11px] font-medium text-gray-700" htmlFor={`approval-note-${approval.id}`}>Optional note for your provider</label><textarea id={`approval-note-${approval.id}`} value={approvalNotes[approval.id] ?? ""} onChange={event => setApprovalNotes(current => ({ ...current, [approval.id]: event.target.value }))} maxLength={2000} rows={2} className="mt-1 w-full rounded-md border border-gray-300 px-2.5 py-2 text-xs text-gray-900 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200" placeholder="Add context or requested changes" /><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => respondToApproval.mutate({ token, approvalId: approval.id, response: "approved", note: approvalNotes[approval.id] || undefined })} disabled={respondToApproval.isPending} className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-60">Approve</button><button type="button" onClick={() => respondToApproval.mutate({ token, approvalId: approval.id, response: "changes_requested", note: approvalNotes[approval.id] || undefined })} disabled={respondToApproval.isPending} className="rounded-md border border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-violet-900 hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 disabled:opacity-60">Request changes</button></div></div> : <div className="mt-3 rounded-md bg-gray-50 px-2.5 py-2 text-xs text-gray-700">{approval.clientResponse ? <>Your note: {approval.clientResponse}</> : <>Your response was recorded {approval.respondedAt ? formatPortalTimestamp(approval.respondedAt) : ""}.</>}</div>}</div>)}</div><p className="mt-3 text-[11px] leading-4 text-violet-900">Only approval requests your provider chooses to share appear here. Internal job planning and staff details remain private.</p></section>}
                     <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[#fffaf0] p-4">
-                      <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><Clock className="h-3.5 w-3.5 text-[#D4922A]" /> Proof-of-work timeline</span><span className="text-[11px] text-gray-500">{proofTimeline.length} event{proofTimeline.length === 1 ? "" : "s"}</span></div>
+                      <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><Clock className="h-3.5 w-3.5 text-amber-ink" /> Proof-of-work timeline</span><span className="text-[11px] text-gray-500">{proofTimeline.length} event{proofTimeline.length === 1 ? "" : "s"}</span></div>
                       {proofTimeline.length ? <ol className="mt-3 space-y-3">{proofTimeline.slice(0, 8).map(item => <li key={item.id} className="flex gap-3"><span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${item.kind === "photo" ? "bg-blue-50 text-blue-600" : item.kind === "milestone" ? "bg-emerald-50 text-emerald-700" : "bg-[#D4922A]/10 text-[#8A5E10]"}`}>{item.kind === "photo" ? <Camera className="h-3 w-3" /> : item.kind === "milestone" ? <CheckCircle className="h-3 w-3" /> : <Target className="h-3 w-3" />}</span><span className="min-w-0"><span className="block text-xs font-semibold text-gray-800">{item.title}</span><span className="mt-0.5 block text-xs text-gray-600">{item.detail}</span><span className="mt-0.5 block text-[11px] text-gray-500">{formatPortalTimestamp(item.occurredAt)}</span></span></li>)}</ol> : <p className="mt-3 text-xs text-gray-500">Your provider will post milestones, updates, and proof here as the job moves forward.</p>}
                     </div>
                     {job.photos.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto pb-1">{job.photos.slice(0, 5).filter(photo => isSafeImageUrl(photo.photoUrl)).map(photo => <img key={photo.id} src={photo.photoUrl} alt={photo.caption || `${photo.photoType} work proof`} className="h-14 w-14 shrink-0 rounded-md object-cover ring-1 ring-gray-200" loading="lazy" />)}</div>}
@@ -594,7 +594,7 @@ export default function ClientPortal() {
             <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
               {/* Header */}
               <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-                <Camera className="w-4 h-4 text-[#D4922A]" />
+                <Camera className="w-4 h-4 text-amber-ink" />
                 <div><h2 className="font-semibold text-gray-900">Job Photos</h2><p className="mt-0.5 text-[11px] leading-4 text-gray-500">Only proof photos your provider has chosen to share appear here.</p></div>
                 <span className="ml-auto text-xs text-gray-500 hidden sm:inline">{allPhotos.length} photo{allPhotos.length !== 1 ? "s" : ""}</span>
                 <input
@@ -628,7 +628,7 @@ export default function ClientPortal() {
                       onClick={() => setPhotoTab(tab.key)}
                       className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-medium transition-colors relative ${
                         photoTab === tab.key
-                          ? "text-[#D4922A] border-b-2 border-[#D4922A] -mb-px"
+                          ? "text-amber-ink border-b-2 border-[#D4922A] -mb-px"
                           : "text-gray-500 hover:text-gray-700"
                       }`}
                     >
@@ -736,7 +736,7 @@ export default function ClientPortal() {
         {/* Secure Portal Messages */}
         <section className="bg-white rounded-xl border border-gray-200 overflow-hidden" aria-labelledby="portal-messages-heading">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-            <MessageCircle className="w-4 h-4 text-[#D4922A]" />
+            <MessageCircle className="w-4 h-4 text-amber-ink" />
             <h2 id="portal-messages-heading" className="font-semibold text-gray-900">Messages</h2>
             <span className="ml-auto text-xs text-gray-500">Private conversation with {providerName}</span>
           </div>
@@ -809,7 +809,7 @@ export default function ClientPortal() {
             <div>
               <p className="font-semibold text-gray-900">{providerName}</p>
               {freelancer?.email && (
-                <a href={`mailto:${freelancer.email}`} className="text-sm text-[#D4922A] hover:underline flex items-center gap-1">
+                <a href={`mailto:${freelancer.email}`} className="text-sm text-amber-ink hover:underline flex items-center gap-1">
                   <Mail className="w-3 h-3" />{freelancer.email}
                 </a>
               )}

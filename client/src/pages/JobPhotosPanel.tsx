@@ -102,7 +102,7 @@ function DropZone({
         }}
       />
       {uploading ? (
-        <div className="flex flex-col items-center gap-2 text-[#D4922A]">
+        <div className="flex flex-col items-center gap-2 text-amber-ink">
           <Loader2 className="w-8 h-8 animate-spin" />
           <p className="text-sm font-medium">Uploading…</p>
         </div>
@@ -110,7 +110,7 @@ function DropZone({
         <div className="flex flex-col items-center gap-2 text-gray-400">
           <Upload className="w-8 h-8" />
           <p className="text-sm font-medium text-gray-300">
-            Drag photos here or <span className="text-[#D4922A] underline">click to browse</span>
+            Drag photos here or <span className="text-amber-ink underline">click to browse</span>
           </p>
           <p className="text-xs text-gray-500">JPEG, PNG, WebP, HEIC — up to 16 MB each</p>
         </div>
@@ -180,7 +180,7 @@ function PhotoCard({
           <div className="flex items-center justify-between">
             <p className="text-xs text-gray-300 truncate flex-1">{photo.lineItemLabel}</p>
             {photo.lineItemAmount && (
-              <span className="text-xs font-semibold text-[#D4922A] ml-2">
+              <span className="text-xs font-semibold text-amber-ink ml-2">
                 ${parseFloat(photo.lineItemAmount).toFixed(2)}
               </span>
             )}
@@ -270,7 +270,7 @@ function PhotoGalleryTab({
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-[#D4922A]" />
+          <Loader2 className="w-6 h-6 animate-spin text-amber-ink" />
         </div>
       ) : photos.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -553,7 +553,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
       {/* Receipt photo grid with AI Scan buttons */}
       {isLoading ? (
         <div className="flex items-center justify-center py-8">
-          <Loader2 className="w-6 h-6 animate-spin text-[#D4922A]" />
+          <Loader2 className="w-6 h-6 animate-spin text-amber-ink" />
         </div>
       ) : receiptPhotos.length > 0 ? (
         <div>
@@ -616,8 +616,8 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
 
           {ocrNote && (
             <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-900/20 border border-amber-700/30">
-              <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-amber-300">{ocrNote}</p>
+              <AlertCircle className="w-4 h-4 text-amber-ink flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-ink">{ocrNote}</p>
             </div>
           )}
 
@@ -664,7 +664,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
                   min="0"
                   step="0.01"
                 />
-                <span className="text-sm font-medium text-[#D4922A] w-16 text-right flex-shrink-0">
+                <span className="text-sm font-medium text-amber-ink w-16 text-right flex-shrink-0">
                   ${(item.qty * item.unitPrice).toFixed(2)}
                 </span>
                 <button
@@ -691,7 +691,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
           <Card className="bg-[#1B2D4F] border-[#243A5E]">
             <CardHeader className="pb-2 pt-4">
               <CardTitle className="text-white text-sm flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-[#D4922A]" />
+                <DollarSign className="w-4 h-4 text-amber-ink" />
                 Contractor Markup
               </CardTitle>
             </CardHeader>
@@ -720,7 +720,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
               </div>
               {markupPercent > 0 && (
                 <p className="text-xs text-gray-400 mt-1">
-                  Markup: <span className="text-[#D4922A] font-medium">+${markupAmount.toFixed(2)}</span>
+                  Markup: <span className="text-amber-ink font-medium">+${markupAmount.toFixed(2)}</span>
                 </p>
               )}
             </CardContent>
@@ -735,7 +735,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
                   <span>${subtotal.toFixed(2)}</span>
                 </div>
                 {markupPercent > 0 && (
-                  <div className="flex justify-between text-[#D4922A]">
+                  <div className="flex justify-between text-amber-ink">
                     <span>Markup ({markupPercent}%)</span>
                     <span>+${markupAmount.toFixed(2)}</span>
                   </div>
@@ -748,7 +748,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
                 )}
                 <div className="border-t border-[#243A5E] pt-2 flex justify-between font-bold text-base">
                   <span className="text-white">Total</span>
-                  <span className="text-[#D4922A] text-xl">${totalWithMarkup.toFixed(2)}</span>
+                  <span className="text-amber-ink text-xl">${totalWithMarkup.toFixed(2)}</span>
                 </div>
               </div>
             </CardContent>
@@ -810,7 +810,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
         <DialogContent className="bg-[#1B2D4F] border-[#243A5E] max-w-md">
           <DialogHeader>
             <DialogTitle className="text-white flex items-center gap-2">
-              <FileText className="w-5 h-5 text-[#D4922A]" />
+              <FileText className="w-5 h-5 text-amber-ink" />
               Add to Invoice
             </DialogTitle>
           </DialogHeader>
@@ -818,7 +818,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
             {/* Summary */}
             <div className="p-3 rounded-lg bg-[#16233c] border border-[#243A5E]">
               <p className="text-xs text-gray-400 mb-1">{finalLineItems.length} line item{finalLineItems.length !== 1 ? "s" : ""} — Total</p>
-              <p className="text-2xl font-bold text-[#D4922A]">${totalWithMarkup.toFixed(2)}</p>
+              <p className="text-2xl font-bold text-amber-ink">${totalWithMarkup.toFixed(2)}</p>
             </div>
 
             {/* Mode toggle */}
@@ -932,7 +932,7 @@ export default function JobPhotosPanel() {
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-[#D4922A]/20 flex items-center justify-center">
-          <Camera className="w-5 h-5 text-[#D4922A]" />
+          <Camera className="w-5 h-5 text-amber-ink" />
         </div>
         <div>
           <h1 className="text-xl font-bold text-white">Job Photos</h1>
@@ -1005,7 +1005,7 @@ export default function JobPhotosPanel() {
 
         <TabsContent value="receipt" className="mt-4">
           <div className="mb-3 p-3 rounded-lg bg-[#D4922A]/10 border border-[#D4922A]/30">
-            <p className="text-xs text-[#D4922A] flex items-center gap-1.5">
+            <p className="text-xs text-amber-ink flex items-center gap-1.5">
               <Receipt className="w-3.5 h-3.5 flex-shrink-0" />
               Upload a receipt photo → click "AI Scan" to extract line items → add your markup % → send straight to an invoice.
             </p>

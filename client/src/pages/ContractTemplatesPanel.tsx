@@ -213,7 +213,7 @@ export default function ContractTemplatesPanel() {
         <div className="bg-white border border-[#D4922A]/30 rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#D4922A]" />
+              <Sparkles className="w-4 h-4 text-amber-ink" />
               <h3 className="font-bold text-[var(--foreground)]">Apply Template: {useTemplate.name}</h3>
             </div>
             <button type="button" aria-label="Close apply template panel" onClick={() => setUseTemplateId(null)} className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)]"><X className="w-4 h-4" /></button>
@@ -278,13 +278,13 @@ export default function ContractTemplatesPanel() {
           {filtered.map(t => (
             <div key={t.id} className="bg-white border border-[var(--border)] rounded-xl flex items-center gap-3 px-4 py-3 hover:border-[var(--border-strong)] transition-all group">
               <div className="w-8 h-8 rounded-lg bg-[#D4922A]/12 flex items-center justify-center flex-shrink-0">
-                <FileSignature className="w-4 h-4 text-[#D4922A]" />
+                <FileSignature className="w-4 h-4 text-amber-ink" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-[var(--foreground)] truncate">{t.name}</span>
                   {t.isBuiltIn && (
-                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-[#D4922A]/30 text-[#D4922A] bg-[#D4922A]/8 flex-shrink-0">
+                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-[#D4922A]/30 text-amber-ink bg-[#D4922A]/8 flex-shrink-0">
                       Built-in
                     </Badge>
                   )}
@@ -309,7 +309,7 @@ export default function ContractTemplatesPanel() {
                 )}
                 <button
                   onClick={() => { setUseTemplateId(t.id); setPreviewId(null); }}
-                  className="px-2.5 py-1 rounded-lg bg-[#D4922A]/15 text-[#D4922A] hover:bg-[#D4922A]/25 text-xs font-semibold transition-colors flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-[#D4922A]/15 text-amber-ink hover:bg-[#D4922A]/25 text-xs font-semibold transition-colors flex items-center gap-1"
                 >
                   <Sparkles className="w-3 h-3" />Use
                 </button>

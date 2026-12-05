@@ -61,7 +61,7 @@ export default function Security() {
           <button onClick={() => navigate("/status")} className="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">System status →</button>
         </div>
 
-        <h1 className="text-2xl font-bold flex items-center gap-2"><Lock className="w-6 h-6 text-[#D4922A]" /> Security</h1>
+        <h1 className="text-2xl font-bold flex items-center gap-2"><Lock className="w-6 h-6 text-amber-ink" /> Security</h1>
         <p className="mt-2 text-sm text-[var(--muted-foreground)]">
           Everything below describes features that are shipped and running — not a roadmap. Field-service software holds your
           clients' addresses, your pricing, and your money; here's exactly how that's protected.
@@ -70,7 +70,7 @@ export default function Security() {
         <div className="mt-6 space-y-4">
           {sections.map(section => (
             <section key={section.title} className="rounded-xl border border-[#EFEEE9] bg-white p-5">
-              <h2 className="text-sm font-bold flex items-center gap-2"><section.icon className="w-4 h-4 text-[#D4922A]" /> {section.title}</h2>
+              <h2 className="text-sm font-bold flex items-center gap-2"><section.icon className="w-4 h-4 text-amber-ink" /> {section.title}</h2>
               <ul className="mt-3 space-y-2">
                 {section.points.map(point => (
                   <li key={point.slice(0, 40)} className="flex gap-2 text-sm text-[#4A4A4A] leading-6">
@@ -86,7 +86,7 @@ export default function Security() {
         <section className="mt-6 rounded-xl border border-[#D4922A]/25 bg-[#fffaf0] p-5">
           <h2 className="text-sm font-bold">Found a vulnerability?</h2>
           <p className="mt-1 text-sm text-[#4A4A4A] leading-6">
-            Email <a href="mailto:security@trueaxishq.com" className="text-[#D4922A] hover:underline">security@trueaxishq.com</a> with
+            Email <a href="mailto:security@trueaxishq.com" className="text-amber-ink hover:underline">security@trueaxishq.com</a> with
             the details. We investigate every credible report and fix confirmed issues fast — disclosures are welcome and appreciated.
           </p>
         </section>

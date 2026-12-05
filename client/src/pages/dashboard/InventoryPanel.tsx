@@ -209,7 +209,7 @@ function PurchaseOrdersTab() {
 
       <div className="space-y-3">
         {orders.isLoading ? <div className="bg-white rounded-xl border border-[var(--border)] p-5"><Skeleton className="h-20" /></div>
-          : orders.data?.length === 0 ? <div className="bg-white rounded-xl border border-[var(--border)] p-6 text-center"><ClipboardList className="mx-auto h-6 w-6 text-[#D4922A]" /><p className="mt-2 text-sm font-medium text-[var(--foreground)]">No purchase orders yet</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">Order stock from suppliers, then receive it into any warehouse or truck in one tap.</p></div>
+          : orders.data?.length === 0 ? <div className="bg-white rounded-xl border border-[var(--border)] p-6 text-center"><ClipboardList className="mx-auto h-6 w-6 text-amber-ink" /><p className="mt-2 text-sm font-medium text-[var(--foreground)]">No purchase orders yet</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">Order stock from suppliers, then receive it into any warehouse or truck in one tap.</p></div>
           : orders.data!.map(order => (
             <div key={order.id} className="bg-white rounded-xl border border-[var(--border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">

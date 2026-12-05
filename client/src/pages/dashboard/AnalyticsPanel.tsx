@@ -56,14 +56,14 @@ function AnalyticsPanel() {
   );
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), icon: DollarSign, color: "#D4922A" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), icon: DollarSign, color: "#8A5E10" },
     { label: "Active Clients", value: String(analytics?.activeClients || 0), icon: Users, color: "#1B2D4F" },
     { label: "Sessions Booked", value: String(analytics?.completedSessions || 0), icon: Calendar, color: "#1E6B45" },
     { label: "Conversion Rate", value: analytics?.totalClients ? `${Math.round((analytics.activeClients / analytics.totalClients) * 100)}%` : "0%", icon: TrendingUp, color: "#C0392B" },
   ];
 
   const pieData = [
-    { name: "Active", value: analytics?.activeClients || 0, color: "#D4922A" },
+    { name: "Active", value: analytics?.activeClients || 0, color: "#8A5E10" },
     { name: "Prospects", value: analytics?.totalClients || 0, color: "#1B2D4F" },
     { name: "Inactive", value: analytics?.activeClients || 0, color: "#E5E7EB" },
   ].filter(d => d.value > 0);
@@ -157,7 +157,7 @@ function AnalyticsPanel() {
                   <div className="flex-1">
                     <div className="flex justify-between mb-1">
                       <span className="text-sm font-medium text-[var(--foreground)]">{s.name}</span>
-                      <span className="text-sm font-bold text-[#D4922A]">{formatCurrency(s.revenue)}</span>
+                      <span className="text-sm font-bold text-amber-ink">{formatCurrency(s.revenue)}</span>
                     </div>
                     <div className="h-1.5 bg-[var(--muted)] rounded-full overflow-hidden">
                       <div className="h-full bg-[#D4922A] rounded-full" style={{ width: `${Math.min((s.revenue / topServices[0].revenue) * 100, 100)}%` }} />
@@ -208,7 +208,7 @@ function AnalyticsPanel() {
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between mb-1">
                       <span className="text-sm font-medium text-[var(--foreground)] truncate">{c.name}</span>
-                      <span className="text-sm font-bold text-[#D4922A] ml-2 flex-shrink-0">{formatCurrency(c.ltv)}</span>
+                      <span className="text-sm font-bold text-amber-ink ml-2 flex-shrink-0">{formatCurrency(c.ltv)}</span>
                     </div>
                     <div className="h-1.5 bg-[var(--muted)] rounded-full overflow-hidden">
                       <div className="h-full rounded-full" style={{ width: `${Math.min((c.ltv / analytics.clientLTV[0].ltv) * 100, 100)}%`, background: i === 0 ? "#D4922A" : "#1B2D4F" }} />

@@ -264,7 +264,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: "Total Hours", value: totalHours + "h", icon: Clock, color: "#1b2d4f" },
-          { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "#D4922A" },
+          { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "#8A5E10" },
           { label: "Sessions Today", value: String(todayCount), icon: Timer, color: "#1E6B45" },
           { label: "Avg Rate/hr", value: avgRate !== null ? formatCurrency(avgRate) : "—", icon: TrendingUp, color: "#C0392B" },
         ].map(c => (
@@ -283,10 +283,10 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       {/* Live Timer */}
       <div className="bg-white rounded-xl p-5 shadow-sm border border-[var(--border)]">
         <h3 className="font-bold text-sm text-[var(--foreground)] mb-4 flex items-center gap-2">
-          <Timer className="w-4 h-4 text-[#D4922A]" />
+          <Timer className="w-4 h-4 text-amber-ink" />
           Live Timer
           {runningEntry && (
-            <span className="ml-2 px-2 py-0.5 bg-green-500/15 text-green-400 text-xs rounded-full font-semibold animate-pulse">
+            <span className="ml-2 px-2 py-0.5 bg-green-500/15 text-green-600 text-xs rounded-full font-semibold animate-pulse">
               Running
             </span>
           )}
@@ -525,7 +525,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
               ) : (
                 <button
                   onClick={() => setSelectedIds(new Set(bulkEligible.map((e) => e.id)))}
-                  className="text-xs text-[#D4922A] hover:text-[#D4922A]/80 transition-colors flex items-center gap-1"
+                  className="text-xs text-amber-ink hover:text-amber-ink/80 transition-colors flex items-center gap-1"
                 >
                   <ListChecks className="w-3.5 h-3.5" />
                   Select all billable
@@ -536,7 +536,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
         </div>
         {isLoading ? (
           <div className="p-8 text-center">
-            <Loader2 className="w-6 h-6 text-[#D4922A] animate-spin mx-auto" />
+            <Loader2 className="w-6 h-6 text-amber-ink animate-spin mx-auto" />
           </div>
         ) : !entries || entries.length === 0 ? (
           <div className="p-10 text-center">
@@ -597,7 +597,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                         {isRunning && <span className="ml-2 text-xs text-green-400 font-medium">● Running</span>}
                       </p>
                       {entry.invoiced && (
-                        <span className="px-1.5 py-0.5 bg-green-500/15 text-green-400 text-[10px] font-semibold rounded-full uppercase tracking-wide flex-shrink-0">
+                        <span className="px-1.5 py-0.5 bg-green-500/15 text-green-600 text-[10px] font-semibold rounded-full uppercase tracking-wide flex-shrink-0">
                           Invoiced
                         </span>
                       )}
@@ -622,7 +622,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                       onClick={() => handleGenerateInvoice(entry.id)}
                       disabled={isThisInvoicing || generateInvoice.isPending || bulkInvoicing}
                       title="Generate invoice from this entry"
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#D4922A]/10 hover:bg-[#D4922A]/20 text-[#D4922A] text-xs font-semibold transition-colors disabled:opacity-50 flex-shrink-0"
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#D4922A]/10 hover:bg-[#D4922A]/20 text-amber-ink text-xs font-semibold transition-colors disabled:opacity-50 flex-shrink-0"
                     >
                       {isThisInvoicing
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -653,7 +653,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       {/* Invoice generation hint */}
       {bulkEligible.length > 0 && selectedIds.size === 0 && (
         <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] text-center pb-2">
-          Click <span className="font-semibold text-[#D4922A]">Invoice</span> on a single entry, or select multiple entries to create a consolidated invoice.
+          Click <span className="font-semibold text-amber-ink">Invoice</span> on a single entry, or select multiple entries to create a consolidated invoice.
         </p>
       )}
     </div>
