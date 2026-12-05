@@ -4484,38 +4484,31 @@ Only include actions when you have actually generated a complete draft. For gene
         const origin = getTrustedPaymentReturnOrigin(requestedOrigin);
         if (!origin) throw new TRPCError({ code: "BAD_REQUEST", message: "Use an official TrueAxis HQ origin to generate a client portal link." });
 
-        // Check for existing valid token (not expired)
-        const [existing] = await db.select().from(clientPortalTokens)
-          .where(and(
-            eq(clientPortalTokens.userId, ctx.user.id),
-            eq(clientPortalTokens.clientId, input.clientId)
-          )).limit(1);
-
         const crypto = await import("crypto");
         const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-        const isExpired = existing?.expiresAt && new Date() > existing.expiresAt;
-        const isStale = existing?.createdAt && (Date.now() - new Date(existing.createdAt).getTime() > ninetyDaysMs);
-
-        if (existing && !existing.revoked && !isExpired && !isStale) {
-          return { token: existing.token, url: `${origin}/portal/${existing.token}` };
-        }
-
-        // Create (or rotate) token — delete old one if present
-        if (existing) {
-          await db.delete(clientPortalTokens).where(and(
-            eq(clientPortalTokens.id, existing.id),
-            eq(clientPortalTokens.userId, ctx.user.id),
-          ));
-        }
-        const token = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + ninetyDaysMs);
-        await db.insert(clientPortalTokens).values({
-          userId: ctx.user.id,
-          clientId: input.clientId,
-          token,
-          expiresAt,
+        const tokenResult = await db.transaction(async (tx) => {
+          const lockName = `trueaxis:portal:${ctx.user.id}:${input.clientId}`;
+          await tx.execute(sql`SELECT GET_LOCK(${lockName}, 5)`);
+          try {
+            const [existing] = await tx.select().from(clientPortalTokens)
+              .where(and(eq(clientPortalTokens.userId, ctx.user.id), eq(clientPortalTokens.clientId, input.clientId))).limit(1);
+            const isExpired = existing?.expiresAt && new Date() > existing.expiresAt;
+            const isStale = existing?.createdAt && (Date.now() - new Date(existing.createdAt).getTime() > ninetyDaysMs);
+            if (existing && !existing.revoked && !isExpired && !isStale) return existing.token;
+            const token = crypto.randomBytes(32).toString("hex");
+            const expiresAt = new Date(Date.now() + ninetyDaysMs);
+            if (existing) {
+              await tx.update(clientPortalTokens).set({ token, expiresAt, revoked: false, revokedAt: null, createdAt: new Date() })
+                .where(and(eq(clientPortalTokens.id, existing.id), eq(clientPortalTokens.userId, ctx.user.id)));
+            } else {
+              await tx.insert(clientPortalTokens).values({ userId: ctx.user.id, clientId: input.clientId, token, expiresAt });
+            }
+            return token;
+          } finally {
+            await tx.execute(sql`SELECT RELEASE_LOCK(${lockName})`);
+          }
         });
-        return { token, url: `${origin}/portal/${token}` };
+        return { token: tokenResult, url: `${origin}/portal/${tokenResult}` };
       }),
 
     revokeToken: protectedProcedure

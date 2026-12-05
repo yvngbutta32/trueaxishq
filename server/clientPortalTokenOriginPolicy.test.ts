@@ -12,7 +12,8 @@ describe("client portal token URL origin policy", () => {
     expect(section).toContain("const requestedOrigin = input.origin || ctx.req.headers.origin || process.env.SITE_ORIGIN || \"https://trueaxishq.com\"");
     expect(section).toContain("const origin = getTrustedPaymentReturnOrigin(requestedOrigin)");
     expect(section).toContain("Use an official TrueAxis HQ origin to generate a client portal link.");
-    expect(section).toContain("url: `${origin}/portal/${existing.token}`");
+    expect(section).toContain("const lockName = `trueaxis:portal:${ctx.user.id}:${input.clientId}`");
+    expect(section).toContain("url: `${origin}/portal/${tokenResult}`");
     expect(section).not.toContain('const origin = input.origin || ctx.req.headers.origin || ""');
   });
 });
