@@ -97,10 +97,34 @@ function getStripe(): Stripe {
   return _stripe;
 }
 
+/**
+ * AI failures are a dependency condition, never an internal crash.
+ * Unconfigured endpoint/key  -> PRECONDITION_FAILED (412): the owner has to act.
+ * Unreachable / timed-out    -> SERVICE_UNAVAILABLE  (503): transient, retryable.
+ * Anything else unexpected   -> SERVICE_UNAVAILABLE with a neutral message.
+ * This keeps ops metrics honest (no phantom 500s) and gives the UI a message a
+ * human can act on instead of "something went wrong".
+ */
+function aiFailure(e: unknown, feature: string): TRPCError {
+  const raw = e instanceof Error ? e.message : String(e ?? "");
+  const notConfigured = /not configured|LLM endpoint|LLM API key/i.test(raw);
+  if (notConfigured) {
+    return new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `AI ${feature} is not configured on this deployment yet. Add an AI provider key in settings to enable it.`,
+    });
+  }
+  return new TRPCError({
+    code: "SERVICE_UNAVAILABLE",
+    message: `AI ${feature} is temporarily unavailable. Please try again in a moment.`,
+  });
+}
+
 // ─── Safe DB helper ───────────────────────────────────────────────────────────
 async function requireDb() {
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database temporarily unavailable. Please try again." });
+
   return db;
 }
 
@@ -3205,7 +3229,7 @@ Only include actions when you have actually generated a complete draft. For gene
             ],
           }), LLM_TIMEOUT_MS, "ai.chat");
         } catch (_) {
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "AI service temporarily unavailable. Please try again in a moment." });
+          throw aiFailure(_, "assistant");
         }
         const rawContent = result.choices[0]?.message?.content;
         const rawStr = typeof rawContent === "string" ? rawContent : Array.isArray(rawContent) ? rawContent.map((c: unknown) => (c as {text?: string}).text ?? "").join("") : null;
@@ -3312,7 +3336,7 @@ Only include actions when you have actually generated a complete draft. For gene
             response_format: { type: "json_schema", json_schema: { name: "schedule_suggestions", strict: true, schema: { type: "object", properties: { suggestions: { type: "array", items: { type: "object", properties: { date: { type: "string" }, time: { type: "string" }, reason: { type: "string" } }, required: ["date", "time", "reason"], additionalProperties: false } } }, required: ["suggestions"], additionalProperties: false } } },
           }), LLM_TIMEOUT_MS, "ai.smartSchedule");
         } catch (_) {
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "AI scheduling temporarily unavailable." });
+          throw aiFailure(_, "scheduling suggestions");
         }
         const raw = result.choices[0]?.message?.content;
         try {
@@ -3340,7 +3364,7 @@ Only include actions when you have actually generated a complete draft. For gene
             response_format: { type: "json_schema", json_schema: { name: "invoice_category", strict: true, schema: { type: "object", properties: { category: { type: "string" }, confidence: { type: "number" }, tags: { type: "array", items: { type: "string" } } }, required: ["category", "confidence", "tags"], additionalProperties: false } } },
           }), LLM_TIMEOUT_MS, "ai.categorizeInvoice");
         } catch (_) {
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "AI categorization temporarily unavailable." });
+          throw aiFailure(_, "categorization");
         }
         const raw = result.choices[0]?.message?.content;
         try {
@@ -8889,7 +8913,9 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!photo || photo.photoType !== "receipt" || !isOwnerPhotoKeyForType(photo.photoKey, ctx.user.id, "receipt")) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Receipt photo not found." });
         }
-        const response = await invokeLLM({
+        let response: Awaited<ReturnType<typeof invokeLLM>>;
+        try {
+          response = await invokeLLM({
           messages: [
             {
               role: "system",
@@ -8942,7 +8968,10 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
               },
             },
           },
-        });
+          });
+        } catch (e) {
+          throw aiFailure(e, "receipt scanning");
+        }
         const content = (response as any).choices?.[0]?.message?.content ?? "{}";
         try {
           const parsed = JSON.parse(typeof content === "string" ? content : JSON.stringify(content));
