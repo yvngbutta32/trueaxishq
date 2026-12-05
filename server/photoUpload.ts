@@ -78,6 +78,9 @@ photoUploadRouter.post(
   "/api/photos/upload",
   upload.single("file"),
   asyncRoute(async (req: Request, res: Response) => {
+    let publicSession: { id: number; userId: number } | null = null;
+    let slotReserved = false;
+    let publicRateLimitKey: string | null = null;
     try {
       if (!req.file) {
         res.status(400).json({ error: "No file uploaded." });
@@ -107,8 +110,6 @@ photoUploadRouter.post(
       const allowedOwnerTypes = new Set(["estimate", "wip", "finished", "receipt"]);
       let photoType = userId ? (allowedOwnerTypes.has(requestedType) ? requestedType : "wip") : "estimate";
       let folderSuffix = userId ? "owner" : "client";
-      let publicSession: { id: number; userId: number } | null = null;
-
       if (!userId) {
         const db = await getDb();
         if (!db) {
@@ -145,6 +146,7 @@ photoUploadRouter.post(
           return;
         }
 
+        publicRateLimitKey = `${getClientIp(req)}:${userId}`;
         if (!allowPublicUpload(getClientIp(req), userId)) {
           res.status(429).json({ error: "Too many photo uploads. Please wait and try again." });
           return;
@@ -165,6 +167,7 @@ photoUploadRouter.post(
             res.status(403).json({ error: "This photo-upload session has expired or reached its limit." });
             return;
           }
+          slotReserved = true;
         }
 
         // Never permit public visitors to select an internal photo category.
@@ -196,6 +199,22 @@ photoUploadRouter.post(
         sizeBytes: req.file.size,
       });
     } catch (err: unknown) {
+      if (slotReserved && publicSession) {
+        try {
+          const db = await getDb();
+          if (db) {
+            await db.update(publicPhotoUploadSessions)
+              .set({ uploadCount: sql`GREATEST(${publicPhotoUploadSessions.uploadCount} - 1, 0)` })
+              .where(and(eq(publicPhotoUploadSessions.id, publicSession.id), sql`${publicPhotoUploadSessions.uploadCount} > 0`));
+          }
+        } catch (rollbackError) {
+          console.error("[PhotoUpload] Failed to release reserved upload slot:", rollbackError);
+        }
+      }
+      if (publicRateLimitKey) {
+        const window = publicUploadWindows.get(publicRateLimitKey);
+        if (window && window.count > 0) window.count--;
+      }
       const msg = safeErrorMessage(err, "Photo upload failed.");
       console.error("[PhotoUpload] POST:", err);
       res.status(500).json({ error: msg });
