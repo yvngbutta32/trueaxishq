@@ -68,7 +68,6 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
                   onMouseEnter={() => prefetchPanel(item.panel)}
                   onFocus={() => prefetchPanel(item.panel)}
                   aria-current={active === item.panel ? "page" : undefined}
-                  aria-label={item.label}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all relative ${
                     active === item.panel
                       ? "bg-[#D4922A]/20 text-white border-l-2 border-[#D4922A] pl-[10px] font-semibold"
@@ -78,7 +77,7 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
                   <item.icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                   {!collapsed && <span>{item.label}</span>}
                   {!collapsed && item.badge && active !== item.panel && (
-                    <span className="ml-auto text-[9px] font-bold bg-[#D4922A]/25 text-amber-soft px-1.5 py-0.5 rounded-full">{item.badge}</span>
+                    <span aria-hidden="true" className="ml-auto text-[9px] font-bold bg-[#D4922A]/25 text-amber-soft px-1.5 py-0.5 rounded-full">{item.badge}</span>
                   )}
                   {!collapsed && active === item.panel && <ChevronRight className="w-3 h-3 ml-auto" aria-hidden="true" />}
                 </button>

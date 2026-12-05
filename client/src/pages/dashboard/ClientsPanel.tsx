@@ -430,10 +430,6 @@ function ClientsPanel() {
             key={c.id}
             className="flex sm:grid sm:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors items-center cursor-pointer"
             onClick={() => setSelectedId(c.id)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => e.key === "Enter" && setSelectedId(c.id)}
-            aria-label={`View ${c.name}'s profile`}
           >
             <div className="col-span-2 flex items-center gap-3 min-w-0 flex-1 sm:flex-none">
               <div className="relative flex-shrink-0">

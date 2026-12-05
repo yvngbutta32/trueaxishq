@@ -1032,8 +1032,8 @@ function SettingsPanel() {
           </div>
           <div className="flex gap-2 mb-2">
             <input value={newService} onChange={e => setNewService(e.target.value)} placeholder="Type a custom service..." className="form-input-light" autoComplete="off" enterKeyHint="done" onKeyDown={e => { if (e.key === "Enter" && newService.trim()) { setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: newService.trim(), durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] })); setNewService(""); } }} />
-            <Button size="sm" variant="outline" onClick={() => { if (newService.trim()) { setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: newService.trim(), durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] })); setNewService(""); } }}>
-              <Plus className="w-4 h-4" />
+            <Button size="sm" variant="outline" aria-label="Add custom service" onClick={() => { if (newService.trim()) { setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: newService.trim(), durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] })); setNewService(""); } }}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
           <button

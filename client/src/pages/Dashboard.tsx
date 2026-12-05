@@ -472,7 +472,7 @@ export default function Dashboard() {
             <button
               onClick={() => navigate("/")}
               className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] transition-all"
-              aria-label="Go to homepage"
+              aria-label="Home"
               title="Homepage"
             >
               <Home className="w-4 h-4" aria-hidden="true" />
@@ -482,12 +482,11 @@ export default function Dashboard() {
             <button
               onClick={() => setGlobalSearchOpen(true)}
               className="hidden md:flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-white hover:bg-[var(--background)] hover:border-[var(--border-strong)] transition-all group"
-              aria-label="Search everything (Cmd+K)"
               title="Search (Cmd+K)"
             >
               <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] transition-colors" aria-hidden="true" />
               <span className="text-sm text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] transition-colors w-32 text-left">Search everything…</span>
-              <kbd className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[10px] text-[var(--muted-foreground)] font-mono">
+              <kbd aria-hidden="true" className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[10px] text-[var(--muted-foreground)] font-mono">
                 <span className="text-[11px]">&#8984;</span>K
               </kbd>
             </button>
