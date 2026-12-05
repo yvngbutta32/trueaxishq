@@ -2652,6 +2652,11 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
         // Conflict detection
         const conflict = await db.select().from(bookings)
           .where(and(
@@ -7701,6 +7706,11 @@ Only include actions when you have actually generated a complete draft. For gene
       }))
       .mutation(async ({ input, ctx }) => {
         const db = await requireDb();
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
         const crypto = await import("crypto");
         const token = crypto.randomBytes(32).toString("hex");
         const lineItems = normalizeProposalLineItems(input.lineItems);
