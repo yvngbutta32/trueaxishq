@@ -26,20 +26,20 @@ function nextRetryTime(attemptCount: number): Date | null {
 }
 
 function serializeRecoveryEnvelope(event: Stripe.Event): string {
-  const serialized = JSON.stringify({ id: event.id, type: event.type, data: { object: event.data.object } });
+  const serialized = JSON.stringify({ id: event.id, type: event.type, account: event.account ?? null, data: { object: event.data.object } });
   if (Buffer.byteLength(serialized, "utf8") > MAX_EVENT_BYTES) {
     throw new Error("Stripe event exceeds the bounded recovery envelope limit.");
   }
   return serialized;
 }
 
-function parseRecoveryEnvelope(ciphertext: string): { eventType: string; data: Stripe.Event["data"]["object"] } {
+function parseRecoveryEnvelope(ciphertext: string): { eventType: string; accountId: string | null; data: Stripe.Event["data"]["object"] } {
   const decrypted = decryptWebhookSecret(ciphertext);
-  const parsed = JSON.parse(decrypted) as { type?: unknown; data?: { object?: unknown } };
+  const parsed = JSON.parse(decrypted) as { type?: unknown; account?: unknown; data?: { object?: unknown } };
   if (!parsed || typeof parsed.type !== "string" || !parsed.data || typeof parsed.data.object !== "object" || parsed.data.object === null) {
     throw new Error("Stored Stripe event recovery envelope is invalid.");
   }
-  return { eventType: parsed.type, data: parsed.data.object as Stripe.Event["data"]["object"] };
+  return { eventType: parsed.type, accountId: typeof parsed.account === "string" ? parsed.account : null, data: parsed.data.object as Stripe.Event["data"]["object"] };
 }
 
 async function processStoredStripeEvent(eventId: string): Promise<"processed" | "skipped" | "retryable" | "terminal"> {
@@ -59,7 +59,7 @@ async function processStoredStripeEvent(eventId: string): Promise<"processed" | 
 
   try {
     const envelope = parseRecoveryEnvelope(event.payloadCiphertext);
-    await processEvent(envelope.eventType, envelope.data);
+    await processEvent(envelope.eventType, envelope.data, envelope.accountId);
     await db.update(stripeWebhookEvents).set({
       status: "processed",
       attemptCount: event.attemptCount + 1,
@@ -114,7 +114,7 @@ export function canAcceptUnsignedStripeEvent(environment = process.env.NODE_ENV)
 }
 
 // ─── Core event processor ─────────────────────────────────────────────────────
-async function processEvent(eventType: string, data: Stripe.Event["data"]["object"]) {
+async function processEvent(eventType: string, data: Stripe.Event["data"]["object"], accountId: string | null = null) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable — will retry");
 
@@ -137,16 +137,32 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
       const invoiceIdMeta = session.metadata?.invoice_id;
       const bookingIdMeta = session.metadata?.booking_id;
 
+      // Client-money Checkout sessions must represent a successfully paid
+      // session. A completed session can still be unpaid for asynchronous
+      // payment methods and must never settle an invoice or deposit early.
+      if ((invoiceIdMeta || bookingIdMeta) && session.payment_status !== "paid") {
+        console.warn(`[Webhook] Checkout ${session.id} is completed but payment_status=${session.payment_status}; settlement deferred.`);
+        break;
+      }
+
       // ── Booking deposit: mark the deposit paid on this booking only ──────
       if (bookingIdMeta && !subscriptionId) {
         const bookingIdNum = parseInt(bookingIdMeta, 10);
         if (!isNaN(bookingIdNum)) {
           const { bookings } = await import("../drizzle/schema");
-          const [existingBooking] = await db.select({ id: bookings.id, depositStatus: bookings.depositStatus })
+          const [existingBooking] = await db.select({ id: bookings.id, userId: bookings.userId, depositStatus: bookings.depositStatus, depositAmountCents: bookings.depositAmountCents })
             .from(bookings).where(eq(bookings.id, bookingIdNum)).limit(1);
           if (!existingBooking || existingBooking.depositStatus === "paid") {
             console.log(`[Webhook] Booking ${bookingIdNum} deposit already paid or not found — skipping`);
             break;
+          }
+          if (!accountId) throw new Error("Connected account is required for booking deposit settlement.");
+          const [account] = await db.select({ id: stripeAccounts.id }).from(stripeAccounts)
+            .where(and(eq(stripeAccounts.userId, existingBooking.userId), eq(stripeAccounts.stripeAccountId, accountId))).limit(1);
+          if (!account) throw new Error("Stripe connected account does not own this booking.");
+          const expectedDeposit = Number(session.metadata?.deposit_amount_cents ?? existingBooking.depositAmountCents ?? 0);
+          if (session.amount_total !== null && expectedDeposit > 0 && session.amount_total !== expectedDeposit) {
+            throw new Error("Stripe deposit amount does not match the booking.");
           }
           await db.update(bookings).set({
             depositStatus: "paid",
@@ -167,11 +183,19 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
         const invIdNum = parseInt(invoiceIdMeta, 10);
         if (!isNaN(invIdNum)) {
           // Verify invoice exists and is not already paid before marking paid
-          const [existingInv] = await db.select({ id: invoices.id, status: invoices.status })
+          const [existingInv] = await db.select({ id: invoices.id, userId: invoices.userId, amount: invoices.amount, status: invoices.status })
             .from(invoices).where(eq(invoices.id, invIdNum)).limit(1);
           if (!existingInv || existingInv.status === "paid") {
             console.log(`[Webhook] Invoice ${invIdNum} already paid or not found — skipping`);
             break;
+          }
+          if (!accountId) throw new Error("Connected account is required for invoice settlement.");
+          const [account] = await db.select({ id: stripeAccounts.id }).from(stripeAccounts)
+            .where(and(eq(stripeAccounts.userId, existingInv.userId), eq(stripeAccounts.stripeAccountId, accountId))).limit(1);
+          if (!account) throw new Error("Stripe connected account does not own this invoice.");
+          const expectedAmount = Math.round(Number(existingInv.amount) * 100);
+          if (session.amount_total !== null && session.amount_total !== expectedAmount) {
+            throw new Error("Stripe invoice amount does not match the invoice.");
           }
           await db.update(invoices).set({
             status: "paid",
