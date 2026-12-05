@@ -548,8 +548,8 @@ export default function ClientPortal() {
                       <div className="text-left sm:text-right shrink-0">
                         <p className="text-xs text-gray-500">Target completion</p>
                         <p className="mt-0.5 text-sm font-medium text-gray-800">{job.targetDate ? formatBookingDate(job.targetDate) : "To be confirmed"}</p>
-                        {job.proposal && ["sent", "viewed"].includes(job.proposal.status) && job.proposal.token && (
-                          <a href={`/proposal/${job.proposal.token}`} className="mt-2 inline-flex rounded-lg bg-[#1C2333] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2c3d56] focus:outline-none focus:ring-2 focus:ring-[#D4922A] focus:ring-offset-2">Review & approve</a>
+                        {job.proposal && ["sent", "viewed"].includes(job.proposal.status) && (
+                          <p className="mt-2 text-xs font-semibold text-[#8A5E10]">Proposal awaiting your review</p>
                         )}
                         {job.proposal?.status === "signed" && <p className="mt-2 text-xs font-semibold text-emerald-700">Proposal approved</p>}
                       </div>
