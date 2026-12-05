@@ -36,6 +36,14 @@ export const avatarUploadRouter = Router();
 avatarUploadRouter.post(
   "/api/upload/avatar",
   upload.single("avatar"),
+  (err: unknown, _req: Request, res: Response, next: Function) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({ error: "Avatar must be 5 MB or smaller." });
+      return;
+    }
+    res.status(400).json({ error: err instanceof Error ? err.message : "Invalid avatar upload." });
+  },
   asyncRoute(async (req: Request, res: Response) => {
     try {
       // Auth

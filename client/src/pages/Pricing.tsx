@@ -113,7 +113,7 @@ export default function Pricing() {
               role="switch"
               aria-checked={annual}
               aria-label="Annual billing"
-              className="relative w-12 h-6 rounded-full transition-colors focus:outline-none"
+              className="relative w-12 h-6 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8A5E10] focus-visible:ring-offset-2"
               style={{ background: annual ? "#D4922A" : "color-mix(in oklab, var(--foreground) 12%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 12%, transparent)" }}
             >
               <div className="absolute top-0.5 w-5 h-5 rounded-full shadow transition-transform" style={{ background: "var(--card)", transform: annual ? "translateX(1.5rem)" : "translateX(0.125rem)" }} />
@@ -127,15 +127,15 @@ export default function Pricing() {
       </section>
 
       {/* Pricing clarity banner */}
-      <div className="py-2.5 text-center text-xs font-semibold" style={{ background: "rgba(212,146,42,0.12)", borderTop: "1px solid rgba(212,146,42,0.20)", borderBottom: "1px solid rgba(212,146,42,0.20)", color: "#8A5E10" }}>
-        <span className="inline-flex items-center gap-2">
+      <div className="relative z-10 px-4 py-2.5 text-center text-xs font-semibold leading-5" style={{ background: "rgba(212,146,42,0.12)", borderTop: "1px solid rgba(212,146,42,0.20)", borderBottom: "1px solid rgba(212,146,42,0.20)", color: "#8A5E10" }}>
+        <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-2">
           <Shield className="w-3.5 h-3.5" />
           Review plan capabilities before creating your workspace
         </span>
       </div>
 
       {/* Plans */}
-      <section className="pb-20 px-4">
+      <section className="pt-8 pb-20 px-4">
         <div className="container">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
             {plans.map((plan) => (
@@ -305,15 +305,18 @@ export default function Pricing() {
             {faqs.map((faq, i) => (
               <div key={i} className="rounded-xl overflow-hidden" style={{ border: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}>
                 <button
+                  id={`faq-trigger-${i}`}
                   className="w-full text-left px-5 py-4 flex items-center justify-between text-sm font-semibold"
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                  aria-expanded={openFaq === i}
+                  aria-controls={`faq-panel-${i}`}
                   style={{ background: openFaq === i ? "rgba(212,146,42,0.04)" : "var(--card)", color: "var(--foreground)", border: "none", minHeight: "auto" }}
                 >
                   {faq.q}
                   <span className="text-lg transition-transform" style={{ color: "#8A5E10", transform: openFaq === i ? "rotate(45deg)" : "none", display: "inline-block" }}>+</span>
                 </button>
                 {openFaq === i && (
-                  <div className="px-5 pb-4 text-sm leading-relaxed" style={{ background: "rgba(212,146,42,0.02)", borderTop: "1px solid rgba(212,146,42,0.08)", color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
+                  <div id={`faq-panel-${i}`} role="region" aria-labelledby={`faq-trigger-${i}`} className="px-5 pb-4 text-sm leading-relaxed" style={{ background: "rgba(212,146,42,0.02)", borderTop: "1px solid rgba(212,146,42,0.08)", color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
                     {faq.a}
                   </div>
                 )}
