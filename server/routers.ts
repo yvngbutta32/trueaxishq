@@ -2559,9 +2559,10 @@ export const appRouter = router({
         // Generate a secure token for the pay link
         const crypto = await import("crypto");
         const token = crypto.randomBytes(32).toString("hex");
+        const payLinkExpiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
         // Build the pay URL (uses the existing portal payment flow)
         const payUrl = `/pay/${token}`;
-        await db.update(invoices).set({ payLinkToken: token, updatedAt: new Date() })
+        await db.update(invoices).set({ payLinkToken: token, payLinkExpiresAt, payLinkRevoked: false, paymentAttemptCount: 0, activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null, updatedAt: new Date() })
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
         return { token, payUrl, invoiceId: input.id };
       }),
@@ -2580,12 +2581,15 @@ export const appRouter = router({
           status: invoices.status,
           dueDate: invoices.dueDate,
           notes: invoices.notes,
+          payLinkExpiresAt: invoices.payLinkExpiresAt,
+          payLinkRevoked: invoices.payLinkRevoked,
           bookingUsername: users.bookingUsername,
         }).from(invoices)
           .leftJoin(users, eq(users.id, invoices.userId))
           .where(eq(invoices.payLinkToken, input.token)).limit(1);
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
-        const { bookingUsername, ...publicInvoice } = row;
+        if (row.payLinkRevoked || (row.payLinkExpiresAt && new Date() > row.payLinkExpiresAt)) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
+        const { bookingUsername, payLinkExpiresAt, payLinkRevoked, ...publicInvoice } = row;
         const bookingUrl = bookingUsername ? `/book/${bookingUsername}` : null;
         if (row.status === "paid") return { invoice: publicInvoice, alreadyPaid: true, bookingUrl };
         return { invoice: publicInvoice, alreadyPaid: false, bookingUrl };
@@ -2598,27 +2602,60 @@ export const appRouter = router({
         if (!returnOrigin) throw new TRPCError({ code: "BAD_REQUEST", message: "Use the official TrueAxis HQ payment link to continue." });
         const [inv] = await db.select().from(invoices).where(eq(invoices.payLinkToken, input.token)).limit(1);
         if (!inv) throw new TRPCError({ code: "NOT_FOUND" });
+        if (inv.payLinkRevoked || (inv.payLinkExpiresAt && new Date() > inv.payLinkExpiresAt)) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
         if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
+        if (inv.activeStripeCheckoutUrl) return { checkoutUrl: inv.activeStripeCheckoutUrl };
         const amountCents = Math.round(parseFloat(String(inv.amount)) * 100);
         if (amountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
-                const stripeAccountId = await requireClientPaymentsAccount(inv.userId); // client money -> freelancer's own connected Stripe account
-        const stripe = getStripe();
-        const session = await createSessionWithMethodFallback(stripe, {
-          payment_method_types: checkoutPaymentMethodTypes("payment", (inv as any).currency?.toLowerCase() ?? "usd"),
-          line_items: [{
-            price_data: {
-              currency: (inv as any).currency?.toLowerCase() ?? "usd",
-              product_data: { name: `Invoice ${inv.invoiceNumber} — ${inv.clientName}` },
-              unit_amount: amountCents,
-            },
-            quantity: 1,
-          }],
-          mode: "payment",
-          success_url: `${returnOrigin}/pay/${input.token}?payment_returned=1`,
-          cancel_url: `${returnOrigin}/pay/${input.token}`,
-          metadata: { invoice_id: String(inv.id), payLinkToken: input.token },
-        }, { stripeAccount: stripeAccountId });
-        return { checkoutUrl: session.url };
+        const pendingSessionMarker = `pending_${randomBytes(16).toString("hex")}`;
+        const claimed = await db.update(invoices).set({
+          paymentAttemptCount: sql`${invoices.paymentAttemptCount} + 1`,
+          activeStripeCheckoutSessionId: pendingSessionMarker,
+        }).where(and(
+          eq(invoices.id, inv.id),
+          ne(invoices.status, "paid"),
+          isNull(invoices.activeStripeCheckoutSessionId),
+          eq(invoices.payLinkRevoked, false),
+          or(isNull(invoices.payLinkExpiresAt), gt(invoices.payLinkExpiresAt, new Date())),
+        ));
+        if (!claimed[0].affectedRows) {
+          const [current] = await db.select({ status: invoices.status, checkoutUrl: invoices.activeStripeCheckoutUrl }).from(invoices).where(eq(invoices.id, inv.id)).limit(1);
+          if (current?.checkoutUrl) return { checkoutUrl: current.checkoutUrl };
+          if (current?.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
+          throw new TRPCError({ code: "CONFLICT", message: "A payment session is already being created. Please try again." });
+        }
+        try {
+          const stripeAccountId = await requireClientPaymentsAccount(inv.userId); // client money -> freelancer's own connected Stripe account
+          const stripe = getStripe();
+          const session = await createSessionWithMethodFallback(stripe, {
+            payment_method_types: checkoutPaymentMethodTypes("payment", (inv as any).currency?.toLowerCase() ?? "usd"),
+            line_items: [{
+              price_data: {
+                currency: (inv as any).currency?.toLowerCase() ?? "usd",
+                product_data: { name: `Invoice ${inv.invoiceNumber} — ${inv.clientName}` },
+                unit_amount: amountCents,
+              },
+              quantity: 1,
+            }],
+            mode: "payment",
+            success_url: `${returnOrigin}/pay/${input.token}?payment_returned=1`,
+            cancel_url: `${returnOrigin}/pay/${input.token}`,
+            metadata: { invoice_id: String(inv.id), payLinkToken: input.token },
+          }, { stripeAccount: stripeAccountId });
+          if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+          await db.update(invoices).set({
+            activeStripeCheckoutSessionId: session.id,
+            activeStripeCheckoutUrl: session.url,
+          }).where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, pendingSessionMarker)));
+          return { checkoutUrl: session.url };
+        } catch (error) {
+          await db.update(invoices).set({
+            paymentAttemptCount: sql`GREATEST(${invoices.paymentAttemptCount} - 1, 0)`,
+            activeStripeCheckoutSessionId: null,
+            activeStripeCheckoutUrl: null,
+          }).where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, pendingSessionMarker), ne(invoices.status, "paid")));
+          throw error;
+        }
       }),
   }),
   // ── Bookings ──────────────────────────────────────────────────────────────

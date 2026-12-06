@@ -200,6 +200,8 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
           await db.update(invoices).set({
             status: "paid",
             paidAt: new Date(),
+            activeStripeCheckoutSessionId: null,
+            activeStripeCheckoutUrl: null,
             updatedAt: new Date(),
           }).where(eq(invoices.id, invIdNum));
           notifyOwner({
