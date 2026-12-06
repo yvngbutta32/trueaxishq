@@ -29,6 +29,7 @@ function makeDb(opts: {
   proposalUpdates: Array<Record<string, any>>;
 }) {
   const db: any = {
+    transaction: async (callback: (tx: any) => Promise<unknown>) => callback(db),
     select: (fields?: Record<string, any>) => ({
       from: (table: any) => ({
         where: (_clause: unknown) => ({
