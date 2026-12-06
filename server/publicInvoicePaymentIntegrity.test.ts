@@ -38,4 +38,26 @@ describe("public invoice payment integrity", () => {
     expect(portal).toContain("payment_returned");
     expect(portal).not.toContain("Payment successful! Your invoice has been marked as paid.");
   });
+
+  it("hardens the public payment-link lifecycle against reuse and stale sessions", () => {
+    const router = source("server/routers.ts");
+    const tokenQuery = router.slice(router.indexOf("payByToken: publicProcedure"), router.indexOf("createStripePaymentForToken: publicProcedure"));
+    const checkout = router.slice(router.indexOf("createStripePaymentForToken: publicProcedure"), router.indexOf("// ── Bookings"));
+    const webhook = source("server/stripeWebhook.ts");
+    const migration = source("drizzle/0092_invoice_payment_link_lifecycle.sql");
+
+    expect(tokenQuery).toContain("row.payLinkRevoked");
+    expect(tokenQuery).toContain("row.payLinkExpiresAt");
+    expect(tokenQuery).not.toContain("paymentAttemptCount");
+    expect(checkout).toContain("inv.activeStripeCheckoutUrl");
+    expect(checkout).toContain("pendingSessionMarker");
+    expect(checkout).toContain("paymentAttemptCount: sql");
+    expect(checkout).toContain("GREATEST");
+    expect(checkout).toContain("activeStripeCheckoutSessionId: null");
+    expect(webhook).toContain("activeStripeCheckoutSessionId: null");
+    expect(webhook).toContain("activeStripeCheckoutUrl: null");
+    expect(migration).toContain("payLinkExpiresAt");
+    expect(migration).toContain("paymentAttemptCount");
+    expect(migration).toContain("activeStripeCheckoutSessionId");
+  });
 });

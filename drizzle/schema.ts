@@ -277,6 +277,11 @@ export const invoices = mysqlTable("invoices", {
   lineItems: text("lineItems"), // JSON: [{description, qty, unitPrice}]
   paidAt: timestamp("paidAt"),
   payLinkToken: varchar("payLinkToken", { length: 64 }),
+  payLinkExpiresAt: timestamp("payLinkExpiresAt"),
+  payLinkRevoked: boolean("payLinkRevoked").default(false).notNull(),
+  paymentAttemptCount: int("paymentAttemptCount").default(0).notNull(),
+  activeStripeCheckoutSessionId: varchar("activeStripeCheckoutSessionId", { length: 128 }),
+  activeStripeCheckoutUrl: text("activeStripeCheckoutUrl"),
   stripePaymentLinkUrl: text("stripePaymentLinkUrl"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

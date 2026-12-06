@@ -638,6 +638,13 @@
       "when": 1793098651368,
       "tag": "0091_webhook_more_app_events",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1793100000000,
+      "tag": "0092_invoice_payment_link_lifecycle",
+      "breakpoints": true
     }
   ]
 }
