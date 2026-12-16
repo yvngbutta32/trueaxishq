@@ -266,6 +266,7 @@
   --color-amber-ink:   #8A5E10;
   --color-amber-soft:  #E8A840;
   --color-ink-muted:   #6B6B6B;
+  --input-placeholder: #7A7771;
   --brand-amber:       #D4922A;
   --brand-amber-light: #E8A840;
   --brand-amber-dark:  #8A5E10;
@@ -335,6 +336,7 @@
    WCAG AA+; amber lightened one step so CTAs carry on dark. */
 .dark {
   color-scheme: dark;
+  --color-amber-ink:          #E8A840;
   --background:              oklch(0.185 0.006 85);  /* warm charcoal #24231F */
   --foreground:              oklch(0.93 0.004 85);   /* warm off-white #EAE8E3 */
   --foreground-soft:         oklch(0.80 0.004 85);   /* body text */
@@ -348,6 +350,7 @@
   --secondary-foreground:    oklch(0.93 0.004 85);
   --muted:                   oklch(0.28 0.005 85);
   --muted-foreground:        oklch(0.66 0.006 85);  /* AA on dark surfaces */
+  --input-placeholder:       oklch(0.68 0.006 85);
   --accent:                  oklch(0.30 0.03 65);   /* amber tint on dark */
   --accent-foreground:       oklch(0.93 0.004 85);
   --destructive:             oklch(0.62 0.19 25);
@@ -1077,7 +1080,7 @@
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
-  .form-input::placeholder { color: #9CA3AF; }
+  .form-input::placeholder { color: var(--input-placeholder); }
   .form-input:focus {
     border-color: #D4922A;
     box-shadow: 0 0 0 3px rgba(212,146,42,0.12);
@@ -1125,7 +1128,7 @@
   @media (max-width: 767px) {
     .form-input-light { font-size: 16px !important; }
   }
-  .form-input-light::placeholder { color: #9CA3AF; }
+  .form-input-light::placeholder { color: var(--input-placeholder); }
   .form-input-light:focus {
     border-color: #D4922A;
     box-shadow: 0 0 0 3px rgba(212,146,42,0.12);

@@ -112,7 +112,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex" style={{ background: "#F2F0EC" }}>
+    <div className="min-h-screen flex" style={{ background: "var(--background)" }}>
       {/* Left panel — branding & features */}
       <div
         className="hidden lg:flex flex-col justify-between w-[45%] p-12 relative overflow-hidden"
@@ -139,7 +139,7 @@ export default function Login() {
               style={{ color: "var(--foreground)" }}
             >
               Your business,<br />
-              <span style={{ color: "#8A5E10" }}>moving with clarity.</span>
+              <span style={{ color: "var(--color-amber-ink)" }}>moving with clarity.</span>
             </h2>
             <p className="text-base leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
               Keep client details, appointments, invoices, job progress, and follow-ups together.
@@ -153,7 +153,7 @@ export default function Login() {
                   className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
                   style={{ background: "rgba(212,146,42,0.12)" }}
                 >
-                  <Icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
+                  <Icon className="w-4 h-4" style={{ color: "var(--color-amber-ink)" }} />
                 </div>
                 <span className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
                   {text}
@@ -172,7 +172,7 @@ export default function Login() {
             <div className="mt-3 flex items-center gap-2">
               <div
                 className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                style={{ background: "#D4922A", color: "#161B22" }}
+                style={{ background: "var(--primary)", color: "var(--primary-foreground)" }}
               >
                 ✓
               </div>
@@ -224,7 +224,7 @@ export default function Login() {
                 onClick={() => setMode("password")}
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
                 style={mode === "password"
-                  ? { background: "var(--foreground)", color: "#F2F0EC", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }
+                  ? { background: "var(--foreground)", color: "var(--background)", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }
                   : { background: "none", color: "color-mix(in oklab, var(--foreground) 65%, transparent)", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }}
               >
                 Password
@@ -236,7 +236,7 @@ export default function Login() {
                 onClick={() => { setMode("sms"); setSmsCodeSent(false); setSmsCode(""); setSmsNeedsTwoFactor(false); }}
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
                 style={mode === "sms"
-                  ? { background: "var(--foreground)", color: "#F2F0EC", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }
+                  ? { background: "var(--foreground)", color: "var(--background)", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }
                   : { background: "none", color: "color-mix(in oklab, var(--foreground) 65%, transparent)", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }}
               >
                 Text me a code
@@ -273,7 +273,7 @@ export default function Login() {
                   type="button"
                   onClick={() => { setSmsCodeSent(false); setSmsCode(""); }}
                   className="mt-1.5 text-xs font-medium"
-                  style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+                  style={{ color: "var(--color-amber-ink)", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
                 >
                   Use a different number
                 </button>
@@ -310,7 +310,7 @@ export default function Login() {
                     onClick={() => smsRequestMutation.mutate({ phone: phone.trim() })}
                     disabled={smsRequestMutation.isPending}
                     className="font-medium"
-                    style={{ color: "#8A5E10", background: "none", border: "none", cursor: smsRequestMutation.isPending ? "not-allowed" : "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+                    style={{ color: "var(--color-amber-ink)", background: "none", border: "none", cursor: smsRequestMutation.isPending ? "not-allowed" : "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
                   >
                     Resend
                   </button>
@@ -350,8 +350,8 @@ export default function Login() {
               disabled={smsVerifyMutation.isPending || smsRequestMutation.isPending || (smsCodeSent && !/^\d{6}$/.test(smsCode))}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
-                background: "linear-gradient(135deg, #D4922A, #e1c07e)",
-                color: "#161B22", fontSize: "0.9375rem",
+                background: "linear-gradient(135deg, var(--primary), var(--brand-amber-light))",
+                color: "var(--primary-foreground)", fontSize: "0.9375rem",
                 border: "none",
                 cursor: "pointer",
               }}
@@ -404,7 +404,7 @@ export default function Login() {
                   type="button"
                   onClick={() => navigate("/forgot-password")}
                   className="text-xs font-medium transition-colors hover:opacity-80"
-                  style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
+                  style={{ color: "var(--color-amber-ink)", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
                 >
                   Forgot password?
                 </button>
@@ -468,8 +468,8 @@ export default function Login() {
               disabled={loginMutation.isPending}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
-                background: "linear-gradient(135deg, #D4922A, #e1c07e)",
-                color: "#161B22", fontSize: "0.9375rem",
+                background: "linear-gradient(135deg, var(--primary), var(--brand-amber-light))",
+                color: "var(--primary-foreground)", fontSize: "0.9375rem",
                 border: "none",
                 cursor: loginMutation.isPending ? "not-allowed" : "pointer",
               }}
@@ -490,7 +490,7 @@ export default function Login() {
             <button
               onClick={() => navigate("/register")}
               className="font-semibold transition-colors hover:opacity-80"
-              style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
+              style={{ color: "var(--color-amber-ink)", background: "none", border: "none", cursor: "pointer", padding: "0.5rem 0.25rem", minHeight: "auto", minWidth: "auto" }}
             >
               Request an invite
             </button>

@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2, KeyRound, CheckCircle, Users, Star, Lock } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 
 
@@ -74,7 +75,7 @@ export default function Register() {
   const passwordMismatch = confirmPassword.length > 0 && confirmPassword !== password;
 
   return (
-    <div className="min-h-screen flex" style={{ background: "#F2F0EC" }}>
+    <div className="min-h-screen flex" style={{ background: "var(--background)" }}>
       {/* Left panel — branding & perks */}
       <div
         className="hidden lg:flex flex-col justify-between w-[45%] p-12 relative overflow-hidden"
@@ -101,7 +102,7 @@ export default function Register() {
               style={{ color: "var(--foreground)" }}
             >
               Create your<br />
-              <span style={{ color: "#8A5E10" }}>TrueAxis HQ workspace.</span>
+              <span style={{ color: "var(--color-amber-ink)" }}>TrueAxis HQ workspace.</span>
             </h2>
             <p className="text-base leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
               A simple place to keep your freelance business moving.
@@ -115,7 +116,7 @@ export default function Register() {
                   className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
                   style={{ background: "rgba(212,146,42,0.12)" }}
                 >
-                  <Icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
+                  <Icon className="w-4 h-4" style={{ color: "var(--color-amber-ink)" }} />
                 </div>
                 <span className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
                   {text}
@@ -165,7 +166,7 @@ export default function Register() {
                 className="flex items-center gap-1.5 text-sm font-semibold mb-1.5"
                 style={{ color: "color-mix(in oklab, var(--foreground) 85%, transparent)" }}
               >
-                <KeyRound size={13} style={{ color: "#8A5E10" }} />
+                <KeyRound size={13} style={{ color: "var(--color-amber-ink)" }} />
                 Invite Code
               </label>
               <input
@@ -292,8 +293,8 @@ export default function Register() {
               disabled={isSubmitDisabled}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-2"
               style={{
-                background: "linear-gradient(135deg, #D4922A, #e1c07e)",
-                color: "#161B22", fontSize: "0.9375rem",
+                background: "linear-gradient(135deg, var(--primary), var(--brand-amber-light))",
+                color: "var(--primary-foreground)", fontSize: "0.9375rem",
                 border: "none",
                 cursor: isSubmitDisabled ? "not-allowed" : "pointer",
               }}
@@ -311,7 +312,7 @@ export default function Register() {
             <button
               onClick={() => navigate("/login")}
               className="font-semibold transition-colors hover:opacity-80"
-              style={{ color: "#8A5E10", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
+              style={{ color: "var(--color-amber-ink)", background: "none", border: "none", cursor: "pointer", padding: 0, minHeight: "auto", minWidth: "auto" }}
             >
               Sign in
             </button>
@@ -326,6 +327,9 @@ export default function Register() {
               ← Back to homepage
             </button>
           </div>
+        </div>
+        <div className="flex justify-center mt-6">
+          <ThemeToggle compact />
         </div>
       </div>
     </div>
