@@ -18,13 +18,14 @@ export function CustomerTwilioCard() {
     onSuccess: () => { void utils.sms.status.invalidate(); toast.info("Your BYO Twilio connection was removed."); },
     onError: e => toast.error(e.message),
   });
+  const validate = trpc.sms.validateTwilio.useMutation({ onSuccess: result => toast.success(`Twilio connection verified${result.accountName ? ` for ${result.accountName}` : ""}.`), onError: e => toast.error(e.message) });
   const enablePrepaid = trpc.sms.enablePrepaid.useMutation({ onSuccess: () => { void utils.sms.status.invalidate(); toast.success("Prepaid communications enabled."); }, onError: e => toast.error(e.message) });
   const connected = data?.customer.connected;
   return <section className="rounded-lg border border-[#1B2D4F]/15 bg-[#F8FBFB] p-4">
     <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-[#175537]" /><div className="flex-1">
       <h2 className="text-sm font-bold text-[var(--foreground)]">Use your own Twilio account</h2>
       <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">Connect an existing Twilio account for business SMS. Twilio bills your business directly; TrueAxis does not include provider-paid messages.</p>
-      {connected ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"><p className="text-xs text-[var(--foreground)]">Connected: {data.customer.accountSid} · {data.customer.fromNumber}</p><Button size="sm" variant="outline" onClick={() => disconnect.mutate()} disabled={disconnect.isPending} className="border-rose-200 text-rose-700">Disconnect</Button></div> : <div className="mt-3 grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-3">
+      {connected ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"><p className="text-xs text-[var(--foreground)]">Connected: {data.customer.accountSid} · {data.customer.fromNumber}</p><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => validate.mutate()} disabled={validate.isPending}>Validate</Button><Button size="sm" variant="outline" onClick={() => disconnect.mutate()} disabled={disconnect.isPending} className="border-rose-200 text-rose-700">Disconnect</Button></div></div> : <div className="mt-3 grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-3">
         <input aria-label="Twilio Account SID" value={accountSid} onChange={e => setAccountSid(e.target.value)} placeholder="Account SID (AC...)" className="rounded-lg border px-2 py-2 text-xs" />
         <input aria-label="Twilio Auth Token" type="password" value={authToken} onChange={e => setAuthToken(e.target.value)} placeholder="Auth token" className="rounded-lg border px-2 py-2 text-xs" />
         <input aria-label="Twilio from number" value={fromNumber} onChange={e => setFromNumber(e.target.value)} placeholder="From number (+1...)" className="rounded-lg border px-2 py-2 text-xs" />

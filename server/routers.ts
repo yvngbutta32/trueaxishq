@@ -42,7 +42,7 @@ import { PLANS, PLAN_LIST, type PlanId } from "./products";
 import { withTimeout } from "./utils";
 import { sendSms, normalizePhoneToE164, getSmsDeliveryStatus, wasSmsAcceptedByConfiguredTwilio } from "./_core/sms";
 import { sendMeteredSms, getSmsAllowanceOverview } from "./_core/smsMeter";
-import { customerTwilioStatus, disconnectCustomerTwilio, saveCustomerTwilioCredentials } from "./_core/customerTwilio";
+import { customerTwilioStatus, disconnectCustomerTwilio, saveCustomerTwilioCredentials, validateCustomerTwilio } from "./_core/customerTwilio";
 import { allowSmsLoginRequest, generateSmsLoginCode, hashSmsLoginCode, verifySmsLoginCodeHash, SMS_LOGIN_CODE_TTL_MS, SMS_LOGIN_MAX_ATTEMPTS } from "./_core/smsLogin";
 import { sendReviewRequest, validateReviewSiteUrl, reviewLogWithClientNames, REVIEW_REQUEST_COOLDOWN_DAYS } from "./_core/reviewRequests";
 import { sendEmail, forgotPasswordEmail, invoiceReminderEmail, bookingConfirmationEmail, invoicePaidEmail, followUpEmail, testimonialRequestEmail, monthlyReportEmail, bookingCancelConfirmEmail, newClientWelcomeEmail, intakeAutoReplyEmail, getEmailDeliveryStatus, wasAcceptedByConfiguredSmtp } from "./_core/email";
@@ -10355,6 +10355,13 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       const db = await requireDb();
       await disconnectCustomerTwilio(db, ctx.user.id);
       return customerTwilioStatus(db, ctx.user.id);
+    }),
+
+    validateTwilio: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      const result = await validateCustomerTwilio(db, ctx.user.id);
+      if (!result.valid) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
     }),
 
     enablePrepaid: protectedProcedure.mutation(async ({ ctx }) => {
