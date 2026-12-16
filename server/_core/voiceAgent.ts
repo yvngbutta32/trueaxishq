@@ -276,8 +276,8 @@ export function computeTwilioSignature(authToken: string, url: string, params: R
   return createHmac("sha1", authToken).update(Buffer.from(data, "utf-8")).digest("base64");
 }
 
-export function validateTwilioSignature(url: string, params: Record<string, string>, signature: string | null): boolean {
-  const token = ENV.twilioAuthToken;
+export function validateTwilioSignature(url: string, params: Record<string, string>, signature: string | null, authToken = ENV.twilioAuthToken): boolean {
+  const token = authToken;
   if (!token || !signature) return false;
   const expected = Buffer.from(computeTwilioSignature(token, url, params));
   const received = Buffer.from(signature);

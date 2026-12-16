@@ -6,7 +6,9 @@
 import { Router, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { getDb } from "./db";
-import { users, voiceCalls, voiceSettings, voiceLines, leads, auditLogs } from "../drizzle/schema";
+import { users, voiceCalls, voiceSettings, voiceLines, leads, auditLogs, communicationWallets } from "../drizzle/schema";
+import { ENV } from "./_core/env";
+import { getCustomerTwilioCredentials } from "./_core/customerTwilio";
 import { getPlanTier } from "./_core/entitlements";
 import { getActiveLine, monthlyMinutesUsed } from "./_core/voiceLines";
 import { voiceLineMinutesFor } from "../shared/plans";
@@ -100,10 +102,21 @@ function wantsAi(ctx: NonNullable<Awaited<ReturnType<typeof loadOwnerContext>>>)
 }
 
 // Every entry point: validate the Twilio signature first, fail closed.
-const gate = (req: Request, res: Response): Body | null => {
+const gate = async (req: Request, res: Response): Promise<Body | null> => {
   const body = asBody(req);
   const url = `${baseUrl(req)}${req.originalUrl}`;
-  if (!validateTwilioSignature(url, body, req.get("x-twilio-signature") ?? null)) {
+  const owner = await loadOwnerContext(req.query.u);
+  if (!owner) {
+    res.status(403).type("text/plain").send("Forbidden: unknown voice destination.");
+    return null;
+  }
+  const [wallet] = await owner.db.select({ fundingMode: communicationWallets.fundingMode })
+    .from(communicationWallets).where(eq(communicationWallets.userId, owner.userId)).limit(1);
+  const tenantCredentials = wallet?.fundingMode === "byo_twilio"
+    ? await getCustomerTwilioCredentials(owner.db, owner.userId)
+    : null;
+  const token = wallet?.fundingMode === "byo_twilio" ? tenantCredentials?.authToken : ENV.twilioAuthToken;
+  if (!token || !validateTwilioSignature(url, body, req.get("x-twilio-signature") ?? null, token)) {
     res.status(403).type("text/plain").send("Forbidden: invalid or missing Twilio signature.");
     return null;
   }
@@ -112,7 +125,7 @@ const gate = (req: Request, res: Response): Body | null => {
 
 // POST /api/voice/answer?u=<userId> — first TwiML for an inbound call.
 voiceApiRouter.post("/answer", withGracefulVoice(async (req: Request, res: Response) => {
-  const body = gate(req, res);
+  const body = await gate(req, res);
   if (!body) return;
   let ctx;
   try { ctx = await loadOwnerContext(req.query.u); } catch { return gracefulFailure(res); }
@@ -163,7 +176,7 @@ voiceApiRouter.post("/answer", withGracefulVoice(async (req: Request, res: Respo
 
 // POST /api/voice/gather?u=<userId> — one conversational turn.
 voiceApiRouter.post("/gather", withGracefulVoice(async (req: Request, res: Response) => {
-  const body = gate(req, res);
+  const body = await gate(req, res);
   if (!body) return;
   let ctx;
   try { ctx = await loadOwnerContext(req.query.u); } catch { return gracefulFailure(res); }
@@ -301,7 +314,7 @@ voiceApiRouter.post("/gather", withGracefulVoice(async (req: Request, res: Respo
 // replays the greeting in the new language. Zero stays reserved for the
 // human transfer here too — the universal rule holds everywhere.
 voiceApiRouter.post("/language", withGracefulVoice(async (req: Request, res: Response) => {
-  const body = gate(req, res);
+  const body = await gate(req, res);
   if (!body) return;
   let ctx;
   try { ctx = await loadOwnerContext(req.query.u); } catch { return gracefulFailure(res); }
@@ -352,7 +365,7 @@ voiceApiRouter.post("/language", withGracefulVoice(async (req: Request, res: Res
 // POST /api/voice/dial-end — the human transfer ended (answered or not).
 // Twilio requires TwiML here; we log the outcome and close the call cleanly.
 voiceApiRouter.post("/dial-end", withGracefulVoice(async (req: Request, res: Response) => {
-  const body = gate(req, res);
+  const body = await gate(req, res);
   if (!body) return;
   const sid = (body.CallSid ?? "").slice(0, 64);
   try {
@@ -375,7 +388,7 @@ voiceApiRouter.post("/dial-end", withGracefulVoice(async (req: Request, res: Res
 
 // POST /api/voice/completed — status callback / voicemail recording landed.
 voiceApiRouter.post("/completed", withGracefulVoice(async (req: Request, res: Response) => {
-  const body = gate(req, res);
+  const body = await gate(req, res);
   if (!body) return;
   const sid = (body.CallSid ?? "").slice(0, 64);
   try {
