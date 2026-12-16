@@ -703,6 +703,10 @@ const voiceRouter = router({
         ? { greeting: settings.greeting, businessInfo: settings.businessInfo, agentMode: settings.agentMode, voicemailEnabled: Boolean(settings.voicemailEnabled), transferNumber: settings.transferNumber, language: normalizeVoiceLanguage(settings.language) }
         : { greeting: VOICE_DEFAULT_GREETINGS.en, businessInfo: "", agentMode: "voicemail", voicemailEnabled: true, transferNumber: "", language: "en" },
       totalCalls: recent.length,
+      byoWebhook: {
+        answer: `${ENV.siteOrigin}/api/voice/answer?u=${ctx.user.id}`,
+        fallback: `${ENV.siteOrigin}/api/voice/completed?u=${ctx.user.id}&mode=voicemail`,
+      },
     };
   }),
 

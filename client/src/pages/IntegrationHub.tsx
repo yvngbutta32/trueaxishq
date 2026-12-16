@@ -121,6 +121,12 @@ function VoiceReceptionistCard() {
               : "Needs Twilio env vars before calls can be answered."}
             {voiceState ? ` ${voiceState.totalCalls} call${voiceState.totalCalls === 1 ? "" : "s"} answered so far.` : ""}
           </p>
+          {voiceState?.byoWebhook && <div className="mt-3 rounded-lg border border-[#1B2D4F]/15 bg-white p-3">
+            <p className="text-xs font-bold text-[var(--foreground)]">Connect an existing Twilio number</p>
+            <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">In Twilio Console → Phone Numbers → your number → Voice configuration, set the incoming call webhook to this URL using HTTP POST. Twilio bills your account directly.</p>
+            <div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 truncate rounded bg-[var(--background)] px-2 py-1.5 text-[10px] text-[var(--foreground)]">{voiceState.byoWebhook.answer}</code><Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(voiceState.byoWebhook.answer); toast.success("Voice webhook URL copied."); }}>Copy</Button></div>
+            <p className="mt-2 text-[11px] text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">Fallback URL: <code>{voiceState.byoWebhook.fallback}</code></p>
+          </div>}
           {calls.data && calls.data.length > 0 && <ul className="mt-2 space-y-1">{calls.data.slice(0, 5).map(c => <li key={c.id} className="text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">{new Date(c.startedAt).toLocaleString()} &middot; {c.fromNumber || "unknown"} &middot; {c.outcome}</li>)}</ul>}
           <div className="mt-3 rounded-lg border border-[#D4922A]/25 bg-white p-3">
             <h3 className="text-xs font-bold uppercase tracking-wide text-[#8a5e10]">Your business line</h3>
