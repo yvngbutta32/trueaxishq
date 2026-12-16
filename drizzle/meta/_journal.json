@@ -645,6 +645,13 @@
       "when": 1793100000000,
       "tag": "0092_invoice_payment_link_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797451872790,
+      "tag": "0093_communication_wallets",
+      "breakpoints": true
     }
   ]
 }

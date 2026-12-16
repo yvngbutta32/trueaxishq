@@ -54,7 +54,7 @@ describe("Public review-site request engine (the traction flywheel)", () => {
   it("records EVERY outcome — sent, failed, and skipped — into the honest log", () => {
     expect(coreSource).toContain("record(detailFor(");
     expect(coreSource).toContain('detailFor("skipped", "email", "No reachable channel');
-    expect(coreSource).toContain("Monthly SMS allowance is used up");
+    expect(coreSource).toContain("SMS is not included in the TrueAxis plan");
   });
 
   it("scopes settings and sends to the signed-in company only", () => {
@@ -80,7 +80,7 @@ describe("Public review-site request engine (the traction flywheel)", () => {
     expect(jobsSource).toContain('["review requests", runReviewRequestSweep]');
   });
 
-  it("meters SMS sends against the plan allowance (no free-billing leak)", () => {
+  it("gates SMS sends through the customer-funding safety meter", () => {
     expect(coreSource).toContain("getSmsAllowanceOverview");
     expect(coreSource).toContain("overFairUse");
   });

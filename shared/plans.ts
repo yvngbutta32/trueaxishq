@@ -5,9 +5,8 @@
  * pricing page, so marketing can never drift from what we charge.
  *
  * Pricing strategy (owner-set, Oct 2026): maximize revenue while staying fair.
- * - Starter $49/mo: priced at the Jobber/HousecallPro entry band, but includes
- *   flagship features they gate higher (live tracking, client portal, CSV export,
- *   bundled SMS + voice minutes).
+ * - Starter $49/mo: priced at the Jobber/HousecallPro entry band, with the
+ *   operating features included in the plan; paid communications are separate.
  * - Pro $129/mo: HCP Essentials' price point with their MAX-tier feature set —
  *   2-way texting and AI voice cost $249-348+ elsewhere; we bundle both.
  * - Agency $299/mo: matches HCP MAX with white-label + sub-accounts on top;
@@ -41,8 +40,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "Smart scheduling",
       "Automated invoicing",
       "Automated email follow-ups",
-      "500 bundled SMS/month",
-      "300 bundled voice minutes/month",
+      "SMS & voice: connect your own provider or prepay usage",
       "Live 'on my way' client tracking",
       "Client portal",
       "Analytics dashboard",
@@ -64,11 +62,11 @@ export const PLANS: Record<PlanId, Plan> = {
       "Price book + custom report builder",
       "Zero-install subcontractor jobs",
       "Outbound webhooks + public REST API",
-      "AI voice receptionist (1,000 bundled minutes/month)",
+      "AI voice receptionist with customer-funded communications",
       "Client Pulse AI™ relationship insights",
       "Full analytics + insights",
       "Automated invoicing + reminders",
-      "2,000 bundled SMS/month",
+      "Customer-funded SMS usage",
       "Priority support",
     ],
     highlighted: true,
@@ -83,9 +81,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "Everything in Pro, plus:",
       "White-label booking pages",
       "Up to 10 managed client workspaces (sub-accounts)",
-      "5,000 bundled SMS/month",
-      "2,500 bundled voice minutes/month",
-      "Highest fair-use allowances",
+      "Customer-funded SMS and voice usage",
       "Highest-priority support",
     ],
     highlighted: false,
@@ -94,26 +90,21 @@ export const PLANS: Record<PlanId, Plan> = {
 
 export const PLAN_LIST = Object.values(PLANS);
 
-// ── Included business lines (managed voice) ─────────────────────────────
-// Minutes on a platform-purchased line are paid by the operator, bundled into
-// the subscription price — clients never open a Twilio account. Fair-use
-// caps keep a single account from costing more than its plan is worth.
-// Free plan: no managed line (bring-your-own-number webhook path still works).
+// ── Provider-funded communications ────────────────────────────────────────
+// No platform-managed voice minutes are included in any plan. A customer must
+// connect their own provider or prepay TrueAxis-managed usage before delivery.
 export const VOICE_LINE_MINUTES: Record<string, number> = {
   free: 0,
-  starter: 300,
-  pro: 1000,
-  agency: 2500,
+  starter: 0,
+  pro: 0,
+  agency: 0,
 };
 
 // ── Agency sub-accounts (managed client workspaces) ───────────────────────
 // The Agency tier is the only plan that can create sub-accounts. Each
-// sub-account is a full workspace (Pro feature set) for one of the
-// operator's crews, locations, or managed client businesses. The cap bounds
-// the platform's worst-case bundled usage: 10 Pro workspaces max out at
-// 20,000 SMS (~$80/mo at $0.004/segment) + 10,000 voice minutes (~$181/mo
-// at $0.0181/min) = ~$261/mo against the $299 price — real usage is far
-// lower, so the tier stays profitable by construction.
+// sub-account is a full workspace (Pro feature set) for one of the operator's
+// crews, locations, or managed client businesses. Communications remain
+// customer-funded per workspace and are never absorbed by this tier.
 export const SUB_ACCOUNT_LIMITS: Record<string, number> = {
   free: 0,
   starter: 0,
@@ -131,19 +122,14 @@ export function voiceLineMinutesFor(planId: string | null | undefined): number {
   return VOICE_LINE_MINUTES[key] ?? 0;
 }
 
-// ── Bundled SMS (platform-sent client notifications) ────────────────────
-// Every SMS the platform delivers on the operator's Twilio account costs
-// real money (~$0.008 base + ~$0.004 carrier surcharge per segment in the
-// US). Like voice minutes, SMS is bundled into the plan under a fair-use
-// cap. SMS and voice are SEPARATE buckets by design — a voice minute costs
-// ~10x one SMS segment, so pooling them invites margin collapse.
-// Free plan: a small transactional allowance (one-way notifications stay
-// working; volume texting is a paid feature).
+// ── SMS allowance ─────────────────────────────────────────────────────────
+// Zero by design: TrueAxis never absorbs provider costs for a subscription.
+// Customer-owned Twilio or prepaid managed usage is required for delivery.
 export const SMS_INCLUDED_MONTHLY: Record<string, number> = {
-  free: 50,
-  starter: 500,
-  pro: 2000,
-  agency: 5000,
+  free: 0,
+  starter: 0,
+  pro: 0,
+  agency: 0,
 };
 
 export function smsIncludedFor(planId: string | null | undefined): number {

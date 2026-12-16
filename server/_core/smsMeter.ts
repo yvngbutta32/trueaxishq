@@ -1,10 +1,8 @@
-/* Bundled SMS fair-use metering.
+/* SMS delivery safety gate.
  *
- * Platform-delivered SMS lands on the operator's Twilio account, so every
- * send is real spend (~$0.008 base + ~$0.004 US carrier surcharge per
- * segment). shared/plans.ts bundles an SMS allowance into each plan;
- * this module counts sends per calendar month and refuses honestly once
- * the allowance is used up — mirroring _core/voiceLines.ts for voice.
+ * Platform-delivered SMS creates real provider spend. No SMS is included in a
+ * TrueAxis plan; this module therefore defaults to a zero allowance and
+ * refuses managed sends until customer-funded or BYO-Twilio routing is used.
  *
  * What is metered: every platform-sent SMS with a paying-account cost —
  * booking confirmations, reminders, check-ins, subcontractor invites,
@@ -23,7 +21,7 @@ import { smsIncludedFor } from "../../shared/plans";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-const FREE_ALLOWANCE = 50; // matches SMS_INCLUDED_MONTHLY.free
+const FREE_ALLOWANCE = 0;
 
 export type SmsSendKind = "booking" | "reminder" | "checkin" | "invite" | "review" | "test" | "other";
 
@@ -33,7 +31,7 @@ export interface MeteredSmsResult extends SmsResult {
   smsUsed: number;
 }
 
-/** SMS delivered against this account's allowance in the current calendar month. */
+/** SMS delivered against the account's zero-by-default included allowance. */
 export async function monthlySmsUsed(db: Db, userId: number): Promise<number> {
   const monthStart = new Date();
   monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
@@ -54,7 +52,7 @@ export async function getSmsAllowanceOverview(db: Db, userId: number, planId: st
   };
 }
 
-/** Pure allowance decision, unit-tested in isolation. */
+/** Pure safety decision; included usage is intentionally zero. */
 export function decideSmsAllowance(used: number, included: number): { allowed: boolean } {
   return { allowed: used < included };
 }
@@ -62,12 +60,12 @@ export function decideSmsAllowance(used: number, included: number): { allowed: b
 export function smsUpgradeMessage(included: number): string {
   const shown = included.toLocaleString("en-US");
   if (included <= FREE_ALLOWANCE) {
-    return `Your plan's monthly SMS allowance (${shown} messages) is used up. Upgrade in Settings → Billing — Starter includes 500 SMS/month — and texting resumes immediately.`;
+    return `SMS is not included in your TrueAxis plan. Connect your own Twilio account or add prepaid communications credit in Settings → Billing before sending.`;
   }
-  return `Your plan's monthly SMS allowance (${shown} messages) is used up for this month. Upgrade in Settings → Billing for a higher allowance; sends resume at the start of next month.`;
+  return `SMS is not included in your TrueAxis plan. Connect your own Twilio account or add prepaid communications credit in Settings → Billing before sending.`;
 }
 
-/** Sends one platform-billed SMS against the account's bundled allowance.
+/** Sends one SMS only when the configured funding path authorizes it.
  *  Never throws on refusal — callers treat success=false like any other
  *  delivery failure (honest smsDelivered flags), which is exactly how the
  *  rest of the app already degrades. */

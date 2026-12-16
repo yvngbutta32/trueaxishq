@@ -27,19 +27,16 @@ describe("tier truth-in-advertising (price cards match shipped reality)", () => 
     expect(planUnlocksProFeature("pro", "liveTracking")).toBe(true);
   });
 
-  it("bundled allowances on the cards match the enforced code constants", () => {
-    expect(starterCard).toContain("500 bundled SMS");
-    expect(SMS_INCLUDED_MONTHLY.starter).toBe(500);
-    expect(proCard).toContain("2,000 bundled SMS");
-    expect(SMS_INCLUDED_MONTHLY.pro).toBe(2000);
-    expect(agencyCard).toContain("5,000 bundled SMS");
-    expect(SMS_INCLUDED_MONTHLY.agency).toBe(5000);
-    expect(starterCard).toContain("300 bundled voice minutes");
-    expect(VOICE_LINE_MINUTES.starter).toBe(300);
-    expect(proCard).toContain("1,000 bundled minutes"); // minutes ride the voice receptionist line
-    expect(VOICE_LINE_MINUTES.pro).toBe(1000);
-    expect(agencyCard).toContain("2,500 bundled voice minutes");
-    expect(VOICE_LINE_MINUTES.agency).toBe(2500);
+  it("communications are never advertised as included provider usage", () => {
+    expect(SMS_INCLUDED_MONTHLY.starter).toBe(0);
+    expect(SMS_INCLUDED_MONTHLY.pro).toBe(0);
+    expect(SMS_INCLUDED_MONTHLY.agency).toBe(0);
+    expect(VOICE_LINE_MINUTES.starter).toBe(0);
+    expect(VOICE_LINE_MINUTES.pro).toBe(0);
+    expect(VOICE_LINE_MINUTES.agency).toBe(0);
+    expect(starterCard).toContain("connect your own provider or prepay usage");
+    expect(proCard).toContain("customer-funded communications");
+    expect(agencyCard).toContain("Customer-funded SMS and voice usage");
   });
 
   it("every Pro-gated feature is advertised on the Pro card — no silent upsells", () => {

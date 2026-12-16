@@ -7,7 +7,7 @@ import {
 
 const source = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-describe("included business lines (managed voice)", () => {
+describe("customer-funded business lines (managed voice)", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -18,14 +18,11 @@ describe("included business lines (managed voice)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("fair-use minutes: free gets no line, caps grow with plan price and cover their cost", () => {
+  it("no plan includes provider-paid voice minutes", () => {
     expect(VOICE_LINE_MINUTES.free).toBe(0);
-    expect(VOICE_LINE_MINUTES.starter).toBe(300);
-    expect(VOICE_LINE_MINUTES.pro).toBeGreaterThan(VOICE_LINE_MINUTES.starter);
-    expect(VOICE_LINE_MINUTES.agency).toBeGreaterThan(VOICE_LINE_MINUTES.pro);
-    // at ~1.4 cents/minute the cap must stay below the plan's own price margin
-    expect(VOICE_LINE_MINUTES.pro * 0.014).toBeLessThan(99);
-    expect(VOICE_LINE_MINUTES.starter * 0.014).toBeLessThan(49);
+    expect(VOICE_LINE_MINUTES.starter).toBe(0);
+    expect(VOICE_LINE_MINUTES.pro).toBe(0);
+    expect(VOICE_LINE_MINUTES.agency).toBe(0);
   });
 
   it("voiceLineMinutesFor falls back to free (0), never to unlimited", () => {

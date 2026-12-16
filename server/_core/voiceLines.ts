@@ -1,8 +1,7 @@
-/* Managed business lines — platform-purchased Twilio numbers, bundled into
- * the client's subscription. The client never opens a Twilio account, never
- * enters credentials, and never pays Twilio directly. Costs land on the
- * operator's Twilio account (no fixed fees; usage only) and are covered by
- * the plan price, guarded by fair-use caps (see shared/plans.ts).
+/* Managed business lines — platform-purchased Twilio numbers are not included
+ * in a TrueAxis subscription. A future managed path must require customer
+ * prepaid credit before use. The no-risk path is a customer-owned Twilio
+ * account, whose provider usage is billed directly by Twilio.
  *
  * Bring-your-own-number (paste our webhook URL into the client's existing
  * Twilio number) keeps working with no line row and no caps — those minutes

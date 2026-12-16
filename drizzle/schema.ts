@@ -1745,11 +1745,46 @@ export const smsSends = mysqlTable("smsSends", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
   kind: varchar("kind", { length: 24 }).notNull().default("other"),
+  fundingMode: varchar("fundingMode", { length: 20 }).notNull().default("included"),
+  chargeCents: int("chargeCents").notNull().default(0),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
 }, (table) => ({
   userIdIdx: index("smsSends_userId_idx").on(table.userId),
   createdIdx: index("smsSends_createdAt_idx").on(table.createdAt),
 }));
+
+// ─── Customer-funded communications ─────────────────────────────────────────
+// Managed usage beyond plan allowances is opt-in and prepaid; no customer can
+// create an uncapped provider liability for the platform owner.
+export const communicationWallets = mysqlTable("communicationWallets", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  // included = plan allowance, prepaid = TrueAxis-managed customer wallet,
+  // byo_twilio = customer pays Twilio directly through their own account.
+  fundingMode: varchar("fundingMode", { length: 20 }).notNull().default("included"),
+  balanceCents: int("balanceCents").notNull().default(0),
+  monthlyCapCents: int("monthlyCapCents").notNull().default(2500),
+  monthToDateCents: int("monthToDateCents").notNull().default(0),
+  paidUsageEnabled: boolean("paidUsageEnabled").notNull().default(false),
+  twilioAccountSid: varchar("twilioAccountSid", { length: 64 }),
+  twilioAuthTokenCiphertext: text("twilioAuthTokenCiphertext"),
+  twilioFromNumber: varchar("twilioFromNumber", { length: 32 }),
+  twilioConnectedAt: timestamp("twilioConnectedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").onUpdateNow().defaultNow().notNull(),
+}, (table) => [index("communicationWallets_mode_idx").on(table.fundingMode)]);
+
+export const communicationWalletTransactions = mysqlTable("communicationWalletTransactions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  stripeSessionId: varchar("stripeSessionId", { length: 128 }).notNull().unique(),
+  amountCents: int("amountCents").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("credited"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("communicationWalletTransactions_user_idx").on(table.userId)]);
+
+export type CommunicationWallet = typeof communicationWallets.$inferSelect;
+export type CommunicationWalletTransaction = typeof communicationWalletTransactions.$inferSelect;
 
 export const voiceCalls = mysqlTable("voiceCalls", {
   id: int("id").autoincrement().primaryKey(),

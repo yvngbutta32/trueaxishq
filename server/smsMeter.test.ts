@@ -9,29 +9,20 @@ import { decideSmsAllowance, smsUpgradeMessage } from "./_core/smsMeter";
 
 const source = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-describe("bundled SMS fair-use metering", () => {
-  it("allowances: free keeps notifications working, caps grow with plan and stay profitable", () => {
-    expect(SMS_INCLUDED_MONTHLY.free).toBe(50); // one-way transactional notifications still work on Free
-    expect(SMS_INCLUDED_MONTHLY.starter).toBe(500);
-    expect(SMS_INCLUDED_MONTHLY.pro).toBe(2000);
-    expect(SMS_INCLUDED_MONTHLY.agency).toBe(5000);
-    // Monotonic with price
-    expect(SMS_INCLUDED_MONTHLY.starter).toBeGreaterThan(SMS_INCLUDED_MONTHLY.free);
-    expect(SMS_INCLUDED_MONTHLY.pro).toBeGreaterThan(SMS_INCLUDED_MONTHLY.starter);
-    expect(SMS_INCLUDED_MONTHLY.agency).toBeGreaterThan(SMS_INCLUDED_MONTHLY.pro);
-    // At ~$0.008 base + ~$0.004 carrier surcharge per segment, a maxed-out allowance
-    // must stay well below the plan's monthly price (margin floor)
-    expect(SMS_INCLUDED_MONTHLY.starter * 0.012).toBeLessThan(49);
-    expect(SMS_INCLUDED_MONTHLY.pro * 0.012).toBeLessThan(129);
-    expect(SMS_INCLUDED_MONTHLY.agency * 0.012).toBeLessThan(299);
+describe("SMS customer-funding safety gate", () => {
+  it("has zero included provider usage on every plan", () => {
+    expect(SMS_INCLUDED_MONTHLY.free).toBe(0);
+    expect(SMS_INCLUDED_MONTHLY.starter).toBe(0);
+    expect(SMS_INCLUDED_MONTHLY.pro).toBe(0);
+    expect(SMS_INCLUDED_MONTHLY.agency).toBe(0);
   });
 
-  it("smsIncludedFor falls back to the Free allowance, never to unlimited", () => {
-    expect(smsIncludedFor(null)).toBe(50);
-    expect(smsIncludedFor(undefined)).toBe(50);
-    expect(smsIncludedFor("nonexistent")).toBe(50);
-    expect(smsIncludedFor("PRO")).toBe(2000);
-    expect(smsIncludedFor("Agency")).toBe(5000);
+  it("smsIncludedFor always falls back to zero, never to provider-paid usage", () => {
+    expect(smsIncludedFor(null)).toBe(0);
+    expect(smsIncludedFor(undefined)).toBe(0);
+    expect(smsIncludedFor("nonexistent")).toBe(0);
+    expect(smsIncludedFor("PRO")).toBe(0);
+    expect(smsIncludedFor("Agency")).toBe(0);
   });
 
   it("allowance decision is a strict `<` boundary", () => {
@@ -41,18 +32,16 @@ describe("bundled SMS fair-use metering", () => {
     expect(decideSmsAllowance(5000, 2000).allowed).toBe(false);
   });
 
-  it("refusal messages are honest and point at the upgrade path", () => {
-    const freeMsg = smsUpgradeMessage(50);
-    expect(freeMsg).toContain("50 messages");
-    expect(freeMsg).toContain("Settings → Billing");
-    const proMsg = smsUpgradeMessage(2000);
-    expect(proMsg).toContain("2,000 messages");
-    expect(proMsg).toContain("start of next month");
+  it("refusal messages require customer funding", () => {
+    const message = smsUpgradeMessage(0);
+    expect(message).toContain("Connect your own Twilio account");
+    expect(message).toContain("prepaid communications credit");
+    expect(message).toContain("Settings → Billing");
   });
 
-  it("SMS and voice are separate buckets by design (voice minutes cost ~10x one SMS)", () => {
-    expect(VOICE_LINE_MINUTES.pro).toBe(1000); // minutes, not messages
-    expect(SMS_INCLUDED_MONTHLY.pro).toBe(2000); // messages, not minutes
+  it("SMS and voice are never provider-funded by the subscription", () => {
+    expect(VOICE_LINE_MINUTES.pro).toBe(0);
+    expect(SMS_INCLUDED_MONTHLY.pro).toBe(0);
   });
 
   it("contract: every platform-cost SMS call site is metered; only the login-code path is exempt", () => {
