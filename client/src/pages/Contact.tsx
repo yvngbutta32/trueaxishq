@@ -54,8 +54,9 @@ export default function Contact() {
     <div>
       <label htmlFor={id} className="block text-xs font-semibold text-[var(--foreground-soft)] mb-1.5">{label} *</label>
       {multiline ? (
-        <textarea
-              maxLength={5000}
+          <textarea
+          maxLength={5000}
+          required
           id={id}
           value={form[id]}
           onChange={e => { setForm(p => ({ ...p, [id]: e.target.value })); setErrors(p => ({ ...p, [id]: "" })); }}
@@ -69,6 +70,8 @@ export default function Contact() {
         <input
           id={id}
           type={type}
+          required
+          maxLength={id === "name" ? 255 : id === "subject" ? 500 : undefined}
           value={form[id]}
           onChange={e => { setForm(p => ({ ...p, [id]: e.target.value })); setErrors(p => ({ ...p, [id]: "" })); }}
           className={`w-full px-4 py-3 bg-white border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[#9B9B9B] text-sm focus:outline-none focus:ring-2 focus:ring-[#D4922A] transition-colors ${errors[id] ? "border-red-400" : "border-[var(--border)]"}`}
@@ -151,7 +154,7 @@ export default function Contact() {
                   className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-white border-0 py-3 rounded-xl text-sm font-semibold min-h-[48px] flex items-center justify-center gap-2"
                 >
                   {submitContact.isPending ? (
-                    <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-[#D4922A]/30 border-t-[#D4922A] rounded-full animate-spin" />Sending...</span>
+                    <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Sending...</span>
                   ) : (
                     <span className="flex items-center gap-2"><Send className="w-4 h-4" />Send Message</span>
                   )}

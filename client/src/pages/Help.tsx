@@ -163,7 +163,7 @@ export default function Help() {
       {/* Hero */}
       <section className="py-10 sm:py-14 px-4 text-center" style={{ background: "linear-gradient(135deg, #1B2D4F 0%, #0D1117 100%)" }}>
         <h1 className="text-4xl sm:text-5xl font-extrabold mb-4 text-white">Help Center</h1>
-        <p className="text-white/70 mb-8 max-w-lg mx-auto">Find answers to common questions, or contact our support team.</p>
+        <p className="text-white/70 mb-8 max-w-lg mx-auto">Find answers to common questions, or send a message through the in-app contact form.</p>
         <div className="relative max-w-lg mx-auto">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
           <input
@@ -171,6 +171,8 @@ export default function Help() {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search for answers..."
+            aria-label="Search Help Center articles"
+            autoComplete="off"
             className="w-full pl-10 pr-4 py-3.5 bg-white border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[#9B9B9B] text-sm focus:outline-none focus:ring-2 focus:ring-[#D4922A] transition-colors"
           />
         </div>
@@ -181,6 +183,7 @@ export default function Help() {
         <div className="px-4 py-4 flex flex-wrap gap-2 justify-center border-b border-[var(--border)]">
           <button
             onClick={() => setActiveCategory(null)}
+            aria-pressed={!activeCategory}
             className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] ${!activeCategory ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
           >
             All Topics
@@ -189,6 +192,7 @@ export default function Help() {
             <button
               key={cat.title}
               onClick={() => setActiveCategory(activeCategory === cat.title ? null : cat.title)}
+              aria-pressed={activeCategory === cat.title}
               className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] ${activeCategory === cat.title ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
             >
               {cat.title}
@@ -226,13 +230,14 @@ export default function Help() {
           <h2 className="text-xl font-bold mb-2">Still need help?</h2>
           <p className="text-[var(--muted-foreground)] text-sm mb-6">Use the in-app contact form for help with your TrueAxis HQ workspace.</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <a
-              href="/contact"
+            <button
+              type="button"
+              onClick={() => navigate("/contact")}
               className="flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] focus:ring-offset-2 focus:ring-offset-[#F2F0EC] min-h-[48px]"
             >
               <Mail className="w-4 h-4" />
               Open Contact Form
-            </a>
+            </button>
             <button
               onClick={() => navigate(isAuthenticated ? "/dashboard" : "/login")}
               className="flex items-center justify-center gap-2 bg-[var(--muted)] hover:bg-[#E5E3DF] text-[var(--foreground)] px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] min-h-[48px]"

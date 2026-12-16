@@ -142,12 +142,11 @@ export default function Pricing() {
             {plans.map((plan) => (
               <div
                 key={plan.name}
-                className="relative rounded-xl p-6 flex flex-col"
+                className={`relative rounded-xl p-6 flex flex-col ${plan.popular ? "lg:scale-[1.02]" : ""}`}
                 style={{
                   background: plan.popular ? "rgba(212,146,42,0.04)" : "var(--card)",
                   border: plan.popular ? "1px solid rgba(212,146,42,0.30)" : "1px solid color-mix(in oklab, var(--border) 90%, transparent)",
                   boxShadow: plan.popular ? "0 0 40px rgba(212,146,42,0.08)" : "none",
-                  transform: plan.popular ? "scale(1.02)" : "scale(1)",
                 }}
               >
                 <div className="mb-3 flex min-h-7 items-center justify-center">
