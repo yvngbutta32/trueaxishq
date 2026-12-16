@@ -123,6 +123,8 @@ function Router() {
         <Route path="/sub/:token" component={SubJobPage} />
 
         {/* Booking cancel/reschedule — public, token-gated */}
+        <Route path="/booking/cancel/:token" component={BookingCancel} />
+        <Route path="/booking/reschedule/:token" component={BookingCancel} />
         <Route path="/booking/manage/:token" component={BookingCancel} />
 
         {/* Proposal signing — public, token-gated */}

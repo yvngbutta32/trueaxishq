@@ -5,6 +5,16 @@ import { describe, expect, it } from "vitest";
 const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("public invalid-link recovery navigation", () => {
+  it("keeps booking confirmation cancellation and rescheduling URLs routable", () => {
+    const app = source("client/src/App.tsx");
+    const routers = source("server/routers.ts");
+
+    expect(routers).toContain("/booking/cancel/${cancelToken}");
+    expect(routers).toContain("/booking/reschedule/${rescheduleToken}");
+    expect(app).toContain('path="/booking/cancel/:token"');
+    expect(app).toContain('path="/booking/reschedule/:token"');
+  });
+
   it("keeps a safe return route through the shared recovery state on every audited public page", () => {
     const pages = [
       "client/src/pages/BookingPage.tsx",

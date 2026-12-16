@@ -14,7 +14,7 @@ export default function About() {
     <div style={{ background: "var(--background)", minHeight: "100vh", color: "var(--foreground)" }}>
       {/* Nav */}
       <nav
-        className="sticky top-0 z-50 flex items-center justify-between px-6 py-4"
+        className="sticky top-0 z-50 flex items-center justify-between gap-2 px-3 py-4 sm:px-6"
         style={{ background: "rgba(247,246,243,0.97)", backdropFilter: "blur(12px)", borderBottom: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}
       >
         <button
@@ -23,18 +23,20 @@ export default function About() {
           style={{ color: "color-mix(in oklab, var(--foreground) 70%, transparent)", background: "color-mix(in oklab, var(--foreground) 5%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 12%, transparent)", borderRadius: "0.5rem", padding: "0.35rem 0.75rem", cursor: "pointer", minHeight: "auto", minWidth: "auto" }}
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Home
+          <span className="hidden sm:inline">Back to Home</span>
+          <span className="sm:hidden">Home</span>
         </button>
         <ThemeToggle compact className="ml-1" />
-        <button onClick={() => navigate("/")} style={{ background: "none", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }} aria-label="Go to homepage">
+        <button onClick={() => navigate("/")} className="shrink-0" style={{ background: "none", border: "none", cursor: "pointer", minHeight: "auto", minWidth: "auto" }} aria-label="Go to homepage">
           <img
             src={TRUEAXIS_LOGO_URL}
             alt="TrueAxis HQ"
             className="h-8 w-auto object-contain"
           />
         </button>
-        <button onClick={() => navigate("/pricing")} className="btn-amber" style={{ padding: "0.4rem 1rem", fontSize: "0.8125rem" }}>
-          View Pricing
+        <button onClick={() => navigate("/pricing")} className="btn-amber shrink-0" style={{ padding: "0.4rem 0.7rem", fontSize: "0.8125rem" }}>
+          <span className="hidden sm:inline">View Pricing</span>
+          <span className="sm:hidden">Pricing</span>
         </button>
       </nav>
 
