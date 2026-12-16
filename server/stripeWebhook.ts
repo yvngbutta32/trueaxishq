@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import Stripe from "stripe";
 import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
-import { users, invoices, stripeWebhookEvents, stripeAccounts } from "../drizzle/schema";
+import { users, invoices, stripeWebhookEvents, stripeAccounts, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
 import { notifyOwner } from "./_core/notification";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
 
@@ -136,6 +136,43 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
       const subscriptionId = session.subscription as string;
       const invoiceIdMeta = session.metadata?.invoice_id;
       const bookingIdMeta = session.metadata?.booking_id;
+      const topupAmountMeta = session.metadata?.communication_wallet_topup_cents;
+
+      // TrueAxis-managed communication credit is platform money. Only a paid
+      // fixed-amount session may increase a wallet; connected-account money is
+      // deliberately excluded by this branch.
+      if (topupAmountMeta) {
+        if (session.payment_status !== "paid") {
+          console.warn(`[Webhook] Communication top-up ${session.id} is not paid; credit withheld.`);
+          break;
+        }
+        const amountCents = Number(topupAmountMeta);
+        if (![1000, 2500, 5000].includes(amountCents) || session.amount_total !== amountCents) {
+          throw new Error("Communication top-up amount is invalid or does not match Stripe.");
+        }
+        const userIdNum = Number(userId ?? session.client_reference_id);
+        if (!Number.isInteger(userIdNum) || userIdNum <= 0) throw new Error("Communication top-up user is missing.");
+        const [wallet] = await db.select({ userId: communicationWallets.userId }).from(communicationWallets)
+          .where(eq(communicationWallets.userId, userIdNum)).limit(1);
+        if (!wallet) throw new Error("Communication wallet does not exist.");
+        const [existing] = await db.select({ id: communicationWalletTransactions.id })
+          .from(communicationWalletTransactions).where(eq(communicationWalletTransactions.stripeSessionId, session.id)).limit(1);
+        if (!existing) {
+          try {
+            await db.insert(communicationWalletTransactions).values({ userId: userIdNum, stripeSessionId: session.id, amountCents, status: "credited" });
+            await db.update(communicationWallets).set({ balanceCents: sql`${communicationWallets.balanceCents} + ${amountCents}`, updatedAt: new Date() })
+              .where(eq(communicationWallets.userId, userIdNum));
+            console.log(`[Webhook] Credited ${amountCents} cents to communication wallet for user ${userIdNum}.`);
+          } catch (error) {
+            // A concurrent webhook delivery may win the unique session insert;
+            // never apply the balance increment twice.
+            const [confirmed] = await db.select({ id: communicationWalletTransactions.id })
+              .from(communicationWalletTransactions).where(eq(communicationWalletTransactions.stripeSessionId, session.id)).limit(1);
+            if (!confirmed) throw error;
+          }
+        }
+        break;
+      }
 
       // Client-money Checkout sessions must represent a successfully paid
       // session. A completed session can still be unpaid for asynchronous

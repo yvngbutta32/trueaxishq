@@ -60,6 +60,8 @@ export async function customerTwilioStatus(db: any, userId: number) {
     fromNumber: communicationWallets.twilioFromNumber,
     connectedAt: communicationWallets.twilioConnectedAt,
     balanceCents: communicationWallets.balanceCents,
+    monthlyCapCents: communicationWallets.monthlyCapCents,
+    monthToDateCents: communicationWallets.monthToDateCents,
   }).from(communicationWallets).where(eq(communicationWallets.userId, userId)).limit(1);
   return {
     mode: wallet?.fundingMode ?? "included",
@@ -68,5 +70,7 @@ export async function customerTwilioStatus(db: any, userId: number) {
     fromNumber: wallet?.fromNumber ?? null,
     connectedAt: wallet?.connectedAt ?? null,
     balanceCents: wallet?.balanceCents ?? 0,
+    monthlyCapCents: wallet?.monthlyCapCents ?? 2500,
+    monthToDateCents: wallet?.monthToDateCents ?? 0,
   };
 }

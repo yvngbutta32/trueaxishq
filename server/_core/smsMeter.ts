@@ -93,6 +93,17 @@ export async function sendMeteredSms(
     return { ...result, allowanceExceeded: false, smsIncluded: overview.smsIncluded, smsUsed: overview.smsUsed + 1 };
   }
 
+  if (wallet?.fundingMode === "prepaid") {
+    return {
+      success: false,
+      id: "",
+      mode: "twilio",
+      error: "Prepaid credit is recorded, but managed SMS is not activated until provider pricing and atomic usage reservations are configured. Connect your own Twilio account to send now.",
+      allowanceExceeded: true,
+      ...overview,
+    };
+  }
+
   const { configured } = getSmsDeliveryStatus();
   if (!configured) {
     // Console mode: no delivery, no cost, nothing metered.

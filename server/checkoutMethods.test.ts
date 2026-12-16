@@ -70,8 +70,8 @@ describe("createSessionWithMethodFallback (no dead ends)", () => {
 });
 
 describe("checkout sites wired through the breadth helper (source contract)", () => {
-  it("all five checkout-session creations route through createSessionWithMethodFallback", () => {
-    expect(routers.split("createSessionWithMethodFallback(stripe, {").length - 1).toBe(5);
+  it("all checkout-session creations route through createSessionWithMethodFallback", () => {
+    expect(routers.split("createSessionWithMethodFallback(stripe, {").length - 1).toBe(6);
     expect(routers.split("await stripe.checkout.sessions.create({").length - 1).toBe(0);
   });
 

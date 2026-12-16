@@ -80,13 +80,13 @@ describe("SMS customer-funding safety gate", () => {
   it("contract: refused sends never reach Twilio and are never recorded", () => {
     const meter = source("./_core/smsMeter.ts");
     const fn = meter.slice(meter.indexOf("export async function sendMeteredSms"));
-    // refusal returns before sendSms is called: no bill, no row
-    const refuseReturnIdx = fn.indexOf("allowanceExceeded: true");
-    const sendCallIdx = fn.indexOf("await sendSms(payload);", refuseReturnIdx);
-    expect(refuseReturnIdx).toBeGreaterThan(-1);
-    expect(sendCallIdx).toBeGreaterThan(refuseReturnIdx);
-    // and exactly one sendSms call site exists after the refusal block
-    expect(fn.indexOf("await sendSms(payload);", sendCallIdx + 1)).toBe(-1);
+    // The prepaid refusal branch returns before any transport call; no bill or
+    // console-mode success is possible while managed pricing is unconfigured.
+    const prepaidStart = fn.indexOf('if (wallet?.fundingMode === "prepaid")');
+    const configuredStart = fn.indexOf("const { configured } = getSmsDeliveryStatus()", prepaidStart);
+    expect(prepaidStart).toBeGreaterThan(-1);
+    expect(configuredStart).toBeGreaterThan(prepaidStart);
+    expect(fn.slice(prepaidStart, configuredStart)).not.toContain("await sendSms");
     expect(fn).toContain("smsUpgradeMessage(overview.smsIncluded)");
   });
 

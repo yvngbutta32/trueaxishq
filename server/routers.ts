@@ -31,7 +31,7 @@ import { buildAutomationPreview, parseAutomationPreviewActions } from "./automat
 import { buildClientExperiencePreflight } from "./clientExperiencePreflight";
 import { strongPasswordSchema } from "./passwordPolicy";
 import { calculateJobCosting } from "../shared/jobCosting";
-import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests } from "../drizzle/schema";
+import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
 import { registerUser, loginUser, createSessionToken, recordSession, revokeSession, revokeAllSessionsForUser, hashPassword, verifyPassword } from "./auth";
 import { runGoogleCalendarSyncForUser } from "./googleCalendarSync";
 import { recordFailedLogin, isAccountLocked, clearFailedLogins, logSecurityEvent, getClientIp, manualBlockIP, unblockIP, getSecurityStats, allowPasswordResetRequest } from "./security";
@@ -10352,6 +10352,36 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       await disconnectCustomerTwilio(db, ctx.user.id);
       return customerTwilioStatus(db, ctx.user.id);
     }),
+
+    enablePrepaid: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      await db.insert(communicationWallets).values({ userId: ctx.user.id, fundingMode: "prepaid", paidUsageEnabled: true })
+        .onDuplicateKeyUpdate({ set: { fundingMode: "prepaid", paidUsageEnabled: true, updatedAt: new Date() } });
+      return customerTwilioStatus(db, ctx.user.id);
+    }),
+
+    createPrepaidCheckout: protectedProcedure
+      .input(z.object({ amountCents: z.union([z.literal(1000), z.literal(2500), z.literal(5000)]), origin: safeUrl }))
+      .mutation(async ({ ctx, input }) => {
+        const stripe = getStripe();
+        const returnOrigin = getTrustedPaymentReturnOrigin(input.origin);
+        if (!returnOrigin) throw new TRPCError({ code: "BAD_REQUEST", message: "Use the official TrueAxis HQ checkout to continue." });
+        const db = await requireDb();
+        await db.insert(communicationWallets).values({ userId: ctx.user.id, fundingMode: "prepaid", paidUsageEnabled: true })
+          .onDuplicateKeyUpdate({ set: { fundingMode: "prepaid", paidUsageEnabled: true, updatedAt: new Date() } });
+        const session = await createSessionWithMethodFallback(stripe, {
+          mode: "payment",
+          payment_method_types: checkoutPaymentMethodTypes("payment", "usd"),
+          customer_email: ctx.user.email ?? undefined,
+          client_reference_id: ctx.user.id.toString(),
+          metadata: { user_id: ctx.user.id.toString(), communication_wallet_topup_cents: String(input.amountCents) },
+          line_items: [{ price_data: { currency: "usd", product_data: { name: "TrueAxis HQ communications credit" }, unit_amount: input.amountCents }, quantity: 1 }],
+          success_url: `${returnOrigin}/integrations?communications=credited&session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${returnOrigin}/integrations?communications=cancelled`,
+        });
+        if (!session.url) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Checkout session created but no URL returned." });
+        return { url: session.url };
+      }),
 
     /** Sends one test message so the owner can verify their Twilio setup end to end. */
     sendTest: protectedProcedure
