@@ -15,9 +15,10 @@
  */
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "../db";
-import { smsSends, users } from "../../drizzle/schema";
+import { communicationWallets, smsSends, users } from "../../drizzle/schema";
 import { sendSms, getSmsDeliveryStatus, wasSmsAcceptedByConfiguredTwilio, type SmsPayload, type SmsResult } from "./sms";
 import { smsIncludedFor } from "../../shared/plans";
+import { getCustomerTwilioCredentials } from "./customerTwilio";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -77,6 +78,20 @@ export async function sendMeteredSms(
 ): Promise<MeteredSmsResult> {
   const [user] = await db.select({ planId: users.planId }).from(users).where(eq(users.id, userId)).limit(1);
   const overview = await getSmsAllowanceOverview(db, userId, user?.planId ?? null);
+
+  const [wallet] = await db.select({ fundingMode: communicationWallets.fundingMode })
+    .from(communicationWallets).where(eq(communicationWallets.userId, userId)).limit(1);
+
+  if (wallet?.fundingMode === "byo_twilio") {
+    const transport = await getCustomerTwilioCredentials(db, userId);
+    if (!transport) {
+      return { success: false, id: "", mode: "twilio", error: "Your Twilio connection is incomplete. Reconnect it in Settings → Integrations.", allowanceExceeded: false, ...overview };
+    }
+    const result = await sendSms({ ...payload, transport });
+    if (!wasSmsAcceptedByConfiguredTwilio(result)) return { ...result, allowanceExceeded: false, ...overview };
+    await db.insert(smsSends).values({ userId, kind, fundingMode: "byo_twilio", chargeCents: 0 });
+    return { ...result, allowanceExceeded: false, smsIncluded: overview.smsIncluded, smsUsed: overview.smsUsed + 1 };
+  }
 
   const { configured } = getSmsDeliveryStatus();
   if (!configured) {

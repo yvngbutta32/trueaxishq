@@ -64,8 +64,8 @@ describe("SMS customer-funding safety gate", () => {
     const fn = meter.slice(meter.indexOf("export async function sendMeteredSms"));
     // configured check runs FIRST; unconfigured returns before any refusal or insert
     const configuredIdx = fn.indexOf("getSmsDeliveryStatus()");
-    const refuseIdx = fn.indexOf("decideSmsAllowance");
-    const insertIdx = fn.indexOf("db.insert(smsSends)");
+    const refuseIdx = fn.indexOf("decideSmsAllowance", fn.indexOf("if (!configured) {"));
+    const insertIdx = fn.indexOf("db.insert(smsSends)", refuseIdx);
     expect(configuredIdx).toBeGreaterThan(-1);
     expect(configuredIdx).toBeLessThan(refuseIdx);
     expect(refuseIdx).toBeLessThan(insertIdx);

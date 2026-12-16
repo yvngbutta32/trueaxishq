@@ -24,6 +24,8 @@ export interface SmsPayload {
   to: string;          // raw or E.164 phone number
   body: string;        // plain text; Twilio caps a single SMS at 1600 chars
   fromOverride?: string;
+  /** Server-only BYO Twilio transport. Never accept this from client input. */
+  transport?: { accountSid: string; authToken: string; fromNumber: string };
 }
 
 export interface SmsResult {
@@ -72,18 +74,20 @@ export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
     return { success: false, id: "", mode: "console", error: `"${payload.to}" is not a valid phone number.` };
   }
   const body = payload.body.slice(0, MAX_SMS_CHARS);
-  const { configured } = getSmsDeliveryStatus();
-  const from = normalizePhoneToE164(payload.fromOverride || ENV.twilioFromNumber || "");
+  const accountSid = payload.transport?.accountSid || ENV.twilioAccountSid;
+  const authToken = payload.transport?.authToken || ENV.twilioAuthToken;
+  const configured = Boolean(accountSid && authToken && (payload.transport?.fromNumber || ENV.twilioFromNumber));
+  const from = normalizePhoneToE164(payload.fromOverride || payload.transport?.fromNumber || ENV.twilioFromNumber || "");
 
   if (!configured || !from) {
     console.log(`[SMS → console] To: ${to} | Body: ${body}`);
     return { success: true, id: "console", mode: "console" };
   }
 
-  const auth = Buffer.from(`${ENV.twilioAccountSid}:${ENV.twilioAuthToken}`).toString("base64");
+  const auth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
   try {
     const response = await fetch(
-      `${TWILIO_API}/${ENV.twilioAccountSid}/Messages.json`,
+      `${TWILIO_API}/${accountSid}/Messages.json`,
       {
         method: "POST",
         headers: {

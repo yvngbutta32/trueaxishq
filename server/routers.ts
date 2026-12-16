@@ -42,6 +42,7 @@ import { PLANS, PLAN_LIST, type PlanId } from "./products";
 import { withTimeout } from "./utils";
 import { sendSms, normalizePhoneToE164, getSmsDeliveryStatus, wasSmsAcceptedByConfiguredTwilio } from "./_core/sms";
 import { sendMeteredSms, getSmsAllowanceOverview } from "./_core/smsMeter";
+import { customerTwilioStatus, disconnectCustomerTwilio, saveCustomerTwilioCredentials } from "./_core/customerTwilio";
 import { allowSmsLoginRequest, generateSmsLoginCode, hashSmsLoginCode, verifySmsLoginCodeHash, SMS_LOGIN_CODE_TTL_MS, SMS_LOGIN_MAX_ATTEMPTS } from "./_core/smsLogin";
 import { sendReviewRequest, validateReviewSiteUrl, reviewLogWithClientNames, REVIEW_REQUEST_COOLDOWN_DAYS } from "./_core/reviewRequests";
 import { sendEmail, forgotPasswordEmail, invoiceReminderEmail, bookingConfirmationEmail, invoicePaidEmail, followUpEmail, testimonialRequestEmail, monthlyReportEmail, bookingCancelConfirmEmail, newClientWelcomeEmail, intakeAutoReplyEmail, getEmailDeliveryStatus, wasAcceptedByConfiguredSmtp } from "./_core/email";
@@ -10322,12 +10323,34 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       const { configured } = getSmsDeliveryStatus();
       const db = await requireDb();
       const overview = await getSmsAllowanceOverview(db, ctx.user.id, ctx.user.planId ?? null);
+      const customer = await customerTwilioStatus(db, ctx.user.id);
       return {
         configured,
         mode: configured ? ("twilio" as const) : ("console" as const),
         from: configured ? ENV.twilioFromNumber : null,
+        customer,
         ...overview,
       };
+    }),
+
+    connectTwilio: protectedProcedure
+      .input(z.object({
+        accountSid: z.string().regex(/^AC[a-f0-9]{32}$/i, "Enter a valid Twilio Account SID."),
+        authToken: z.string().trim().min(16).max(128),
+        fromNumber: z.string().trim().min(7).max(32),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const fromNumber = normalizePhoneToE164(input.fromNumber);
+        if (!fromNumber) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter the Twilio sending number in E.164 format, such as +15125550100." });
+        const db = await requireDb();
+        await saveCustomerTwilioCredentials(db, ctx.user.id, { accountSid: input.accountSid, authToken: input.authToken, fromNumber });
+        return customerTwilioStatus(db, ctx.user.id);
+      }),
+
+    disconnectTwilio: protectedProcedure.mutation(async ({ ctx }) => {
+      const db = await requireDb();
+      await disconnectCustomerTwilio(db, ctx.user.id);
+      return customerTwilioStatus(db, ctx.user.id);
     }),
 
     /** Sends one test message so the owner can verify their Twilio setup end to end. */

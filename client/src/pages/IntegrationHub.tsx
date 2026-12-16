@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { VOICE_LANGUAGE_OPTIONS, normalizeLanguageOption, type VoiceLanguageOptionCode } from "../../../shared/voiceLanguageOptions";
+import { CustomerTwilioCard } from "./CustomerTwilioCard";
 import { Bell, CalendarDays, CheckCircle2, CreditCard, ExternalLink, Loader2, MessageSquare, Phone, PlugZap, ShieldCheck, XCircle } from "lucide-react";
 
 type Provider = "google_calendar" | "outlook_calendar" | "quickbooks" | "gmail" | "outlook" | "slack" | "twilio" | "zapier" | "stripe";
@@ -332,6 +333,7 @@ export default function IntegrationHub({ onOpenSettings }: { onOpenSettings: () 
     <PushNotificationsCard />
   <VoiceReceptionistCard />
     <StripeConnectCard />
+    <CustomerTwilioCard />
 
     <div className="space-y-6">{groups.map(([category, group]) => {
       const meta = categoryMeta[category as Category];
