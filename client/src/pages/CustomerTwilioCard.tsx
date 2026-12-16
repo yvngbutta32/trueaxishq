@@ -19,7 +19,6 @@ export function CustomerTwilioCard() {
     onError: e => toast.error(e.message),
   });
   const enablePrepaid = trpc.sms.enablePrepaid.useMutation({ onSuccess: () => { void utils.sms.status.invalidate(); toast.success("Prepaid communications enabled."); }, onError: e => toast.error(e.message) });
-  const topup = trpc.sms.createPrepaidCheckout.useMutation({ onSuccess: result => { window.location.href = result.url; }, onError: e => toast.error(e.message) });
   const connected = data?.customer.connected;
   return <section className="rounded-lg border border-[#1B2D4F]/15 bg-[#F8FBFB] p-4">
     <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-[#175537]" /><div className="flex-1">
@@ -35,7 +34,7 @@ export function CustomerTwilioCard() {
       <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[#FFF9ED] p-3">
         <p className="text-xs font-semibold text-[#8a5e10]">Optional TrueAxis-managed prepaid credit</p>
         <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">If you do not have Twilio, prepay before any managed provider usage. TrueAxis will not send against an empty balance or beyond the monthly cap. Provider pricing and voice activation remain subject to final configuration.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => enablePrepaid.mutate()} disabled={enablePrepaid.isPending}>Enable prepaid</Button>{[1000, 2500, 5000].map(amount => <Button key={amount} size="sm" variant="outline" onClick={() => topup.mutate({ amountCents: amount as 1000 | 2500 | 5000, origin: window.location.origin })} disabled={topup.isPending}>Add ${amount / 100}</Button>)}<span className="text-xs text-[color-mix(in oklab, var(--foreground) 58%, transparent)]">Balance: ${((data?.customer.balanceCents ?? 0) / 100).toFixed(2)} / month cap ${((data?.customer.monthlyCapCents ?? 2500) / 100).toFixed(2)}</span></div>
+        <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => enablePrepaid.mutate()} disabled={enablePrepaid.isPending}>Enable prepaid</Button><span className="text-xs text-[color-mix(in oklab, var(--foreground) 58%, transparent)]">Managed top-ups will appear here after provider pricing and atomic usage reservation are activated. No payment is accepted before then.</span></div>
       </div>
     </div></div>
   </section>;
