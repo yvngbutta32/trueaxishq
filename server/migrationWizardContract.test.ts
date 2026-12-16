@@ -57,9 +57,9 @@ describe("data import wizard — the switching moat", () => {
   });
 
   it("backs the homepage switching claim with the shipped wizard", () => {
-    expect(home).toContain("Switching from Jobber, Housecall Pro, or ServiceTitan?");
-    expect(home).toContain("guided import wizard");
-    expect(home).toContain("you approve the preview before anything is saved");
+    expect(home).toContain("Bringing your work over from another tool?");
+    expect(home).toContain("Import your client list and price book from a CSV");
+    expect(home).toContain("review the preview, and choose what to save");
     // The claim must not promise what the wizard doesn't do.
     expect(home).not.toMatch(/import (your )?(invoices|jobs|history|time entries)/i);
   });

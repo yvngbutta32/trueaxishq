@@ -42,9 +42,9 @@ describe("first-hour onboarding guarantee (Tier 3 item 16)", () => {
 
   it("makes the marketing claim honestly — the guarantee is backed by the shipped checklist", () => {
     // The claim on the homepage points at a real, in-product mechanism.
-    expect(home).toContain("Operational in under an hour");
-    expect(home).toContain("guided first-hour checklist walks you from signup to your first invoice");
-    expect(home).toContain("no consultants, no implementation calls");
+    expect(home).toContain("Get moving in your first hour");
+    expect(home).toContain("A short checklist takes you from signup to your first invoice");
+    expect(home).toContain("no consultants or long setup project required");
     // No unbacked speed claims elsewhere in the marketing copy.
     expect(home).not.toContain("in under 5 minutes");
     expect(home).not.toContain("instantly set up");

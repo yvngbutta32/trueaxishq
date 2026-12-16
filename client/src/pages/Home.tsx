@@ -423,20 +423,20 @@ function Hero({ onCTA }: { onCTA: () => void }) {
   const ledgerRows = [
     {
       icon: Sparkles,
-      title: "One operational record",
+      title: "Keep the whole client story together",
       detail: "Clients · Jobs · Proof · Billing · Follow-ups",
       accent: "#175537",
     },
     {
       icon: Timer,
-      title: "Operational in under an hour",
-      detail: "A guided first-hour checklist walks you from signup to your first invoice — no consultants, no implementation calls.",
+      title: "Get moving in your first hour",
+      detail: "A short checklist takes you from signup to your first invoice — no consultants or long setup project required.",
       accent: "#8a5e10",
     },
     {
       icon: ArrowRightLeft,
-      title: "Switching from Jobber, Housecall Pro, or ServiceTitan?",
-      detail: "A guided import wizard brings your client list and price book over from a CSV export — you approve the preview before anything is saved. No migration fees, no sales calls, no password for your old system.",
+      title: "Bringing your work over from another tool?",
+      detail: "Import your client list and price book from a CSV, review the preview, and choose what to save. No password for your old system.",
       accent: "#8a5e10",
     },
   ];
@@ -456,7 +456,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
               <span className="h-px w-10" style={{ background: "color-mix(in oklab, var(--foreground) 30%, transparent)" }} />
               <span className="ledger-label flex items-center gap-2">
                 <Sparkles className="w-3 h-3" style={{ color: "#8A5E10" }} />
-                The service-business operating system
+                A clearer way to run your service business
               </span>
             </div>
 
@@ -476,7 +476,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
             </h1>
 
             <p className="mb-8 max-w-lg" style={{ fontSize: "1.125rem", color: "#4A4A4A", lineHeight: 1.7 }}>
-              Bring inquiry, booking, proof of work, billing, and follow-up into one workspace—so your team can act with context instead of chasing it across tools.
+              Keep new requests, bookings, jobs, invoices, and follow-ups together—so you spend less time hunting for updates.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3 mb-10">
@@ -513,7 +513,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs" style={{ color: "#4A4A4A" }}>
-              {["Owner-reviewed workflows", "Workspace-scoped data", "Field-ready operations"].map(t => (
+              {["You stay in control", "Private client access", "Ready for the workday"].map(t => (
                 <span key={t} className="flex items-center gap-1.5">
                   <CheckCircle className="w-3.5 h-3.5" style={{ color: "#175537" }} />
                   {t}
@@ -600,8 +600,8 @@ function Hero({ onCTA }: { onCTA: () => void }) {
                 <div className="rounded-lg p-3 flex items-start gap-2.5" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.14)" }}>
                   <Brain className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: "#8A5E10" }} />
                   <div>
-                    <div className="text-[10px] font-bold mb-0.5" style={{ color: "#8A5E10" }}>AI workflow prompt</div>
-                    <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Review activity signals and draft the next appropriate client follow-up.</div>
+                    <div className="text-[10px] font-bold mb-0.5" style={{ color: "#8A5E10" }}>Suggested next step</div>
+                    <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>Review recent activity and draft a thoughtful client follow-up.</div>
                   </div>
                 </div>
               </div>
@@ -673,12 +673,12 @@ function StatsBar() {
 // ─── Features ─────────────────────────────────────────────────────────────────
 function FeaturesSection() {
   const features = [
-    { icon: Users, title: "Client CRM", description: "Full client profiles with notes, history, revenue tracking, and custom tags. Everything in one place.", tag: "Core", highlight: false },
-    { icon: Calendar, title: "Smart Scheduling", description: "Public booking page, calendar management, automated reminders, and a subscription calendar feed with compatible calendar apps. Clients book themselves.", tag: "Core", highlight: false },
+    { icon: Users, title: "Client CRM", description: "Keep notes, history, revenue, and custom tags with each client so you always know what is going on.", tag: "Core", highlight: false },
+    { icon: Calendar, title: "Smart Scheduling", description: "Give clients a booking link, manage your calendar, and keep appointments from getting lost in back-and-forth messages.", tag: "Core", highlight: false },
     { icon: FileText, title: "Invoicing", description: "Create, send, and track invoices. Mark paid, export PDFs, and see overdue alerts instantly.", tag: "Core", highlight: false },
-    { icon: Mail, title: "AI Follow-Ups", description: "LLM-generated personalized follow-up emails for every client. Review and send in one click.", tag: "AI", highlight: false },
+    { icon: Mail, title: "AI Follow-Ups", description: "Get a thoughtful follow-up draft based on the client’s history. Review it, edit it, and send it when it feels right.", tag: "AI", highlight: false },
     { icon: BarChart3, title: "Live Analytics", description: "MRR, ARR, booking trends, and revenue forecasts. Real-time charts from your actual data.", tag: "Core", highlight: false },
-    { icon: Brain, title: "Client Pulse AI™", description: "Proprietary relationship health scoring. Detects churn risk, upsell signals, and going-silent clients before it's too late.", tag: "Exclusive", highlight: true },
+    { icon: Brain, title: "Client Pulse AI™", description: "A quick view of which clients may need a little attention, with the reasons kept visible for your review.", tag: "Exclusive", highlight: true },
   ];
 
   return (
@@ -917,12 +917,12 @@ function HowItWorksSection() {
       <div className="container">
         <Reveal>
         <div className="text-center mb-12">
-          <div className="section-label mb-3">Product Demo</div>
+          <div className="section-label mb-3">See how it works</div>
           <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
-            Everything your freelance business needs
+            From first hello to paid invoice
           </h2>
           <p className="mt-3 mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)", fontSize: "1.0625rem", maxWidth: 480 }}>
-            One platform. Four core systems. Zero overhead.
+            Four practical tools for the work you already do.
           </p>
         </div>
         </Reveal>
@@ -1311,9 +1311,9 @@ function Footer() {
               />
             </div>
             <p className="text-sm mb-4" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)", lineHeight: 1.7 }}>
-              The AI-powered business OS for freelancers and solo service professionals.
+              A practical home base for freelancers and small service teams.
             </p>
-            <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 52%, transparent)" }}>Official social channels will be published here when available.</p>
+            <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 52%, transparent)" }}>More ways to connect will be added as TrueAxis HQ grows.</p>
           </div>
 
           {/* Link columns */}
@@ -1357,7 +1357,7 @@ export default function Home() {
   // If the user is already authenticated, skip the landing page and go straight to the dashboard
    const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
   useEffect(() => {
-    document.title = "TrueAxis HQ — AI Business Platform for Freelancers";
+    document.title = "TrueAxis HQ — A calmer way to run your service business";
   }, []);
   useEffect(() => {
     if (!meQuery.isLoading && meQuery.data) {

@@ -18,7 +18,7 @@ describe("public evidence-boundary copy", () => {
     const home = source("client/src/pages/Home.tsx");
 
     expect(home).toContain("Workspace preview");
-    expect(home).toContain("subscription calendar feed with compatible calendar apps");
+    expect(home).toContain("manage your calendar");
     expect(home).not.toContain("Live view");
     expect(home).not.toContain("live iCal feed");
   });

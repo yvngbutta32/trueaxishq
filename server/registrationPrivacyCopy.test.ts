@@ -6,7 +6,7 @@ const registerSource = fs.readFileSync(path.resolve(import.meta.dirname, "../cli
 
 describe("registration privacy copy", () => {
   it("directs prospective users to privacy information without an unsupported absolute data-practice claim", () => {
-    expect(registerSource).toContain("Review how TrueAxis HQ handles account data in the Privacy Notice");
+    expect(registerSource).toContain("See how we handle your account data in the Privacy Notice");
     expect(registerSource).not.toContain("We never sell it.");
   });
 });

@@ -8,10 +8,10 @@ import { Eye, EyeOff, Loader2, KeyRound, CheckCircle, Users, Star, Lock } from "
 
 
 const perks = [
-  { icon: Star, text: "Create your workspace with an invitation code" },
-  { icon: Users, text: "Bring clients, bookings, and jobs into one workspace" },
-  { icon: CheckCircle, text: "Configure the workflows that fit your service business" },
-  { icon: Lock, text: "Review how TrueAxis HQ handles account data in the Privacy Notice" },
+  { icon: Star, text: "Start with the invitation code you received" },
+  { icon: Users, text: "Keep clients, bookings, and jobs together" },
+  { icon: CheckCircle, text: "Set things up around the way you already work" },
+  { icon: Lock, text: "See how we handle your account data in the Privacy Notice" },
 ];
 
 export default function Register() {
@@ -104,7 +104,7 @@ export default function Register() {
               <span style={{ color: "#8A5E10" }}>TrueAxis HQ workspace.</span>
             </h2>
             <p className="text-base leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
-              Everything you need to run your freelance business — in one place.
+              A simple place to keep your freelance business moving.
             </p>
           </div>
 

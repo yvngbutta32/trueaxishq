@@ -9,10 +9,10 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 
 const features = [
-  { icon: Zap, text: "AI-powered client management & follow-ups" },
-  { icon: TrendingUp, text: "Analytics workspace for revenue and booking context" },
-  { icon: Shield, text: "Client Pulse AI™ — owner-reviewed relationship signals" },
-  { icon: CheckCircle, text: "Invoice and overdue-status workspace" },
+  { icon: Zap, text: "Keep client details and follow-ups together" },
+  { icon: TrendingUp, text: "See bookings and revenue without the spreadsheet chase" },
+  { icon: Shield, text: "Client Pulse AI™ — suggestions you review before acting" },
+  { icon: CheckCircle, text: "Send invoices and keep an eye on what is overdue" },
 ];
 
 export default function Login() {
@@ -142,7 +142,7 @@ export default function Login() {
               <span style={{ color: "#8A5E10" }}>moving with clarity.</span>
             </h2>
             <p className="text-base leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
-              Bring client intake, scheduling, billing, job progress, and follow-ups into one focused workspace.
+              Keep client details, appointments, invoices, job progress, and follow-ups together.
             </p>
           </div>
 
@@ -167,7 +167,7 @@ export default function Login() {
             style={{ background: "rgba(212,146,42,0.06)", border: "1px solid rgba(212,146,42,0.15)" }}
           >
             <p className="text-sm font-semibold leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 85%, transparent)" }}>
-              Built for the operational handoffs that keep service work moving.
+              Built for the handoffs that keep service work moving.
             </p>
             <div className="mt-3 flex items-center gap-2">
               <div
@@ -178,7 +178,7 @@ export default function Login() {
               </div>
               <div>
                 <p className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>Clear client handoffs</p>
-                <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>Bookings, proof, payments, and next steps in context.</p>
+                <p className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>Bookings, proof, payments, and next steps stay together.</p>
               </div>
             </div>
           </div>
