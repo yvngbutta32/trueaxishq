@@ -70,6 +70,16 @@ describe("pricing strategy: affordable entry, profitable top, no drift", () => {
     expect(pricingPage).toContain("min-h-7 items-center justify-center");
     expect(pricingPage).not.toContain("-top-3.5");
   });
+
+  it("makes Agency pricing contact actionable", () => {
+    const pricingPage = read("../client/src/pages/Pricing.tsx");
+    const contactPage = read("../client/src/pages/Contact.tsx");
+    expect(pricingPage).toContain('navigate("/contact?subject=Agency%20pricing%20request&message=I%27d%20like%20to%20learn%20more%20about%20the%20TrueAxis%20HQ%20Agency%20plan.")');
+    expect(contactPage).toContain('contactParams.get("subject")');
+    expect(contactPage).toContain('contactParams.get("message")');
+    expect(contactPage).toContain("sales@trueaxishq.com");
+    expect(pricingPage).not.toContain("mailto:sales@trueaxishq.com");
+  });
 });
 
 describe("launch day readiness", () => {

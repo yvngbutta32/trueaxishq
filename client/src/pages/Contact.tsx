@@ -8,7 +8,13 @@ import { trpc } from "@/lib/trpc";
 
 export default function Contact() {
   const [, navigate] = useLocation();
-  const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
+  const contactParams = new URLSearchParams(window.location.search);
+  const [form, setForm] = useState(() => ({
+    name: "",
+    email: "",
+    subject: contactParams.get("subject") ?? "",
+    message: contactParams.get("message") ?? "",
+  }));
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   useEffect(() => { document.title = "Contact — TrueAxis HQ"; }, []);
@@ -111,15 +117,18 @@ export default function Contact() {
               {[
                 { icon: Mail, title: "Support contact", value: "support@trueaxishq.com", sub: "General questions and account help" },
                 { icon: Mail, title: "Billing contact", value: "billing@trueaxishq.com", sub: "Payment and subscription questions" },
+                { icon: Mail, title: "Agency sales contact", value: "sales@trueaxishq.com", sub: "Direct email fallback; use this form if no mail app is configured", href: "mailto:sales@trueaxishq.com" },
                 { icon: Clock, title: "Follow-up timing", value: "Configured during launch", sub: "Response timing requires verified support delivery" },
-              ].map(({ icon: Icon, title, value, sub }) => (
+              ].map(({ icon: Icon, title, value, sub, href }) => (
                 <div key={title} className="flex items-start gap-4 bg-white border border-[var(--border)] rounded-xl p-4">
                   <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
                     <Icon className="w-4 h-4 text-amber-ink" />
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-[var(--foreground-soft)] mb-0.5">{title}</p>
-                    <p className="text-sm font-medium text-[var(--foreground)]">{value}</p>
+                    <p className="text-sm font-medium text-[var(--foreground)]">
+                      {href ? <a href={href} className="underline decoration-[#D4922A]/60 underline-offset-2 hover:text-amber-ink">{value}</a> : value}
+                    </p>
                     <p className="text-xs text-[var(--muted-foreground)]">{sub}</p>
                   </div>
                 </div>

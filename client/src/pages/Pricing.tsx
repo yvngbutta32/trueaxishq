@@ -5,7 +5,6 @@ import { TRUEAXIS_LOGO_URL } from "@shared/const";
 
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { toast } from "sonner";
 import { CheckCircle, Zap, ArrowLeft, Star, Shield, Sparkles, Brain, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -185,7 +184,7 @@ export default function Pricing() {
                 <button
                   onClick={() => {
                     if (plan.name === "Agency") {
-                      toast.info("Contact sales@trueaxishq.com for Agency pricing");
+                      navigate("/contact?subject=Agency%20pricing%20request&message=I%27d%20like%20to%20learn%20more%20about%20the%20TrueAxis%20HQ%20Agency%20plan.");
                     } else if (isAuthenticated) {
                       navigate("/dashboard");
                     } else {
