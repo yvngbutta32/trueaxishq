@@ -2,7 +2,6 @@ const trustedProductionHosts = new Set([
   "trueaxishq.com",
   "www.trueaxishq.com",
   "trueaxishq.manus.space",
-  "skillbridge-gipzwtye.manus.space",
 ]);
 
 /**
