@@ -135,7 +135,7 @@ export default function Pricing() {
       </div>
 
       {/* Plans */}
-      <section className="pt-8 pb-20 px-4">
+      <section className="pt-12 sm:pt-14 pb-20 px-4">
         <div className="container">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
             {plans.map((plan) => (
