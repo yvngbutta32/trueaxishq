@@ -63,6 +63,13 @@ describe("pricing strategy: affordable entry, profitable top, no drift", () => {
     const routers = read("../server/routers.ts");
     expect(routers).toContain('from "./products"'); // billing path still works through the re-export
   });
+
+  it("keeps the Most Popular badge inside the card instead of over its border", () => {
+    const pricingPage = read("../client/src/pages/Pricing.tsx");
+    expect(pricingPage).toContain("Most Popular");
+    expect(pricingPage).toContain("min-h-7 items-center justify-center");
+    expect(pricingPage).not.toContain("-top-3.5");
+  });
 });
 
 describe("launch day readiness", () => {

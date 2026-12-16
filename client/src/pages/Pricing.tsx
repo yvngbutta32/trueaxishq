@@ -151,14 +151,14 @@ export default function Pricing() {
                   transform: plan.popular ? "scale(1.02)" : "scale(1)",
                 }}
               >
-                {plan.popular && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+                <div className="mb-3 flex min-h-7 items-center justify-center">
+                  {plan.popular && (
                     <div className="tag tag-amber px-4 py-1 flex items-center gap-1.5" style={{ fontSize: "0.7rem" }}>
                       <Star className="w-3 h-3 fill-current" />
                       Most Popular
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <div className="mb-5">
                   <div className="w-10 h-10 rounded flex items-center justify-center mb-3" style={{ background: `${plan.accentColor}18`, border: `1px solid ${plan.accentColor}30` }}>
