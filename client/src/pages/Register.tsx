@@ -275,10 +275,12 @@ export default function Register() {
                 required
                 autoComplete="new-password"
                 className="form-input"
+                aria-invalid={passwordMismatch}
+                aria-describedby={passwordMismatch ? "confirm-password-error" : undefined}
                 style={passwordMismatch ? { borderColor: "rgba(192,57,43,0.55)", boxShadow: "0 0 0 3px rgba(192,57,43,0.10)" } : {}}
               />
               {passwordMismatch && (
-                <p className="text-xs mt-1" style={{ color: "#C0392B" }}>Passwords do not match</p>
+                <p id="confirm-password-error" role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>Passwords do not match</p>
               )}
             </div>
 
@@ -286,6 +288,7 @@ export default function Register() {
             <button
               type="submit"
               aria-label="Create account"
+              aria-busy={registerMutation.isPending}
               disabled={isSubmitDisabled}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-2"
               style={{

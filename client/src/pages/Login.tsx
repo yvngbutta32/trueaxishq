@@ -346,6 +346,7 @@ export default function Login() {
             <button
               type="submit"
               aria-label={smsCodeSent ? (smsVerifyMutation.isPending ? "Verifying" : "Verify and sign in") : (smsRequestMutation.isPending ? "Sending code" : "Send code")}
+              aria-busy={smsVerifyMutation.isPending || smsRequestMutation.isPending}
               disabled={smsVerifyMutation.isPending || smsRequestMutation.isPending || (smsCodeSent && !/^\d{6}$/.test(smsCode))}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
@@ -444,6 +445,7 @@ export default function Login() {
                 <input
                   id="twoFactorCode"
                   type="text"
+                  inputMode="numeric"
                   value={twoFactorCode}
                   onChange={(e) => setTwoFactorCode(e.target.value.toUpperCase())}
                   placeholder="123456 or backup code"
@@ -462,6 +464,7 @@ export default function Login() {
             <button
               type="submit"
               aria-label={loginMutation.isPending ? "Signing in" : "Sign in"}
+              aria-busy={loginMutation.isPending}
               disabled={loginMutation.isPending}
               className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
