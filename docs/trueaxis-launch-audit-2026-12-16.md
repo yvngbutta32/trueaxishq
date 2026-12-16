@@ -2,7 +2,7 @@
 
 ## Result
 
-The repository passes every automated quality gate run in this audit. One runtime branding and payment-return defect was fixed: the active allowlist no longer trusts the retired `skillbridge-gipzwtye.manus.space` hostname. Historical migration files were not rewritten.
+The repository passes every automated quality gate run in this audit. Two production issues were fixed: the active payment-return allowlist no longer trusts the retired `skillbridge-gipzwtye.manus.space` hostname, and the dependency security overrides now use pnpm's supported workspace configuration. Historical migration files were not rewritten.
 
 Automated results after the fix:
 
@@ -12,6 +12,7 @@ Automated results after the fix:
 - Production build: passed (`pnpm build`)
 - Bundle budgets: passed (`pnpm check:bundle`)
 - Focused payment-origin and public-invoice integrity tests: 42 passed
+- Frozen dependency install: passed after regenerating `pnpm-lock.yaml`
 
 ## Scope reviewed
 
@@ -29,6 +30,8 @@ Authentication login and registration set the `auth.me` cache before navigating 
 
 `server/paymentReturnOrigin.test.ts` removes that hostname from the trusted-origin cases and adds a regression assertion that it is rejected.
 
+`package.json` no longer contains the ignored package-level `pnpm.overrides` block. `pnpm-workspace.yaml` now declares the single repository root and applies the five security overrides. The lockfile was regenerated and verified with `pnpm install --frozen-lockfile`.
+
 The pre-existing untracked `client/public/manus-routes.json` file was not added or changed by this audit.
 
 ## Warnings recorded
@@ -37,7 +40,7 @@ The test run prints the expected development warning that `JWT_SECRET` is absent
 
 Proposal quote-to-cash tests print a webhook-dispatch warning because their database doubles intentionally omit webhook tables. The dispatcher catches this optional-delivery failure so the proposal transaction remains testable. This is not a failing test or evidence of provider delivery.
 
-pnpm reports that the legacy `pnpm.overrides` field is ignored by the installed pnpm version. The current typecheck, tests, lint, build, and bundle checks still pass. Dependency-policy cleanup should be handled separately from this narrow audit fix.
+pnpm reports unrelated dependency maintenance warnings: the `@types/bcryptjs` stub is deprecated, Recharts 2.x is inactive, four transitive packages are deprecated, and a Vite peer range is older than the installed Vite 7 version. They did not fail the gates and were not upgraded during this launch-hardening pass.
 
 ## Production boundaries
 
