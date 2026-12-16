@@ -668,7 +668,7 @@ const voiceRouter = router({
       if (voiceLineMinutesFor(planId) === 0) {
         throw new TRPCError({
           code: "FORBIDDEN",
-          message: "A managed business line is included with the Starter plan and up. Upgrade in Settings → Billing to get a number your customers can call — no Twilio account needed.",
+          message: "Managed TrueAxis voice lines are not included in any plan. Connect your own Twilio number in Integration Hub; prepaid managed provisioning will activate only after provider funding controls are ready.",
         });
       }
       if (await getActiveLine(db, ctx.user.id)) {

@@ -142,10 +142,10 @@ describe("customer-funded business lines (managed voice)", () => {
     expect(phrases).toContain("no está recibiendo llamadas");
   });
 
-  it("requestLine is plan-gated: free accounts get an upgrade path, not a dead end", () => {
+  it("requestLine is plan-gated without promising provider-paid usage", () => {
     const routers = source("./routers.ts");
     expect(routers).toContain("voiceLineMinutesFor(planId) === 0");
-    expect(routers).toContain("no Twilio account needed");
+    expect(routers).toContain("not included in any plan");
     // provisioning is audit-logged
     expect(routers).toContain('"voice.line.added"');
     expect(routers).toContain('"voice.line.released"');

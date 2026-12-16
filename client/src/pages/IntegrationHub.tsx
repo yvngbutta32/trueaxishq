@@ -140,14 +140,14 @@ function VoiceReceptionistCard() {
             ) : lineData && !lineData.available ? (
               <p className="mt-1.5 text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Managed lines aren&rsquo;t turned on for this deployment yet — the operator must connect Twilio and set the public URL. Meanwhile, you can point any existing phone number&rsquo;s webhook at <code className="rounded bg-[var(--background)] px-1">/api/voice/answer?u={lineData.line === null ? "your user id" : ""}</code>.</p>
             ) : lineData && lineData.minutesIncluded === 0 ? (
-              <p className="mt-1.5 text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">A managed business line — with plan-included minutes — comes with the Starter plan and up. Upgrade in Settings → Billing and your number is one click away.</p>
+              <p className="mt-1.5 text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Managed TrueAxis lines are not included in any plan. Connect your own Twilio number above, or use the future prepaid managed option once provider pricing and funding controls are activated.</p>
             ) : (
               <div className="mt-1.5 flex flex-wrap items-end gap-2">
                 <label htmlFor="voice-area" className="text-xs font-semibold text-[var(--foreground)]">Area code
                   <input id="voice-area" value={areaCode} onChange={e => setAreaCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} inputMode="numeric" placeholder="optional" className="mt-1 block w-24 rounded-lg border border-[color-mix(in oklab, var(--foreground) 16%, transparent)] bg-white px-2 py-1.5 text-xs font-normal outline-none focus:ring-2 focus:ring-[#D4922A]/35" />
                 </label>
                 <Button size="sm" onClick={() => requestLine.mutate(areaCode ? { areaCode } : {})} disabled={requestLine.isPending} className="bg-[#D4922A] text-white hover:bg-[#8a5e10]">{requestLine.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add a business line"}</Button>
-                <span className="text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">We pick a local number and wire it up — included in your plan.</span>
+                <span className="text-xs text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Managed line provisioning is not active yet. Connect your own Twilio number above; TrueAxis will not create provider liability without prepaid funding controls.</span>
               </div>
             )}
             {requestLine.error && <p className="mt-1.5 text-xs text-rose-700">{requestLine.error.message}</p>}
