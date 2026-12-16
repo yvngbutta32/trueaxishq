@@ -29,7 +29,7 @@ describe("verify-credentials.sh contract", () => {
     const creds = ["DATABASE_URL", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM",
       "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN",
       "TWILIO_FROM_NUMBER", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SITE_ORIGIN",
-      "BUILT_IN_FORGE_API_URL", "BUILT_IN_FORGE_API_KEY"];
+      "AI_API_URL", "AI_API_KEY"];
     const bare = new Set<string>();
     for (const v of creds) {
       let rest = sh.split(`\${${v}:-`).join(""); // drop guarded reads (any default)

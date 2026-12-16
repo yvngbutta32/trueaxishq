@@ -25,8 +25,6 @@ describe("payment return origin validation", () => {
   it.each([
     "https://trueaxishq.com",
     "https://www.trueaxishq.com",
-    "https://trueaxishq.manus.space",
-    "https://3000-example.manus.computer",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ])("preserves existing trusted origin %s with or without configuration", (origin) => {
@@ -38,6 +36,11 @@ describe("payment return origin validation", () => {
   it("does not trust the retired SkillBridge hostname after the TrueAxis rename", () => {
     expect(getTrustedPaymentReturnOrigin("https://skillbridge-gipzwtye.manus.space")).toBeNull();
   });
+
+  it.each(["https://trueaxishq.manus.space", "https://3000-example.manus.computer"])(
+    "rejects retired Manus host %s",
+    (origin) => expect(getTrustedPaymentReturnOrigin(origin)).toBeNull(),
+  );
 
   it.each([
     "https://170-9-227-177.sslip.io",

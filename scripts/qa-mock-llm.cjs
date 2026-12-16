@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// QA-only OpenAI-compatible mock LLM on :4001 (matches BUILT_IN_FORGE_API_URL
+// QA-only OpenAI-compatible mock LLM on :4001 (matches AI_API_URL
 // used by the e2e/QA server env). Returns valid payloads for both voice-shape
 // and smartSchedule requests.
 require("node:http").createServer((req, res) => {

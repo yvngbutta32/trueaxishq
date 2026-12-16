@@ -280,7 +280,7 @@ export function securityMiddleware(req: Request, res: Response, next: NextFuncti
       "img-src 'self' data: blob: https:",
       "connect-src 'self' https://api.stripe.com wss: ws: https:",
       "frame-src https://js.stripe.com https://hooks.stripe.com",
-      "frame-ancestors 'self' https://*.manus.space https://*.manus.computer https://*.trueaxishq.com https://trueaxishq.com https://www.trueaxishq.com https://*.trueaxishq.com",
+      "frame-ancestors 'self' https://*.trueaxishq.com https://trueaxishq.com https://www.trueaxishq.com",
       "base-uri 'self'",
       "form-action 'self'",
       "upgrade-insecure-requests",

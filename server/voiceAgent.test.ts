@@ -64,9 +64,9 @@ describe("Twilio signature validation (fail closed)", () => {
 });
 
 describe("voice status honest states", () => {
-  beforeEach(() => { ENV.twilioAccountSid = ""; ENV.twilioAuthToken = ""; ENV.forgeApiKey = ""; });
+  beforeEach(() => { ENV.twilioAccountSid = ""; ENV.twilioAuthToken = ""; ENV.aiApiKey = ""; });
   it("provider_setup_required when Twilio is unconfigured", () => {
-    ENV.forgeApiKey = "k";
+    ENV.aiApiKey = "k";
     expect(getVoiceStatus().state).toBe("provider_setup_required");
   });
   it("voicemail_only when Twilio is set but no LLM", () => {
@@ -74,7 +74,7 @@ describe("voice status honest states", () => {
     expect(getVoiceStatus()).toMatchObject({ state: "voicemail_only", twilioConfigured: true, fromNumber: "+15125550100" });
   });
   it("ai_ready only with both Twilio and LLM", () => {
-    ENV.twilioAccountSid = "AC1"; ENV.twilioAuthToken = "t"; ENV.forgeApiKey = "k";
+    ENV.twilioAccountSid = "AC1"; ENV.twilioAuthToken = "t"; ENV.aiApiKey = "k";
     expect(getVoiceStatus().state).toBe("ai_ready");
   });
 });

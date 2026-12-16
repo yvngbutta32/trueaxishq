@@ -21,6 +21,7 @@ import { voiceApiRouter } from "../voiceApi";
 import { assertSessionSecretConfigured } from "../auth";
 import { recordRequest, normalizeRequestLabel } from "./metrics";
 import { asyncRoute } from "./asyncRoute";
+import { localStorageRouter } from "../localStorageRouter";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -47,7 +48,7 @@ async function startServer() {
   const server = createServer(app);
 
   // ── Trust proxy: required for correct req.secure and req.protocol behind
-  //    reverse proxies (Nginx, Cloudflare, Manus hosting layer, etc.) ───────
+  //    reverse proxies (Nginx, Cloudflare, reverse proxy, etc.) ───────
   app.set("trust proxy", 1);
 
   // ── Gzip/Brotli compression for all responses ────────────────────────────
@@ -95,6 +96,7 @@ async function startServer() {
   app.use("/api/sub", subApiRouter);
   app.use("/api/asset", assetApiRouter);
   app.use("/api/voice", voiceApiRouter);
+  app.use(localStorageRouter);
 
   // ── Health Check ─────────────────────────────────────────────────────────
   app.get("/api/health", asyncRoute(async (_req, res) => {

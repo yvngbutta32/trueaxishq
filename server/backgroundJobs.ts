@@ -470,7 +470,7 @@ async function runMonthlyReport() {
               invoicesPaid,
               invoicesOutstanding,
               aiInsight: `You completed ${totalBookings} booking${totalBookings !== 1 ? "s" : ""} this month.`,
-              dashboardUrl: process.env.VITE_FRONTEND_FORGE_API_URL?.replace("/api", "") || "https://trueaxishq.com",
+              dashboardUrl: process.env.SITE_ORIGIN || process.env.VITE_SITE_URL || "https://trueaxishq.com",
             }),
           });
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 /**
- * llmEndpointConfig — pins how BUILT_IN_FORGE_API_URL / _MODEL are honoured.
+ * llmEndpointConfig — pins how AI_API_URL / _MODEL are honoured.
  *
  * Why this exists: the launch stack documents Gemini 2.5 Flash via Google AI
  * Studio. Gemini's OpenAI-compatible surface lives at
@@ -37,12 +37,12 @@ async function invokeWith(env: {
   model?: string;
 }): Promise<Captured> {
   vi.resetModules();
-  if (env.url === undefined) delete process.env.BUILT_IN_FORGE_API_URL;
-  else process.env.BUILT_IN_FORGE_API_URL = env.url;
-  if (env.key === undefined) delete process.env.BUILT_IN_FORGE_API_KEY;
-  else process.env.BUILT_IN_FORGE_API_KEY = env.key;
-  if (env.model === undefined) delete process.env.BUILT_IN_FORGE_API_MODEL;
-  else process.env.BUILT_IN_FORGE_API_MODEL = env.model;
+  if (env.url === undefined) delete process.env.AI_API_URL;
+  else process.env.AI_API_URL = env.url;
+  if (env.key === undefined) delete process.env.AI_API_KEY;
+  else process.env.AI_API_KEY = env.key;
+  if (env.model === undefined) delete process.env.AI_API_MODEL;
+  else process.env.AI_API_MODEL = env.model;
 
   const captured: Captured = {};
   stubFetch(captured);
@@ -53,9 +53,9 @@ async function invokeWith(env: {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete process.env.BUILT_IN_FORGE_API_URL;
-  delete process.env.BUILT_IN_FORGE_API_KEY;
-  delete process.env.BUILT_IN_FORGE_API_MODEL;
+  delete process.env.AI_API_URL;
+  delete process.env.AI_API_KEY;
+  delete process.env.AI_API_MODEL;
 });
 
 describe("LLM endpoint configuration", () => {
@@ -90,7 +90,7 @@ describe("LLM endpoint configuration", () => {
     expect(c.body.model).toBe("gemini-2.5-flash");
   });
 
-  it("honours BUILT_IN_FORGE_API_MODEL when set", async () => {
+  it("honours AI_API_MODEL when set", async () => {
     const c = await invokeWith({
       url: "https://api.openai.com",
       key: "sk-x",
@@ -101,8 +101,8 @@ describe("LLM endpoint configuration", () => {
 
   it("still fails fast and honestly when no endpoint is configured", async () => {
     vi.resetModules();
-    delete process.env.BUILT_IN_FORGE_API_URL;
-    process.env.BUILT_IN_FORGE_API_KEY = "key-but-no-endpoint";
+    delete process.env.AI_API_URL;
+    process.env.AI_API_KEY = "key-but-no-endpoint";
     const { invokeLLM } = await import("./_core/llm");
     await expect(
       invokeLLM({ messages: [{ role: "user", content: "hi" }] as any }),

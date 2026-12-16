@@ -214,9 +214,9 @@ const normalizeToolChoice = (
  * fully self-hosted, OpenAI-compatible server (Ollama, vLLM, llama.cpp). When
  * unset, calls fail fast and every caller degrades honestly. */
 const resolveApiUrl = () => {
-  const url = (ENV.forgeApiUrl ?? "").trim();
+  const url = (ENV.aiApiUrl ?? "").trim();
   if (!url) {
-    throw new Error("LLM endpoint is not configured (set BUILT_IN_FORGE_API_URL to your own OpenAI-compatible server)");
+    throw new Error("LLM endpoint is not configured (set AI_API_URL to your own OpenAI-compatible server)");
   }
   const trimmed = url.replace(/\/$/, "");
   // Two accepted shapes:
@@ -232,13 +232,13 @@ const resolveApiUrl = () => {
  * OpenAI-compatible surface expects "gemini-2.5-flash", a self-hosted Ollama
  * expects its own tag). Default stays the documented launch model. */
 const resolveModel = () => {
-  const configured = (process.env.BUILT_IN_FORGE_API_MODEL ?? "").trim();
+  const configured = (process.env.AI_API_MODEL ?? "").trim();
   return configured || "gemini-2.5-flash";
 };
 
 const assertApiKey = () => {
-  if (!ENV.forgeApiKey) {
-    throw new Error("LLM API key is not configured (BUILT_IN_FORGE_API_KEY)");
+  if (!ENV.aiApiKey) {
+    throw new Error("LLM API key is not configured (AI_API_KEY)");
   }
 };
 
@@ -338,7 +338,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${ENV.forgeApiKey}`,
+      authorization: `Bearer ${ENV.aiApiKey}`,
     },
     body: JSON.stringify(payload),
   });

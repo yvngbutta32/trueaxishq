@@ -1,51 +1,11 @@
-// Preconfigured storage helpers for Manus WebDev templates
-// Uses the Biz-provided storage proxy (Authorization: Bearer <token>)
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
-import { ENV } from './_core/env';
+const DEFAULT_URL_TTL_SECONDS = 10 * 365 * 24 * 60 * 60;
+const STORAGE_ROOT = path.resolve(process.env.STORAGE_DIR?.trim() || path.join(process.cwd(), "data", "storage"));
 
-type StorageConfig = { baseUrl: string; apiKey: string };
-
-function getStorageConfig(): StorageConfig {
-  const baseUrl = ENV.forgeApiUrl;
-  const apiKey = ENV.forgeApiKey;
-
-  if (!baseUrl || !apiKey) {
-    throw new Error(
-      "Storage proxy credentials missing: set BUILT_IN_FORGE_API_URL and BUILT_IN_FORGE_API_KEY"
-    );
-  }
-
-  return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey };
-}
-
-function buildUploadUrl(baseUrl: string, relKey: string): URL {
-  const url = new URL("v1/storage/upload", ensureTrailingSlash(baseUrl));
-  url.searchParams.set("path", normalizeKey(relKey));
-  return url;
-}
-
-async function buildDownloadUrl(
-  baseUrl: string,
-  relKey: string,
-  apiKey: string
-): Promise<string> {
-  const downloadApiUrl = new URL(
-    "v1/storage/downloadUrl",
-    ensureTrailingSlash(baseUrl)
-  );
-  downloadApiUrl.searchParams.set("path", normalizeKey(relKey));
-  const response = await fetch(downloadApiUrl, {
-    method: "GET",
-    headers: buildAuthHeaders(apiKey),
-  });
-  return (await response.json()).url;
-}
-
-function ensureTrailingSlash(value: string): string {
-  return value.endsWith("/") ? value : `${value}/`;
-}
-
-function normalizeKey(relKey: string): string {
+export function normalizeKey(relKey: string): string {
   const key = relKey.replace(/\\/g, "/").replace(/^\/+/, "");
   if (
     !key ||
@@ -61,54 +21,62 @@ function normalizeKey(relKey: string): string {
   return key;
 }
 
-function toFormData(
-  data: Buffer | Uint8Array | string,
-  contentType: string,
-  fileName: string
-): FormData {
-  const blob =
-    typeof data === "string"
-      ? new Blob([data], { type: contentType })
-      : new Blob([data as any], { type: contentType });
-  const form = new FormData();
-  form.append("file", blob, fileName || "file");
-  return form;
+function storageSecret(): string {
+  const secret = process.env.STORAGE_SIGNING_SECRET?.trim() || process.env.JWT_SECRET?.trim();
+  if (!secret) throw new Error("Storage signing secret missing: set JWT_SECRET or STORAGE_SIGNING_SECRET");
+  return secret;
 }
 
-function buildAuthHeaders(apiKey: string): HeadersInit {
-  return { Authorization: `Bearer ${apiKey}` };
+function signatureFor(key: string, expires: number): string {
+  return createHmac("sha256", storageSecret()).update(`${key}:${expires}`).digest("hex");
+}
+
+function signedUrl(key: string): string {
+  const expires = Math.floor(Date.now() / 1000) + Number(process.env.STORAGE_URL_TTL_SECONDS || DEFAULT_URL_TTL_SECONDS);
+  return `/api/storage/${key}?expires=${expires}&signature=${signatureFor(key, expires)}`;
+}
+
+export function verifyStorageSignature(relKey: string, expiresValue: string, signature: string): string {
+  const key = normalizeKey(relKey);
+  const expires = Number(expiresValue);
+  if (!Number.isSafeInteger(expires) || expires < Math.floor(Date.now() / 1000)) {
+    throw new Error("Storage URL expired");
+  }
+  const expected = signatureFor(key, expires);
+  const supplied = Buffer.from(signature, "hex");
+  const expectedBuffer = Buffer.from(expected, "hex");
+  if (supplied.length !== expectedBuffer.length || !timingSafeEqual(supplied, expectedBuffer)) {
+    throw new Error("Invalid storage signature");
+  }
+  return key;
+}
+
+export function storageFilePath(relKey: string): string {
+  const key = normalizeKey(relKey);
+  const filePath = path.resolve(STORAGE_ROOT, key);
+  if (filePath !== STORAGE_ROOT && !filePath.startsWith(`${STORAGE_ROOT}${path.sep}`)) {
+    throw new Error("Invalid storage key");
+  }
+  return filePath;
 }
 
 export async function storagePut(
   relKey: string,
   data: Buffer | Uint8Array | string,
-  contentType = "application/octet-stream"
+  _contentType = "application/octet-stream"
 ): Promise<{ key: string; url: string }> {
-  const { baseUrl, apiKey } = getStorageConfig();
   const key = normalizeKey(relKey);
-  const uploadUrl = buildUploadUrl(baseUrl, key);
-  const formData = toFormData(data, contentType, key.split("/").pop() ?? key);
-  const response = await fetch(uploadUrl, {
-    method: "POST",
-    headers: buildAuthHeaders(apiKey),
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const message = await response.text().catch(() => response.statusText);
-    throw new Error(
-      `Storage upload failed (${response.status} ${response.statusText}): ${message}`
-    );
-  }
-  const url = (await response.json()).url;
-  return { key, url };
+  const filePath = storageFilePath(key);
+  await mkdir(path.dirname(filePath), { recursive: true, mode: 0o750 });
+  await writeFile(filePath, data);
+  return { key, url: signedUrl(key) };
 }
 
-export async function storageGet(relKey: string): Promise<{ key: string; url: string; }> {
-  const { baseUrl, apiKey } = getStorageConfig();
+export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
-  return {
-    key,
-    url: await buildDownloadUrl(baseUrl, key, apiKey),
-  };
+  return { key, url: signedUrl(key) };
+}
+
+export async function readStoredFile(relKey: string): Promise<Buffer> {
+  return readFile(storageFilePath(relKey));
 }

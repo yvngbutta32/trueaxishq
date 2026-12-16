@@ -150,13 +150,13 @@ fi
 
 # ─── 6. LLM / AI receptionist (OpenAI-compatible endpoint probe) ──────────────
 echo "── AI receptionist (LLM)"
-if [ -n "${BUILT_IN_FORGE_API_URL:-}" ] && [ -n "${BUILT_IN_FORGE_API_KEY:-}" ]; then
-  LLM_URL="${BUILT_IN_FORGE_API_URL:-}"
+if [ -n "${AI_API_URL:-}" ] && [ -n "${AI_API_KEY:-}" ]; then
+  LLM_URL="${AI_API_URL:-}"
   # A full endpoint path may be configured (Gemini: .../v1beta/openai/chat/completions).
   # Probe the base's /models listing, never <endpoint>/models.
   LLM_URL="${LLM_URL%/}"; LLM_URL="${LLM_URL%/chat/completions}"
   case "$LLM_URL" in */) ;; *) LLM_URL="$LLM_URL/";; esac
-  LLM_CODE=$(curl -s -m 15 -o /tmp/llmprobe.json -w "%{http_code}" -H "Authorization: Bearer ${BUILT_IN_FORGE_API_KEY:-}" "${LLM_URL}models" || echo 000)
+  LLM_CODE=$(curl -s -m 15 -o /tmp/llmprobe.json -w "%{http_code}" -H "Authorization: Bearer ${AI_API_KEY:-}" "${LLM_URL}models" || echo 000)
   case "$LLM_CODE" in
     200) ok "LLM endpoint accepted the key — AI voice receptionist + assistant features go live";;
     401|403) bad "LLM endpoint rejected the API key";;
@@ -164,7 +164,7 @@ if [ -n "${BUILT_IN_FORGE_API_URL:-}" ] && [ -n "${BUILT_IN_FORGE_API_KEY:-}" ];
     *) bad "LLM endpoint returned HTTP $LLM_CODE: $(head -c 120 /tmp/llmprobe.json)";;
   esac
 else
-  skip "BUILT_IN_FORGE_API_URL/KEY — AI fail-fast degradation stays until set (Gemini free tier: no credit card)"
+  skip "AI_API_URL/KEY — AI fail-fast degradation stays until set (Gemini free tier: no credit card)"
 fi
 
 # ─── 6. Site origin ──────────────────────────────────────────────────────────

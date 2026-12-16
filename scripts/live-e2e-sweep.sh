@@ -40,8 +40,8 @@ PORT="${PORT}" \
 NODE_ENV=production \
 SITE_ORIGIN="${BASE_URL}" \
 TWILIO_AUTH_TOKEN="e2e-twilio-token" \
-BUILT_IN_FORGE_API_URL="http://localhost:4001/v1" \
-BUILT_IN_FORGE_API_KEY="e2e-forge-key" \
+AI_API_URL="http://localhost:4001/v1" \
+AI_API_KEY="e2e-ai-key" \
 node dist/index.js > /tmp/live-e2e-sweep-server.log 2>&1 &
 SERVER_PID=$!
 trap 'kill ${SERVER_PID} 2>/dev/null; pkill -f "node dist/index.js" 2>/dev/null' EXIT

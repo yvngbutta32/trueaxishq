@@ -258,7 +258,7 @@ export function getVoiceStatus(): {
   fromNumber: string | null;
 } {
   const twilioConfigured = Boolean(ENV.twilioAccountSid && ENV.twilioAuthToken);
-  const llmConfigured = Boolean(ENV.forgeApiKey);
+  const llmConfigured = Boolean(ENV.aiApiKey);
   const state: VoiceStatusState = !twilioConfigured
     ? "provider_setup_required"
     : llmConfigured

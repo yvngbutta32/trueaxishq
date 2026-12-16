@@ -30,11 +30,12 @@ TrueAxis HQ is fully usable with **zero paid services**. A contract test
 | Geocoding / maps | Keyless OpenStreetMap + Nominatim (free, no account); self-hostable |
 | Calendar sync | ICS feed built in — no Google account needed |
 | Fonts / CDN | Self-hosted; zero third-party requests on page load |
-| Hosting | Any Linux host or the included Dockerfile; no platform lock-in |
+| Hosting | Any Linux host or the included Dockerfile; uploads use a mounted local volume |
 | Mobile | PWA install (no app store fees) |
 
-Nothing in that table requires an account, key, or subscription. Optional
-providers only ever *add* capability (live email/SMS/cards); they are never
+Nothing in that table requires an account, key, or subscription. The database,
+`JWT_SECRET`, and a durable `STORAGE_DIR` are required for a complete install.
+Optional providers only ever *add* capability (live email/SMS/cards); they are never
 required for the app to function, and every one degrades honestly when unset.
 
 ### Selling also costs $0 fixed (revenue economics)
@@ -81,9 +82,10 @@ pnpm start         # NODE_ENV=production node dist/index.js
 
 ## Environment variables
 
-Copy `.env.example` to `.env` and fill in real values. Only `DATABASE_URL` and
-`JWT_SECRET` are strictly required to boot; everything else degrades gracefully
-(see notes in `.env.example`).
+Copy `.env.example` to `.env` and fill in real values. `DATABASE_URL` and
+`JWT_SECRET` are strictly required to boot. `STORAGE_DIR` is required for durable
+uploads and defaults to `./data/storage`; mount it as a persistent Docker volume.
+Everything else degrades gracefully (see notes in `.env.example`).
 
 **Managed business lines** (phone numbers the platform buys for paid clients,
 bundled into their subscription — clients never open a Twilio account) need
@@ -128,14 +130,16 @@ Any Node 20+ platform works (Railway, Render, Fly, a Docker host):
 
 1. Provision a MySQL database and set `DATABASE_URL`.
 2. Set all env vars from `.env.example`.
-3. Run `pnpm install && pnpm build`, then `pnpm db:push` once.
-4. Start with `pnpm start`; point the platform health check at `/api/health`.
+3. Create a durable writable `STORAGE_DIR` volume and ensure the Node process can write it.
+4. Run `pnpm install && pnpm build`, then `pnpm db:push` once.
+5. Start with `pnpm start`; point the platform health check at `/api/health`.
 
 A multi-stage `Dockerfile` is included for container-based deploys:
 
 ```bash
 docker build -t trueaxis-hq .
-docker run -p 3000:3000 --env-file .env trueaxis-hq
+docker volume create trueaxis-storage
+docker run -p 3000:3000 --env-file .env -v trueaxis-storage:/app/data/storage trueaxis-hq
 ```
 
 ## Repository layout
@@ -154,7 +158,7 @@ scripts/  Admin bootstrap + CI bundle-budget check
 1. **Deploy**: any Linux host — `docker compose up` or Node 20+ with `NODE_ENV=production`, MySQL, and `JWT_SECRET` set.
 2. **First account**: set `BOOTSTRAP_INVITE_CODE` (single-use) and create the first owner account, then unset it.
 3. **Smoke test the deployment**: `BASE_URL=https://your-domain.com ./scripts/smoke.sh` — ten checks: health, app shell, self-hosted fonts, pricing/status/security pages, API auth gates (public REST + tRPC metrics must 401 anonymous), and token pages 404 honestly.
-4. **Optional providers** (none required): SMTP for live email, Stripe live keys for online payments, Twilio for SMS, Gemini for AI. Each degrades honestly when unset.
+4. **Optional providers** (none required): SMTP for live email/owner alerts, Stripe live keys for online payments, Twilio for SMS, Google Calendar credentials for calendar sync, and an OpenAI-compatible endpoint for AI. Each degrades honestly when unset.
 5. **Verify credentials live**: `bash scripts/verify-credentials.sh` — live-probes every provider key you have set (SMTP auth handshake, Stripe account fetch, Twilio API, LLM endpoint, Google OAuth, site health) and prints PASS/FAIL per group. See `docs/working-notes/credential-intake.md` for the fact-checked provider playbook (Brevo for SMTP, Gemini free tier, Twilio toll-free verification path).
 6. **Sell**: plans and the pricing page share one source of truth (`shared/plans.ts`), so what the page says is what Stripe charges.
 

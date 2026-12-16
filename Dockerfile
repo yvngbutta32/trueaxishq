@@ -23,6 +23,8 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod && \
     addgroup -S app && adduser -S app -G app
 
+RUN mkdir -p /app/data/storage && chown -R app:app /app/data
+
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/drizzle.config.ts ./drizzle.config.ts
