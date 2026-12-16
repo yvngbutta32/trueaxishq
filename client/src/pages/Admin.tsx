@@ -694,7 +694,7 @@ export default function Admin() {
                     </div>
                     <div>
                       <label className="form-label">Support Email</label>
-                      <input type="email" value={settingsForm.supportEmail ?? ""} onChange={e => updateField("supportEmail", e.target.value)} className="form-input-light" placeholder="support@trueaxishq.com" maxLength={320} />
+                      <input type="email" value={settingsForm.supportEmail ?? ""} onChange={e => updateField("supportEmail", e.target.value)} className="form-input-light" placeholder="Enter a verified support email (optional)" maxLength={320} />
                     </div>
                     <div>
                       <label className="form-label">Support Phone</label>

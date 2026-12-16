@@ -32,7 +32,7 @@ const faqs = [
   { q: "How do I get started?", a: "Create an account with an invitation code to explore the workspace. Package availability and billing configuration are confirmed during onboarding." },
   { q: "Can I manage billing later?", a: "Billing controls appear in your workspace when payment configuration is active." },
   { q: "Which payment methods are available?", a: "Available methods are shown at checkout when payment configuration is active." },
-  { q: "Where can I ask billing questions?", a: "Contact billing@trueaxishq.com for help with billing questions." },
+  { q: "Where can I ask billing questions?", a: "Use the contact form and include your billing question and account details." },
   { q: "What happens to my data?", a: "Use the workspace export tools for the information available to your account. Contact support for account-specific requests." },
   { q: "What is Client Pulse AI™?", a: "Client Pulse summarizes configured relationship signals into an owner-facing score and suggested follow-up actions. You remain responsible for reviewing every business decision and message." },
 ];
@@ -287,7 +287,7 @@ export default function Pricing() {
             </div>
             <div className="text-center sm:text-left">
               <h3 style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--foreground)" }}>Clear billing guidance</h3>
-              <p className="mt-1 text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>Billing controls and payment availability are shown in your workspace when payment configuration is active. For account questions, contact billing@trueaxishq.com.</p>
+              <p className="mt-1 text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>Billing controls and payment availability are shown in your workspace when payment configuration is active. For account questions, use the contact form.</p>
             </div>
           </div>
         </div>

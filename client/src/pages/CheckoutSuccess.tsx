@@ -70,9 +70,7 @@ export default function CheckoutSuccess() {
           </div>
           <p className="text-xs text-gray-500 mt-5">
             Questions?{" "}
-            <a href="mailto:support@trueaxishq.com" className="text-amber-ink hover:underline">
-              support@trueaxishq.com
-            </a>
+            <button type="button" onClick={() => navigate("/contact")} className="text-amber-ink hover:underline">Use the contact form</button>
           </p>
         </div>
       </div>
@@ -162,10 +160,10 @@ export default function CheckoutSuccess() {
         </div>
 
         <p className="text-xs text-gray-600 mt-6">
-          You can review billing details from your workspace. Questions? Email{" "}
-          <a href="mailto:support@trueaxishq.com" className="text-amber-ink hover:underline focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-1 rounded">
-            support@trueaxishq.com
-          </a>
+          You can review billing details from your workspace. Questions?{" "}
+          <button type="button" onClick={() => navigate("/contact")} className="text-amber-ink hover:underline focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-1 rounded">
+            Use the contact form
+          </button>
         </p>
       </main>
     </div>

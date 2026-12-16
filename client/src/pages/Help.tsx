@@ -103,7 +103,7 @@ const categories = [
       },
       {
         q: "Do you offer refunds?",
-        a: "For account-specific billing questions, contact billing@trueaxishq.com.",
+        a: "For account-specific billing questions, use the contact form and include your account details.",
       },
     ],
   },
@@ -224,14 +224,14 @@ export default function Help() {
         {/* Contact support */}
         <section className="bg-white border border-[var(--border)] rounded-xl p-8 text-center">
           <h2 className="text-xl font-bold mb-2">Still need help?</h2>
-          <p className="text-[var(--muted-foreground)] text-sm mb-6">Contact support for help with your TrueAxis HQ workspace.</p>
+          <p className="text-[var(--muted-foreground)] text-sm mb-6">Use the in-app contact form for help with your TrueAxis HQ workspace.</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <a
-              href="mailto:support@trueaxishq.com"
+              href="/contact"
               className="flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] focus:ring-offset-2 focus:ring-offset-[#F2F0EC] min-h-[48px]"
             >
               <Mail className="w-4 h-4" />
-              Email Support
+              Open Contact Form
             </a>
             <button
               onClick={() => navigate(isAuthenticated ? "/dashboard" : "/login")}
@@ -241,7 +241,7 @@ export default function Help() {
               {isAuthenticated ? "Open Dashboard" : "Sign In"}
             </button>
           </div>
-          <p className="text-xs text-gray-600 mt-4">support@trueaxishq.com</p>
+          <p className="text-xs text-gray-600 mt-4">Messages are saved in TrueAxis HQ for review.</p>
         </section>
       </div>
 

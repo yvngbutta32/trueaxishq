@@ -1,7 +1,7 @@
 import { TRUEAXIS_LOGO_URL } from "@shared/const";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, Zap, Mail, Clock, CheckCircle, Send } from "lucide-react";
+import { ArrowLeft, Mail, CheckCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -44,7 +44,7 @@ export default function Contact() {
         message: form.message.trim(),
       });
       setSubmitted(true);
-      toast.success("Message received. Follow-up depends on configured support delivery.");
+      toast.success("Message received and saved in TrueAxis HQ.");
     } catch {
       toast.error("Something went wrong. Please try again later.");
     }
@@ -109,30 +109,17 @@ export default function Contact() {
             <h1 className="text-4xl sm:text-5xl font-extrabold mb-4 leading-tight">
               We'd love to<br /><span className="text-amber-ink">hear from you.</span>
             </h1>
-            <p className="text-[var(--foreground-soft)] leading-relaxed mb-10">
-              For product, pricing, or account questions, send a message for review in TrueAxis HQ.
+            <p className="text-[var(--foreground-soft)] leading-relaxed mb-6">
+              Have a question about TrueAxis HQ? Use the form and send us the details. Your message is saved securely in the app for review.
             </p>
-
-            <div className="space-y-5">
-              {[
-                { icon: Mail, title: "Support contact", value: "support@trueaxishq.com", sub: "General questions and account help" },
-                { icon: Mail, title: "Billing contact", value: "billing@trueaxishq.com", sub: "Payment and subscription questions" },
-                { icon: Mail, title: "Agency sales contact", value: "sales@trueaxishq.com", sub: "Direct email fallback; use this form if no mail app is configured", href: "mailto:sales@trueaxishq.com" },
-                { icon: Clock, title: "Follow-up timing", value: "Configured during launch", sub: "Response timing requires verified support delivery" },
-              ].map(({ icon: Icon, title, value, sub, href }) => (
-                <div key={title} className="flex items-start gap-4 bg-white border border-[var(--border)] rounded-xl p-4">
-                  <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
-                    <Icon className="w-4 h-4 text-amber-ink" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-[var(--foreground-soft)] mb-0.5">{title}</p>
-                    <p className="text-sm font-medium text-[var(--foreground)]">
-                      {href ? <a href={href} className="underline decoration-[#D4922A]/60 underline-offset-2 hover:text-amber-ink">{value}</a> : value}
-                    </p>
-                    <p className="text-xs text-[var(--muted-foreground)]">{sub}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="flex items-start gap-4 bg-white border border-[var(--border)] rounded-xl p-4">
+              <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
+                <Mail className="w-4 h-4 text-amber-ink" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--foreground)]">Send one message</p>
+                <p className="text-xs text-[var(--muted-foreground)] mt-0.5">No separate email setup is required.</p>
+              </div>
             </div>
           </div>
 
@@ -144,7 +131,7 @@ export default function Contact() {
                   <CheckCircle className="w-8 h-8 text-amber-ink" />
                 </div>
                 <h2 className="text-xl font-bold mb-2">Message Received!</h2>
-                <p className="text-[var(--foreground-soft)] text-sm mb-6">Thank you for reaching out. Your message was received in TrueAxis HQ. Follow-up to <strong className="text-[var(--foreground)]">{form.email}</strong> depends on configured support delivery.</p>
+                <p className="text-[var(--foreground-soft)] text-sm mb-6">Thank you for reaching out. Your message was received and saved in TrueAxis HQ for review.</p>
                 <Button onClick={() => navigate("/")} className="bg-[#D4922A] hover:bg-[#D4911A] text-white border-0 px-6 py-2.5 rounded-xl text-sm">
                   Back to Home
                 </Button>
