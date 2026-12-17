@@ -19,8 +19,19 @@ describe("public evidence-boundary copy", () => {
 
     expect(home).toContain("Workspace preview");
     expect(home).toContain("manage your calendar");
+    expect(home).toContain("Workspace Analytics");
+    expect(home).toContain("Review, edit, and send it when it feels right.");
+    expect(home).toContain("when you run an analysis");
+    expect(home).toContain("Example preview");
     expect(home).not.toContain("Live view");
     expect(home).not.toContain("live iCal feed");
+    expect(home).not.toContain("Live Analytics");
+    expect(home).not.toContain("real-time charts");
+    expect(home).not.toContain("replaces your scheduling app");
+    expect(home).not.toContain("proprietary AI engine");
+    expect(home).not.toContain("in real time");
+    expect(home).not.toContain("automatically.");
+    expect(home).not.toContain("queued in your Follow-Ups panel instantly");
   });
 
   it("does not use unsupported quantified, autonomous, real-time, or absolute data-practice language in the About narrative", () => {

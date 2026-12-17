@@ -617,7 +617,7 @@ function Hero({ onCTA }: { onCTA: () => void }) {
 function TickerBar() {
   const items = [
     "AI-Powered CRM", "Client Pulse", "Smart Invoices", "Smart Follow-Ups",
-    "Live Analytics", "Client Portal", "Secure Job Photos", "Proposal Signing",
+    "Workspace Analytics", "Client Portal", "Secure Job Photos", "Proposal Signing",
     "Time Tracking", "Expense Tracking", "Booking Automation", "Business Insights",
   ];
   const doubled = [...items, ...items];
@@ -675,9 +675,9 @@ function FeaturesSection() {
   const features = [
     { icon: Users, title: "Client CRM", description: "Keep notes, history, revenue, and custom tags with each client so you always know what is going on.", tag: "Core", highlight: false },
     { icon: Calendar, title: "Smart Scheduling", description: "Give clients a booking link, manage your calendar, and keep appointments from getting lost in back-and-forth messages.", tag: "Core", highlight: false },
-    { icon: FileText, title: "Invoicing", description: "Create, send, and track invoices. Mark paid, export PDFs, and see overdue alerts instantly.", tag: "Core", highlight: false },
+    { icon: FileText, title: "Invoicing", description: "Create, send, and track invoices. Mark paid, export PDFs, and review overdue status.", tag: "Core", highlight: false },
     { icon: Mail, title: "AI Follow-Ups", description: "Get a thoughtful follow-up draft based on the client’s history. Review it, edit it, and send it when it feels right.", tag: "AI", highlight: false },
-    { icon: BarChart3, title: "Live Analytics", description: "MRR, ARR, booking trends, and revenue forecasts. Real-time charts from your actual data.", tag: "Core", highlight: false },
+    { icon: BarChart3, title: "Workspace Analytics", description: "Review MRR, ARR, booking trends, and revenue forecasts from the data recorded in your workspace.", tag: "Core", highlight: false },
     { icon: Brain, title: "Client Pulse AI™", description: "A quick view of which clients may need a little attention, with the reasons kept visible for your review.", tag: "Exclusive", highlight: true },
   ];
 
@@ -691,7 +691,7 @@ function FeaturesSection() {
             Stop juggling five different tools.
           </h2>
           <p className="mt-4 max-w-xl mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem" }}>
-            TrueAxis HQ replaces your scheduling app, invoicing software, CRM, and email tool — in one platform.
+            Bring scheduling, invoicing, client records, and follow-ups into one workspace—then keep the tools you still need.
           </p>
         </div>
         </Reveal>
@@ -832,8 +832,8 @@ function HowItWorksSection() {
     {
       icon: Mail,
       label: "AI Follow-Ups",
-      heading: "Follow-ups that actually land.",
-      body: "AI drafts personalized follow-up emails for every client based on their history, tone, and relationship stage. Review and send in one click.",
+      heading: "A thoughtful starting point for follow-ups.",
+      body: "Generate a personalized email draft from a client's history, tone, and relationship stage. Review, edit, and send it when it feels right.",
       panel: (
         <div className="space-y-3">
           <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
@@ -867,9 +867,9 @@ function HowItWorksSection() {
     },
     {
       icon: BarChart3,
-      label: "Live Analytics",
+      label: "Workspace Analytics",
       heading: "Insights, not just numbers.",
-      body: "Track MRR, client acquisition, booking trends, and revenue forecasts in real time. Know exactly where your business is heading.",
+      body: "Review MRR, client acquisition, booking trends, and revenue forecasts from the latest data in your workspace.",
       panel: (
         <div className="space-y-3">
           <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
@@ -979,7 +979,7 @@ function HowItWorksSection() {
 
             {/* Step numbers */}
             <div className="hidden lg:flex items-center gap-4 pt-2" style={{ borderTop: "1px solid color-mix(in oklab, var(--foreground) 6%, transparent)" }}>
-              {["01 Set up in minutes", "02 Clients self-book", "03 AI automates", "04 Revenue grows"].map((s, i) => (
+              {["01 Set up in minutes", "02 Clients self-book", "03 Review AI drafts", "04 Track the work"].map((s, i) => (
                 <div key={i} className="text-[10px] font-semibold" style={{ color: "color-mix(in oklab, var(--foreground) 30%, transparent)" }}>{s}</div>
               ))}
             </div>
@@ -1035,18 +1035,18 @@ function ClientPulseShowcase() {
               </span>
             </div>
             <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em", lineHeight: 1.1 }}>
-              Client Pulse AI™
+              Client Pulse
               <br />
-              <span style={{ color: "var(--color-amber-ink)" }}>Know before they leave.</span>
+              <span style={{ color: "var(--color-amber-ink)" }}>See which relationships may need attention.</span>
             </h2>
             <p className="mt-4 mb-8" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem", lineHeight: 1.7 }}>
-              Our proprietary AI engine scores every client relationship 0–100 in real time. It detects churn risk, identifies upsell opportunities, and drafts personalized re-engagement messages — automatically.
+              Client Pulse analyzes recorded booking, invoice, revenue, and contact signals when you run an analysis. It highlights patterns that may need attention and can generate a draft for you to review.
             </p>
             <div className="space-y-3">
               {[
-                { icon: Activity, text: "8-signal health scoring: recency, bookings, revenue, response rate, and more" },
-                { icon: Target, text: "Automatic risk classification: Churn Risk · Going Silent · Upsell Ready · Healthy" },
-                { icon: Brain, text: "AI-drafted re-engagement emails queued in your Follow-Ups panel instantly" },
+                { icon: Activity, text: "Signal-based scoring: recency, bookings, revenue, contact history, and more" },
+                { icon: Target, text: "Reviewable relationship flags: Churn Risk · Going Silent · Upsell Ready · Healthy" },
+                { icon: Brain, text: "AI-generated outreach drafts you can edit and save to Follow-Ups" },
               ].map((item, i) => (
                 <div key={i} className="flex items-start gap-3">
                   <div className="w-8 h-8 rounded flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "rgba(212,146,42,0.08)", border: "1px solid rgba(212,146,42,0.18)" }}>
@@ -1058,14 +1058,14 @@ function ClientPulseShowcase() {
             </div>
           </div>
 
-          {/* Right — live UI preview */}
+          {/* Right — example UI preview */}
           <div className="retro-card overflow-hidden" style={{ border: "1px solid rgba(212,146,42,0.18)" }}>
             <div className="px-5 py-3 flex items-center justify-between" style={{ background: "var(--muted)", borderBottom: "1px solid rgba(212,146,42,0.10)" }}>
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4" style={{ color: "var(--color-amber-ink)" }} />
                 <span style={{ fontWeight: 600, fontSize: "0.875rem", color: "var(--foreground)" }}>Client Pulse</span>
               </div>
-              <span className="tag tag-amber">Live</span>
+              <span className="tag tag-amber">Example preview</span>
             </div>
             <div className="p-4 space-y-2">
               {clients.map((c, i) => (
