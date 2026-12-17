@@ -44,10 +44,11 @@ describe("first-run bootstrap registration", () => {
     expect(authSource).toContain('role: data.role ?? "user"');
   });
 
-  it("documents the bootstrap in .env.example and README", () => {
+  it("documents the bootstrap env var where operators configure it", () => {
+    // Owner decision (Dec 17 2026): the launch runbook is private, so the README no
+    // longer walks through bootstrap. The env template still documents the variable,
+    // which is what an operator actually sets.
     const env = readFileSync(resolve(import.meta.dirname, "../.env.example"), "utf8");
-    const readme = readFileSync(resolve(import.meta.dirname, "../README.md"), "utf8");
     expect(env).toContain("BOOTSTRAP_INVITE_CODE=");
-    expect(readme).toContain("BOOTSTRAP_INVITE_CODE");
   });
 });

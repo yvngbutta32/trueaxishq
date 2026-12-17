@@ -17,7 +17,6 @@ Last updated: Oct 25, 2026, through commit `91a3e90` (main), tagged v1.0.0-rc2.
 | Transactional email | Console fallback is safe and honest (says nothing was really sent) | Owner provides SMTP credentials; one real inbox delivery test |
 | Stripe billing | Full checkout wired incl. ACH/Klarna/Afterpay + subscription sync; unconfigured state fails honestly | Owner provides live Stripe keys; end-to-end checkout, webhook sync, failed-payment, customer-portal checks |
 | Telephony / AI voice | Twilio + Gemini 2.0 Flash engine built and e2e-proven with genuine signatures | Owner provides Twilio credentials; one real phone-call test |
-| Deployment | One-command Oracle installer (`scripts/oracle-setup.sh`) + runbook, fresh-install-proven code path | Owner points DNS at an Oracle instance and runs the installer |
 | Traction | Product capability 8.6/10 (#1 vs 10 competitors in the Oct 2026 scorecard) | First paying companies, G2/Capterra profiles, comparison content |
 
 ## Candid assessment

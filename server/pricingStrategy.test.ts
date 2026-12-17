@@ -94,8 +94,14 @@ describe("launch day readiness", () => {
     expect(existsSync(join(__dirname, "../scripts/smoke.sh"))).toBe(true);
   });
 
-  it("README documents the launch day checklist", () => {
-    expect(read("../README.md")).toContain("Launch day checklist");
-    expect(read("../README.md")).toContain("smoke.sh");
+  it("README documents the health gates without shipping a launch playbook", () => {
+    const readme = read("../README.md");
+    expect(readme).toContain("/api/health");
+    expect(readme).toContain("/api/ready");
+    // Owner decision (Dec 17 2026): launch/deploy instructions are private and must
+    // never come back into this repo. This pins that.
+    expect(readme).not.toContain("Launch day checklist");
+    expect(readme).not.toContain("BOOTSTRAP_INVITE_CODE");
+    expect(readme).not.toMatch(/oracle/i);
   });
 });

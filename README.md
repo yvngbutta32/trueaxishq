@@ -46,8 +46,8 @@ You can charge customers from day one with **zero fixed operating cost**:
   purely usage-based — ~2.9% + 30¢ per transaction, charged only when money comes in.
   No sale, no fee. Plans use inline `price_data`, so there's not even a Stripe
   dashboard configuration step.
-- **Hosting**: any Linux box — including free-tier cloud (e.g. Oracle Cloud Always
-  Free), a home server, or a cheap VPS. The app is a single Node process + MySQL.
+- **Hosting**: any Linux box — a home server, a cheap VPS, or free-tier cloud.
+  The app is a single Node process + MySQL.
 - **Everything else**: already $0 per the table above.
 
 Break-even math on the Starter plan ($49/mo): Stripe takes ~$1.72 per charge, you
@@ -103,7 +103,6 @@ Twilio credentials; they stay honestly off otherwise.
 | `pnpm test`        | Vitest suite (CI gate) |
 | `pnpm check:bundle`| Client bundle size budget (CI gate) |
 | `pnpm db:push`     | Generate + apply Drizzle migrations |
-| `scripts/fresh-install-proof.sh` | Live gate: full migration chain on an empty DB → production boot → smoke (run before any release that touches migrations) |
 | `scripts/live-e2e-sweep.sh` | Live gate: boots the production bundle (NODE_ENV=production) and runs all 5 live e2e suites + smoke (run before any release) |
 | `pnpm format`      | Prettier |
 
@@ -125,25 +124,6 @@ Twilio credentials; they stay honestly off otherwise.
 - **2FA**: TOTP-based two-factor auth for owner accounts; active sessions are
   manageable from Settings.
 
-## Deployment
-
-Any Node 20+ platform works (Railway, Render, Fly, a Docker host):
-
-1. Provision a MySQL database and set `DATABASE_URL`.
-2. Set all env vars from `.env.example`.
-3. Create a durable writable `STORAGE_DIR` volume and ensure the Node process can write it.
-4. Run `pnpm install && pnpm build`, then `pnpm db:push` once.
-5. Start with `pnpm start`; point the platform health check at `/api/ready` and use
-   `/api/health` for dependency-free liveness monitoring.
-
-A multi-stage `Dockerfile` is included for container-based deploys:
-
-```bash
-docker build -t trueaxis-hq .
-docker volume create trueaxis-storage
-docker run -p 3000:3000 --env-file .env -v trueaxis-storage:/app/data/storage trueaxis-hq
-```
-
 ## Repository layout
 
 ```
@@ -151,30 +131,7 @@ client/   React app (public pages, dashboard panels, client portal)
 server/   Express + tRPC routers, background jobs, security, PDF/iCal
 shared/   Types shared between client and server
 drizzle/  Schema + 70 migrations
-docs/     Audit history, research, launch checklists
-scripts/  Admin bootstrap + CI bundle-budget check
+docs/     Audit history and research notes
+scripts/  CI gates and admin tooling
 ```
 
-## Launch day checklist
-
-1. **Deploy**: any Linux host — `docker compose up` or Node 20+ with `NODE_ENV=production`, MySQL, and `JWT_SECRET` set.
-2. **First account**: set `BOOTSTRAP_INVITE_CODE` (single-use) and create the first owner account, then unset it.
-3. **Smoke test the deployment**: `BASE_URL=https://your-domain.com ./scripts/smoke.sh` — ten checks: health, app shell, self-hosted fonts, pricing/status/security pages, API auth gates (public REST + tRPC metrics must 401 anonymous), and token pages 404 honestly.
-4. **Optional providers** (none required): SMTP for live email/owner alerts, Stripe live keys for online payments, Twilio for SMS, Google Calendar credentials for calendar sync, and an OpenAI-compatible endpoint for AI. Each degrades honestly when unset.
-5. **Verify credentials live**: `bash scripts/verify-credentials.sh` — live-probes every provider key you have set (SMTP auth handshake, Stripe account fetch, Twilio API, LLM endpoint, Google OAuth, site health) and prints PASS/FAIL per group. See `docs/working-notes/credential-intake.md` for the fact-checked provider playbook (Brevo for SMTP, Gemini free tier, Twilio toll-free verification path).
-6. **Sell**: plans and the pricing page share one source of truth (`shared/plans.ts`), so what the page says is what Stripe charges.
-
-## First-run setup (creating the first account)
-
-Registration is invite-only: existing owners mint invite codes from Settings.
-That leaves a chicken-and-egg problem on a brand-new install — there is no
-owner yet to mint the first code. Solve it with the bootstrap code:
-
-1. Set `BOOTSTRAP_INVITE_CODE=<your-code>` in the server environment (see `.env.example`).
-2. Open `/login` and register using that code. The first account is created
-   as the owner (admin) and the bootstrap code stops working as soon as the
-   account exists — all later signups use normal invite codes.
-3. Remove `BOOTSTRAP_INVITE_CODE` from the environment when done (optional but recommended).
-
-If you try to register on an empty install without `BOOTSTRAP_INVITE_CODE`
-set, the app tells you exactly that instead of failing silently.
