@@ -40,8 +40,10 @@ describe("public status page honesty", () => {
 
   it("probes the real health endpoint live, with auto-refresh", () => {
     expect(statusSource).toContain('fetch("/api/health"');
+    expect(statusSource).toContain('fetch("/api/ready"');
     expect(statusSource).toContain("setInterval(probe, REFRESH_MS)");
-    expect(statusSource).toContain('body?.status === "healthy"');
+    expect(statusSource).toContain('healthBody?.status === "ok"');
+    expect(statusSource).toContain('readyBody?.status === "ready"');
     // Degraded is reported as degraded — never spun into "operational".
     expect(statusSource).toContain('"Degraded performance');
   });

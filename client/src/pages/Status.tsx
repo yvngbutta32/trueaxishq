@@ -20,11 +20,14 @@ export default function Status() {
   const probe = useCallback(async () => {
     const startedAt = performance.now();
     try {
-      const res = await fetch("/api/health", { cache: "no-store" });
+      const [healthRes, readyRes] = await Promise.all([
+        fetch("/api/health", { cache: "no-store" }),
+        fetch("/api/ready", { cache: "no-store" }),
+      ]);
       const responseMs = Math.round(performance.now() - startedAt);
-      const body = await res.json();
+      const [healthBody, readyBody] = await Promise.all([healthRes.json(), readyRes.json()]);
       setHealth(
-        res.ok && body?.status === "healthy"
+        healthRes.ok && healthBody?.status === "ok" && readyRes.ok && readyBody?.status === "ready"
           ? { kind: "healthy", responseMs, checkedAt: new Date() }
           : { kind: "degraded", responseMs, checkedAt: new Date() }
       );
@@ -51,7 +54,7 @@ export default function Status() {
   const components = [
     { name: "Web application", detail: "The app you're using right now", live: health.kind === "healthy" || health.kind === "degraded" },
     { name: "REST API", detail: "Public /api/v1 surface and in-app API", live: health.kind === "healthy" || health.kind === "degraded" },
-    { name: "Database", detail: "Reported live by the health endpoint", live: health.kind === "healthy" },
+    { name: "Database", detail: "Reported live by the readiness endpoint", live: health.kind === "healthy" },
   ];
 
   return (

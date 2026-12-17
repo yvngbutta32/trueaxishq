@@ -113,7 +113,8 @@ Twilio credentials; they stay honestly off otherwise.
   in-flight requests (10s hard cap). Deploy platforms can restart safely.
 - **Port binding**: in production the server binds exactly `PORT` and fails
   fast if taken (port-scanning is dev-only).
-- **Health check**: `GET /api/health` returns DB connectivity status.
+- **Liveness and readiness**: `GET /api/health` is a dependency-free liveness check;
+  `GET /api/ready` verifies database connectivity for deployment health checks.
 - **Background jobs**: 9 scheduled jobs (reminders, recurring invoices,
   follow-ups, calendar sync, automations) run every hour in-process.
   An authenticated cron hook is also available at
@@ -132,7 +133,8 @@ Any Node 20+ platform works (Railway, Render, Fly, a Docker host):
 2. Set all env vars from `.env.example`.
 3. Create a durable writable `STORAGE_DIR` volume and ensure the Node process can write it.
 4. Run `pnpm install && pnpm build`, then `pnpm db:push` once.
-5. Start with `pnpm start`; point the platform health check at `/api/health`.
+5. Start with `pnpm start`; point the platform health check at `/api/ready` and use
+   `/api/health` for dependency-free liveness monitoring.
 
 A multi-stage `Dockerfile` is included for container-based deploys:
 
