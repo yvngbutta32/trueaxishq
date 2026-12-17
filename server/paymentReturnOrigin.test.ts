@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTrustedPaymentReturnOrigin } from "./paymentReturnOrigin";
 
-const deploymentOrigin = "https://170-9-227-176.sslip.io";
+const deploymentOrigin = "https://deploy.example.test";
 
 describe("payment return origin validation", () => {
   beforeEach(() => {
@@ -43,13 +43,13 @@ describe("payment return origin validation", () => {
   );
 
   it.each([
-    "https://170-9-227-177.sslip.io",
-    "https://sslip.io",
-    "https://attacker.sslip.io",
-    "https://subdomain.170-9-227-176.sslip.io",
-    "https://170-9-227-176.sslip.io.attacker.example",
-    "https://170-9-227-176.sslip.io:8443",
-    "http://170-9-227-176.sslip.io",
+    "https://other.example.test",
+    "https://example.test",
+    "https://attacker.example.test",
+    "https://subdomain.deploy.example.test",
+    "https://deploy.example.test.attacker.example",
+    "https://deploy.example.test:8443",
+    "http://deploy.example.test",
     "https://attacker.example",
     "https://trueaxishq.com.attacker.example",
     "https://manus.computer.attacker.example",
@@ -60,17 +60,17 @@ describe("payment return origin validation", () => {
   });
 
   it.each([
-    "http://170-9-227-176.sslip.io",
-    "ftp://170-9-227-176.sslip.io",
-    "//170-9-227-176.sslip.io",
-    "https://user:password@170-9-227-176.sslip.io",
-    "https://attacker.example@170-9-227-176.sslip.io",
-    "https://170-9-227-176.sslip.io/",
-    "https://170-9-227-176.sslip.io/pay/token",
-    "https://170-9-227-176.sslip.io?next=https://attacker.example",
-    "https://170-9-227-176.sslip.io#redirect",
-    " https://170-9-227-176.sslip.io",
-    "https://170-9-227-176.sslip.io\n",
+    "http://deploy.example.test",
+    "ftp://deploy.example.test",
+    "//deploy.example.test",
+    "https://user:password@deploy.example.test",
+    "https://attacker.example@deploy.example.test",
+    "https://deploy.example.test/",
+    "https://deploy.example.test/pay/token",
+    "https://deploy.example.test?next=https://attacker.example",
+    "https://deploy.example.test#redirect",
+    " https://deploy.example.test",
+    "https://deploy.example.test\n",
     "not a URL",
     "",
   ])("does not trust an insecure or malformed origin even if configured: %s", (origin) => {
@@ -79,10 +79,10 @@ describe("payment return origin validation", () => {
   });
 
   it.each([
-    "https://170-9-227-176.sslip.io/",
-    "https://170-9-227-176.sslip.io/pay/token",
-    "https://user:password@170-9-227-176.sslip.io",
-    "https://170-9-227-176.sslip.io?redirect=1",
+    "https://deploy.example.test/",
+    "https://deploy.example.test/pay/token",
+    "https://user:password@deploy.example.test",
+    "https://deploy.example.test?redirect=1",
     "not a URL",
     "",
   ])("does not derive trusted origins from invalid SITE_ORIGIN values: %s", (configured) => {
