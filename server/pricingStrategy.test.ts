@@ -86,6 +86,7 @@ describe("launch day readiness", () => {
   it("smoke script exists, is executable, and checks the real gates (health, auth 401s, honest 404s)", () => {
     const sh = readFileSync(join(__dirname, "../scripts/smoke.sh"), "utf8");
     expect(sh).toContain("/api/health");
+    expect(sh).toContain("/api/ready");
     expect(sh).toContain('check "public API is gated"     401');
     expect(sh).toContain('check "tRPC ops metrics gated" 401');
     expect(sh).toContain('check "expired tracking token"  404');

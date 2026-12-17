@@ -22,4 +22,14 @@ describe("launch readiness contract", () => {
     expect(dashboardSource).toContain('panel: "launch"');
     expect(dashboardSource).toContain('<LaunchReadiness onNavigate={setActiveWithScroll} />');
   });
+
+  it("self-hosting runbooks distinguish liveness from database readiness", () => {
+    const deployGuide = readFileSync(resolve(process.cwd(), "docs/working-notes/DEPLOY-GUIDE.md"), "utf8");
+    const oracleRunbook = readFileSync(resolve(process.cwd(), "docs/working-notes/oracle-deploy-runbook.md"), "utf8");
+    expect(deployGuide).toContain("/api/health");
+    expect(deployGuide).toContain("/api/ready");
+    expect(deployGuide).toContain('"status":"ok"');
+    expect(deployGuide).toContain('"status":"ready"');
+    expect(oracleRunbook).toContain("/api/ready");
+  });
 });
