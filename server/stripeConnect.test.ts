@@ -110,8 +110,8 @@ describe("developer/owner scoping (support email yes, phone never required)", ()
     }
   });
 
-  it("SUPPORT_EMAIL is the developer's public contact and is exposed by the health endpoint", () => {
-    expect(source("./_core/index.ts")).toContain("supportEmail: process.env.SUPPORT_EMAIL || null");
+  it("SUPPORT_EMAIL is the developer's public contact without being exposed by anonymous health", () => {
+    expect(source("./_core/index.ts")).not.toContain("supportEmail: process.env.SUPPORT_EMAIL || null");
     expect(source("../.env.example")).toContain("SUPPORT_EMAIL");
     expect(source("./routers.ts")).toContain("supportEmail: process.env.SUPPORT_EMAIL || null");
   });

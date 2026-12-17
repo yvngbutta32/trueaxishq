@@ -38,8 +38,15 @@ describe("public booking safety contract", () => {
   it("keeps anonymous health responses limited to liveness while owner health uses a protected procedure", () => {
     const entry = source("server/_core/index.ts");
     const system = source("server/_core/systemRouter.ts");
+    const healthStart = entry.indexOf('app.get("/api/health"');
+    const readyStart = entry.indexOf('app.get("/api/ready"');
+    const healthRoute = entry.slice(healthStart, readyStart);
     expect(entry).not.toContain("checks.stripe");
     expect(entry).not.toContain("checks.llm");
+    expect(healthRoute).toContain('res.status(200).json({ status: "ok"');
+    expect(healthRoute).not.toContain("isDatabaseAvailable");
+    expect(entry).toContain('app.get("/api/ready"');
+    expect(entry).toContain('status: ready ? "ready" : "not_ready"');
     expect(system).toContain("health: protectedProcedure");
   });
 });

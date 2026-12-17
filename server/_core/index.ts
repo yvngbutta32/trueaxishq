@@ -42,6 +42,18 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+async function isDatabaseAvailable(): Promise<boolean> {
+  try {
+    const { getDb } = await import("../db");
+    const db = await getDb();
+    if (!db) return false;
+    await db.execute("SELECT 1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function startServer() {
   assertSessionSecretConfigured();
   const app = express();
@@ -98,23 +110,18 @@ async function startServer() {
   app.use("/api/voice", voiceApiRouter);
   app.use(localStorageRouter);
 
-  // ── Health Check ─────────────────────────────────────────────────────────
-  app.get("/api/health", asyncRoute(async (_req, res) => {
-    const start = Date.now();
-    let databaseAvailable = false;
-    try {
-      const { getDb } = await import("../db");
-      const db = await getDb();
-      if (db) {
-        await db.execute("SELECT 1");
-        databaseAvailable = true;
-      }
-    } catch {
-      databaseAvailable = false;
-    }
-    res.status(databaseAvailable ? 200 : 503).json({
-      status: databaseAvailable ? "healthy" : "degraded",
-      supportEmail: process.env.SUPPORT_EMAIL || null,
+  // ── Health and readiness checks ──────────────────────────────────────────
+  // Keep the anonymous health route dependency-free: load balancers need a
+  // liveness signal even while a database is restarting, and this response
+  // must not disclose integration state. Use /api/ready for deployment checks.
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  app.get("/api/ready", asyncRoute(async (_req, res) => {
+    const ready = await isDatabaseAvailable();
+    res.status(ready ? 200 : 503).json({
+      status: ready ? "ready" : "not_ready",
       timestamp: new Date().toISOString(),
     });
   }));

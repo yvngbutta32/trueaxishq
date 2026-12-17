@@ -25,6 +25,7 @@ check() {
 
 echo "Smoke-testing $BASE_URL"
 check "health endpoint"          200 "$BASE_URL/api/health" "ok\|status"
+check "database readiness"       200 "$BASE_URL/api/ready" "ready"
 check "app shell (SPA)"         200 "$BASE_URL/"
 check "self-hosted fonts"       200 "$BASE_URL/fonts/inter.css"
 check "pricing page"            200 "$BASE_URL/pricing" "TrueAxis"
