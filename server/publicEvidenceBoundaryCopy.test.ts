@@ -29,6 +29,8 @@ describe("public evidence-boundary copy", () => {
     expect(home).not.toContain("real-time charts");
     expect(home).not.toContain("replaces your scheduling app");
     expect(home).not.toContain("proprietary AI engine");
+    expect(home).not.toContain("Client Pulse AI™");
+    expect(home).not.toContain("Exclusive to TrueAxis HQ");
     expect(home).not.toContain("in real time");
     expect(home).not.toContain("automatically.");
     expect(home).not.toContain("queued in your Follow-Ups panel instantly");

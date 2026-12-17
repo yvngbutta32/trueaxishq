@@ -678,7 +678,7 @@ function FeaturesSection() {
     { icon: FileText, title: "Invoicing", description: "Create, send, and track invoices. Mark paid, export PDFs, and review overdue status.", tag: "Core", highlight: false },
     { icon: Mail, title: "AI Follow-Ups", description: "Get a thoughtful follow-up draft based on the client’s history. Review it, edit it, and send it when it feels right.", tag: "AI", highlight: false },
     { icon: BarChart3, title: "Workspace Analytics", description: "Review MRR, ARR, booking trends, and revenue forecasts from the data recorded in your workspace.", tag: "Core", highlight: false },
-    { icon: Brain, title: "Client Pulse AI™", description: "A quick view of which clients may need a little attention, with the reasons kept visible for your review.", tag: "Exclusive", highlight: true },
+    { icon: Brain, title: "Client Pulse", description: "A quick view of which clients may need a little attention, with the reasons kept visible for your review.", tag: "AI", highlight: true },
   ];
 
   return (
@@ -1031,7 +1031,7 @@ function ClientPulseShowcase() {
               <span className="h-px w-8" style={{ background: "color-mix(in oklab, var(--foreground) 30%, transparent)" }} />
               <span className="ledger-label flex items-center gap-2">
                 <Sparkles className="w-3 h-3" style={{ color: "var(--color-amber-ink)" }} />
-                Exclusive to TrueAxis HQ
+                Built into the workspace
               </span>
             </div>
             <h2 style={{ fontWeight: 800, fontSize: "clamp(1.8rem, 3.5vw, 2.75rem)", color: "var(--foreground)", letterSpacing: "-0.025em", lineHeight: 1.1 }}>
