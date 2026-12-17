@@ -15,8 +15,8 @@ import { PLANS as PLAN_SOURCE } from "@shared/plans";
 
 const planPresentation: Record<string, { accentColor: string; cta: string; notIncluded: string[] }> = {
   Starter: { accentColor: "color-mix(in oklab, var(--foreground) 30%, transparent)", cta: "Create Account", notIncluded: ["Client Pulse AI™", "Unlimited follow-ups", "Priority support"] },
-  Pro: { accentColor: "#8A5E10", cta: "Create Account", notIncluded: [] },
-  Agency: { accentColor: "#1E6B45", cta: "Contact Sales", notIncluded: [] },
+  Pro: { accentColor: "var(--color-amber-ink)", cta: "Create Account", notIncluded: [] },
+  Agency: { accentColor: "var(--brand-teal)", cta: "Contact Sales", notIncluded: [] },
 };
 
 const plans = Object.values(PLAN_SOURCE).map((p) => ({
@@ -62,7 +62,7 @@ export default function Pricing() {
       {/* Nav */}
       <nav
         className="sticky top-0 z-50 flex items-center justify-between gap-2 px-3 py-4 sm:px-6"
-        style={{ background: "rgba(247,246,243,0.97)", backdropFilter: "blur(12px)", borderBottom: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}
+        style={{ background: "color-mix(in oklab, var(--background) 96%, transparent)", backdropFilter: "blur(12px)", borderBottom: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}
         aria-label="Pricing navigation"
       >
         <button
@@ -100,7 +100,7 @@ export default function Pricing() {
           <h1 style={{ fontWeight: 800, fontSize: "clamp(2rem, 4.5vw, 3.25rem)", letterSpacing: "-0.03em", color: "var(--foreground)", lineHeight: 1.1 }}>
             Invest in your business.
             <br />
-            <span style={{ color: "#8A5E10" }}>Keep operations in one place.</span>
+            <span style={{ color: "var(--color-amber-ink)" }}>Keep operations in one place.</span>
           </h1>
           <p className="mt-4 mb-10 max-w-xl mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", fontSize: "1.0625rem" }}>
             Review package information and create an account to explore the workspace. Package availability and billing configuration are confirmed during onboarding.
@@ -128,7 +128,7 @@ export default function Pricing() {
       </section>
 
       {/* Pricing clarity banner */}
-      <div className="relative z-10 px-4 py-2.5 text-center text-xs font-semibold leading-5" style={{ background: "rgba(212,146,42,0.12)", borderTop: "1px solid rgba(212,146,42,0.20)", borderBottom: "1px solid rgba(212,146,42,0.20)", color: "#8A5E10" }}>
+      <div className="relative z-10 px-4 py-2.5 text-center text-xs font-semibold leading-5" style={{ background: "rgba(212,146,42,0.12)", borderTop: "1px solid rgba(212,146,42,0.20)", borderBottom: "1px solid rgba(212,146,42,0.20)", color: "var(--color-amber-ink)" }}>
         <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-2">
           <Shield className="w-3.5 h-3.5" />
           Review plan capabilities before creating your workspace
@@ -174,7 +174,7 @@ export default function Pricing() {
                     <span className="mb-1 text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>/mo</span>
                   </div>
                   {annual && (
-                    <p className="text-xs mt-1" style={{ color: "#8A5E10" }}>
+                    <p className="text-xs mt-1" style={{ color: "var(--color-amber-ink)" }}>
                       Billed annually — save ${(plan.price.monthly - plan.price.annual) * 12}/yr
                     </p>
                   )}
@@ -217,7 +217,7 @@ export default function Pricing() {
       </section>
 
       {/* Feature Comparison Table */}
-      <section className="py-20" style={{ background: "#F2F0EC" }}>
+      <section className="py-20" style={{ background: "var(--background)" }}>
         <div className="container max-w-4xl mx-auto px-4">
           <div className="text-center mb-12">
             <div className="section-label mb-3">Full Comparison</div>
@@ -269,7 +269,7 @@ export default function Pricing() {
               { icon: Zap, text: "Operational health diagnostics" },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-2" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>
-                <Icon className="w-4 h-4" style={{ color: "#8A5E10" }} />
+                <Icon className="w-4 h-4" style={{ color: "var(--color-amber-ink)" }} />
                 {text}
               </div>
             ))}
@@ -282,7 +282,7 @@ export default function Pricing() {
         <div className="container max-w-2xl mx-auto">
           <div className="flex flex-col sm:flex-row items-center gap-6 p-7 rounded-xl" style={{ background: "rgba(212,146,42,0.05)", border: "1px solid rgba(212,146,42,0.18)" }}>
             <div className="flex-shrink-0 w-16 h-16 rounded-full flex items-center justify-center" style={{ background: "rgba(212,146,42,0.12)", border: "2px solid rgba(212,146,42,0.30)" }}>
-              <Shield className="w-8 h-8" style={{ color: "#8A5E10" }} />
+              <Shield className="w-8 h-8" style={{ color: "var(--color-amber-ink)" }} />
             </div>
             <div className="text-center sm:text-left">
               <h3 style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--foreground)" }}>Clear billing guidance</h3>
@@ -293,7 +293,7 @@ export default function Pricing() {
       </section>
 
       {/* FAQ */}
-      <section className="py-20 px-4" style={{ background: "#F2F0EC" }}>
+      <section className="py-20 px-4" style={{ background: "var(--background)" }}>
         <div className="container max-w-2xl mx-auto">
           <div className="text-center mb-12">
             <div className="section-label mb-3">FAQ</div>
@@ -313,7 +313,7 @@ export default function Pricing() {
                   style={{ background: openFaq === i ? "rgba(212,146,42,0.04)" : "var(--card)", color: "var(--foreground)", border: "none", minHeight: "auto" }}
                 >
                   {faq.q}
-                  <span className="text-lg transition-transform" style={{ color: "#8A5E10", transform: openFaq === i ? "rotate(45deg)" : "none", display: "inline-block" }}>+</span>
+                  <span className="text-lg transition-transform" style={{ color: "var(--color-amber-ink)", transform: openFaq === i ? "rotate(45deg)" : "none", display: "inline-block" }}>+</span>
                 </button>
                 {openFaq === i && (
                   <div id={`faq-panel-${i}`} role="region" aria-labelledby={`faq-trigger-${i}`} className="px-5 pb-4 text-sm leading-relaxed" style={{ background: "rgba(212,146,42,0.02)", borderTop: "1px solid rgba(212,146,42,0.08)", color: "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>

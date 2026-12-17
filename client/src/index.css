@@ -337,6 +337,8 @@
 .dark {
   color-scheme: dark;
   --color-amber-ink:          #E8A840;
+  --brand-teal:               #79C99A;
+  --brand-teal-dark:          #79C99A;
   --background:              oklch(0.185 0.006 85);  /* warm charcoal #24231F */
   --foreground:              oklch(0.93 0.004 85);   /* warm off-white #EAE8E3 */
   --foreground-soft:         oklch(0.80 0.004 85);   /* body text */

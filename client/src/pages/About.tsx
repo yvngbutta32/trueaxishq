@@ -51,7 +51,7 @@ export default function About() {
           </div>
           <h1 style={{ fontWeight: 800, fontSize: "clamp(2rem, 4.5vw, 3.5rem)", letterSpacing: "-0.03em", color: "var(--foreground)", lineHeight: 1.1 }}>
             Your business deserves<br />
-            <span style={{ color: "#8A5E10" }}>a true axis.</span>
+            <span style={{ color: "var(--color-amber-ink)" }}>a true axis.</span>
           </h1>
           <p className="mt-6 text-lg max-w-2xl mx-auto" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)", lineHeight: 1.7 }}>
             TrueAxis HQ is the command center built for freelancers, coaches, and consultants who are serious about running a real business — not just surviving one project at a time.
@@ -60,7 +60,7 @@ export default function About() {
       </section>
 
       {/* Mission / Values / Promise */}
-      <section className="py-12 px-4" style={{ background: "#F2F0EC" }}>
+      <section className="py-12 px-4" style={{ background: "var(--background)" }}>
         <div className="container max-w-5xl mx-auto grid md:grid-cols-3 gap-5">
           {[
             { icon: Target, title: "Our Mission", body: "To provide independent professionals with a focused workspace for client management, owner-reviewed workflows, and decision-support context." },
@@ -69,7 +69,7 @@ export default function About() {
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="retro-card p-6">
               <div className="w-10 h-10 rounded flex items-center justify-center mb-4" style={{ background: "rgba(212,146,42,0.08)", border: "1px solid rgba(212,146,42,0.18)" }}>
-                <Icon className="w-5 h-5" style={{ color: "#8A5E10" }} />
+                <Icon className="w-5 h-5" style={{ color: "var(--color-amber-ink)" }} />
               </div>
               <h2 style={{ fontWeight: 700, fontSize: "1.0625rem", color: "var(--foreground)", marginBottom: "0.5rem" }}>{title}</h2>
               <p className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)" }}>{body}</p>
@@ -95,7 +95,7 @@ export default function About() {
       </section>
 
       {/* Product principles */}
-      <section className="py-12 px-4" style={{ background: "#F2F0EC" }}>
+      <section className="py-12 px-4" style={{ background: "var(--background)" }}>
         <div className="container max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-px rounded-xl overflow-hidden" style={{ background: "rgba(212,146,42,0.08)" }}>
           {[
             { icon: Users, value: "Clients", label: "Relationships in context" },
@@ -104,7 +104,7 @@ export default function About() {
             { icon: Shield, value: "Privacy", label: "Workspace-scoped access" },
           ].map(({ icon: Icon, value, label }) => (
             <div key={label} className="flex flex-col items-center justify-center py-10 px-6 text-center" style={{ background: "var(--background)" }}>
-              <Icon className="w-5 h-5 mb-3" style={{ color: "#8A5E10" }} />
+              <Icon className="w-5 h-5 mb-3" style={{ color: "var(--color-amber-ink)" }} />
               <p className="stat-number text-3xl mb-1">{value}</p>
               <p className="text-xs uppercase tracking-widest font-semibold" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>{label}</p>
             </div>
@@ -128,7 +128,7 @@ export default function About() {
               "Clarity is a feature. Available numbers, alerts, and suggestions are intended to help owners review their own information.",
             ].map(belief => (
               <li key={belief} className="retro-card flex items-start gap-3 p-4">
-                <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "#8A5E10" }} />
+                <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "var(--color-amber-ink)" }} />
                 <span className="text-sm leading-relaxed" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)" }}>{belief}</span>
               </li>
             ))}
@@ -137,7 +137,7 @@ export default function About() {
       </section>
 
       {/* CTA */}
-      <section className="py-14 px-4 text-center relative overflow-hidden" style={{ background: "#F2F0EC" }}>
+      <section className="py-14 px-4 text-center relative overflow-hidden" style={{ background: "var(--background)" }}>
         <div className="absolute inset-0 retro-grid opacity-25 pointer-events-none" />
         <div className="container relative z-10 max-w-xl mx-auto">
           <h2 style={{ fontWeight: 800, fontSize: "clamp(1.6rem, 3vw, 2.25rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>

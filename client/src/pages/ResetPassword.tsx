@@ -58,7 +58,7 @@ export default function ResetPassword() {
   const passwordMismatch = confirmPassword.length > 0 && confirmPassword !== newPassword;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-12" style={{ background: "#F2F0EC" }}>
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-12" style={{ background: "var(--background)" }}>
       {/* Logo */}
       <button
         onClick={() => navigate("/")}
@@ -72,7 +72,7 @@ export default function ResetPassword() {
       {/* Card */}
       <div
         className="w-full max-w-md rounded-xl p-8 sm:p-10"
-        style={{ background: "#F2F0EC", border: "1px solid rgba(212,146,42,0.15)" }}
+        style={{ background: "var(--background)", border: "1px solid rgba(212,146,42,0.15)" }}
       >
         {/* No token */}
         {!token ? (
@@ -113,7 +113,7 @@ export default function ResetPassword() {
               className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(212,146,42,0.10)", border: "1px solid rgba(212,146,42,0.20)" }}
             >
-              <CheckCircle2 size={32} style={{ color: "#8A5E10" }} />
+              <CheckCircle2 size={32} style={{ color: "var(--color-amber-ink)" }} />
             </div>
             <h1
               className="mb-3"
@@ -145,7 +145,7 @@ export default function ResetPassword() {
               className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(212,146,42,0.10)", border: "1px solid rgba(212,146,42,0.20)" }}
             >
-              <ShieldCheck size={24} style={{ color: "#8A5E10" }} />
+              <ShieldCheck size={24} style={{ color: "var(--color-amber-ink)" }} />
             </div>
             <h1
               className="text-center mb-2"
