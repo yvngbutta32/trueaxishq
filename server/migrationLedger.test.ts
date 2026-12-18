@@ -35,6 +35,36 @@ function stripComments(chunk: string): string {
   return chunk.split("\n").filter(line => !line.trimStart().startsWith("--")).join("\n").trim();
 }
 
+/**
+ * Split a chunk into individual statements, ignoring semicolons inside string
+ * literals and backtick identifiers. drizzle-kit sends each breakpoint-delimited
+ * chunk as ONE query, so a chunk holding two statements fails with ER_PARSE_ERROR
+ * and aborts a fresh install (this is exactly how 0093 broke).
+ */
+function splitStatements(sql: string): string[] {
+  const out: string[] = [];
+  let current = "";
+  let quote: string | null = null;
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (quote) {
+      current += ch;
+      if (ch === "\\" && i + 1 < sql.length) { current += sql[++i]; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") { quote = ch; current += ch; continue; }
+    if (ch === ";") {
+      if (current.trim().length > 0) out.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim().length > 0) out.push(current.trim());
+  return out;
+}
+
 describe("migration ledger integrity (fresh-install guarantee)", () => {
   it("journal and drizzle/*.sql files are in perfect parity — no orphans, no gaps", () => {
     const tags = journal.entries.map(e => `${e.tag}.sql`);
@@ -60,6 +90,19 @@ describe("migration ledger integrity (fresh-install guarantee)", () => {
           STATEMENT_KEYWORDS.test(statement),
           `${entry.tag} contains a fragment that is not a complete statement (breakpoint marker misplaced?):\n${chunk.slice(0, 120)}`
         ).toBe(true);
+      }
+    }
+  });
+
+  it("every chunk holds exactly one statement — a missing breakpoint aborts a fresh install", () => {
+    for (const entry of journal.entries) {
+      const { chunks } = chunksOf(entry.tag);
+      for (const chunk of chunks) {
+        const statements = splitStatements(stripComments(chunk));
+        expect(
+          statements.length,
+          `${entry.tag} packs ${statements.length} statements into one chunk. drizzle-kit sends a chunk as a single query, so this fails a fresh database with ER_PARSE_ERROR. Add "--> statement-breakpoint" between the statements:\n${chunk.slice(0, 160)}`
+        ).toBe(1);
       }
     }
   });

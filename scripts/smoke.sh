@@ -30,7 +30,16 @@ check "app shell (SPA)"         200 "$BASE_URL/"
 check "self-hosted fonts"       200 "$BASE_URL/fonts/inter.css"
 check "pricing page"            200 "$BASE_URL/pricing" "TrueAxis"
 check "status page"             200 "$BASE_URL/status" "status"
-check "security page"           200 "$BASE_URL/security" "security"
+# /security is client-rendered, so the HTML shell never contains the word
+# "security" (the CSP moved from a <meta> tag to a real header). Assert the
+# transport-level guard instead; the page's claims are pinned by
+# server/securityPageContract.test.ts.
+check "security page"            200 "$BASE_URL/security" "TrueAxis"
+if curl -sSI "$BASE_URL/security" | grep -qi '^content-security-policy:'; then
+  echo "PASS security headers (CSP present)"
+else
+  echo "FAIL security headers — no Content-Security-Policy header on /security"; FAIL=1
+fi
 check "public API is gated"     401 "$BASE_URL/api/v1/clients" "api_key"
 check "tRPC ops metrics gated" 401 "$BASE_URL/api/trpc/ops.metrics?batch=1&input=%7B%7D" "UNAUTHORIZED"
 check "expired tracking token"  404 "$BASE_URL/api/track/definitely-not-a-real-token"
