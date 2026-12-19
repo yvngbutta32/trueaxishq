@@ -31,7 +31,7 @@ import { buildAutomationPreview, parseAutomationPreviewActions } from "./automat
 import { buildClientExperiencePreflight } from "./clientExperiencePreflight";
 import { strongPasswordSchema } from "./passwordPolicy";
 import { calculateJobCosting } from "../shared/jobCosting";
-import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
+import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, invoicePayments, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, smsSends, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
 import { registerUser, loginUser, createSessionToken, recordSession, revokeSession, revokeAllSessionsForUser, hashPassword, verifyPassword } from "./auth";
 import { runGoogleCalendarSyncForUser } from "./googleCalendarSync";
 import { recordFailedLogin, isAccountLocked, clearFailedLogins, logSecurityEvent, getClientIp, manualBlockIP, unblockIP, getSecurityStats, allowPasswordResetRequest } from "./security";
@@ -41,8 +41,11 @@ import { sendPushToUser, getVapidKeys } from "./_core/push";
 import { PLANS, PLAN_LIST, type PlanId } from "./products";
 import { withTimeout } from "./utils";
 import { sendSms, normalizePhoneToE164, getSmsDeliveryStatus, wasSmsAcceptedByConfiguredTwilio } from "./_core/sms";
-import { sendMeteredSms, getSmsAllowanceOverview } from "./_core/smsMeter";
+import { sendMeteredSms, getSmsAllowanceOverview, prepaidSmsPriceCents } from "./_core/smsMeter";
 import { customerTwilioStatus, disconnectCustomerTwilio, saveCustomerTwilioCredentials, validateCustomerTwilio } from "./_core/customerTwilio";
+import { buildIntegrationDeliveryHealth } from "./integrationDeliveryHealth";
+import { buildInstallmentSchedule } from "./invoicePaymentPlan";
+import { invoiceAmountToCents, summarizeInvoicePayments, validatePaymentAmount, validateRefundAmount } from "./invoicePayments";
 import { allowSmsLoginRequest, generateSmsLoginCode, hashSmsLoginCode, verifySmsLoginCodeHash, SMS_LOGIN_CODE_TTL_MS, SMS_LOGIN_MAX_ATTEMPTS } from "./_core/smsLogin";
 import { sendReviewRequest, validateReviewSiteUrl, reviewLogWithClientNames, REVIEW_REQUEST_COOLDOWN_DAYS } from "./_core/reviewRequests";
 import { sendEmail, forgotPasswordEmail, invoiceReminderEmail, bookingConfirmationEmail, invoicePaidEmail, followUpEmail, testimonialRequestEmail, monthlyReportEmail, bookingCancelConfirmEmail, newClientWelcomeEmail, intakeAutoReplyEmail, getEmailDeliveryStatus, wasAcceptedByConfiguredSmtp } from "./_core/email";
@@ -624,22 +627,53 @@ const terminalRouter = router({
     return { secret: token.secret };
   }),
   recordCardPresent: protectedProcedure
-    .input(z.object({ invoiceId: z.number().int().positive(), readerNote: z.string().trim().max(200).optional() }))
+    .input(z.object({
+      invoiceId: z.number().int().positive(),
+      /** Optional partial amount in cents; defaults to the remaining balance. */
+      amountCents: z.number().int().positive().max(999_999_999).optional(),
+      readerNote: z.string().trim().max(200).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       const [inv] = await db.select().from(invoices)
         .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
       if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
-      if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
       const paidAt = new Date();
-      await db.update(invoices).set({ status: "paid", paidAt, updatedAt: paidAt })
-        .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id)));
+      // The ledger row and any settlement update commit together, or neither does.
+      const after = await db.transaction(async (tx) => {
+        const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+        const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+        const amountCents = input.amountCents ?? before.balanceCents;
+        try {
+          validatePaymentAmount(before.balanceCents, amountCents);
+        } catch (error) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Invalid payment amount." });
+        }
+        await tx.insert(invoicePayments).values({
+          userId: ctx.user.id,
+          invoiceId: inv.id,
+          amountCents,
+          method: "card",
+          note: input.readerNote ? `Card present — ${input.readerNote}` : "Card present",
+          receivedAt: paidAt,
+        });
+        const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents }]);
+        if (summaryAfter.balanceCents === 0) {
+          await tx.update(invoices).set({ status: "paid", paidAt, updatedAt: paidAt })
+            .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id)));
+        }
+        return summaryAfter;
+      });
+      const settled = after.balanceCents === 0;
       await db.insert(auditLogs).values({
         userId: ctx.user.id, action: "terminal.card_present_recorded", entityType: "invoice", entityId: input.invoiceId,
-        details: JSON.stringify({ readerNote: input.readerNote ?? null, amount: String(inv.amount) }),
+        details: JSON.stringify({ readerNote: input.readerNote ?? null, amountCents: input.amountCents ?? null, settled }),
       });
-      await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount), method: "card_present" });
-      return { success: true, paidAt: paidAt.toISOString() };
+      if (settled) {
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: after.amountCents / 100, method: "card_present" });
+      }
+      return { success: true, paidAt: paidAt.toISOString(), paidCents: after.paidCents, balanceCents: after.balanceCents, state: after.state, settled };
     }),
 });
 
@@ -2199,8 +2233,21 @@ export const appRouter = router({
         const all = await db.select().from(invoices)
           .where(eq(invoices.userId, ctx.user.id))
           .orderBy(desc(invoices.createdAt));
-        if (input?.status && input.status !== "all") return all.filter(i => i.status === input.status);
-        return all;
+        const payments = await db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
+          .from(invoicePayments)
+          .where(eq(invoicePayments.userId, ctx.user.id));
+        const paymentsByInvoice = new Map<number, Array<{ amountCents: number }>>();
+        for (const payment of payments) {
+          const group = paymentsByInvoice.get(payment.invoiceId) ?? [];
+          group.push({ amountCents: payment.amountCents });
+          paymentsByInvoice.set(payment.invoiceId, group);
+        }
+        const withBalances = all.map(inv => {
+          const summary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paymentsByInvoice.get(inv.id) ?? []);
+          return { ...inv, paidCents: summary.paidCents, balanceCents: summary.balanceCents, paymentState: summary.state };
+        });
+        if (input?.status && input.status !== "all") return withBalances.filter(i => i.status === input.status);
+        return withBalances;
       }),
 
     /**
@@ -2222,13 +2269,26 @@ export const appRouter = router({
           .where(and(...conditions))
           .orderBy(desc(invoices.createdAt))
           .limit(10_000);
+        const paymentConditions = [eq(invoicePayments.userId, ctx.user.id)];
+        if (input?.from) paymentConditions.push(gte(invoicePayments.receivedAt, new Date(`${input.from}T00:00:00.000Z`)));
+        if (input?.to) paymentConditions.push(lte(invoicePayments.receivedAt, new Date(`${input.to}T23:59:59.999Z`)));
+        const ledger = await db.select({
+          invoiceId: invoicePayments.invoiceId,
+          amountCents: invoicePayments.amountCents,
+          method: invoicePayments.method,
+          note: invoicePayments.note,
+          receivedAt: invoicePayments.receivedAt,
+        }).from(invoicePayments)
+          .where(and(...paymentConditions))
+          .orderBy(asc(invoicePayments.receivedAt))
+          .limit(20_000);
         const stamp = new Date().toISOString().slice(0, 10);
         return {
           fileName: `trueaxis-accounting-${stamp}.csv`,
           quickBooksInvoicesCsv: buildQuickBooksInvoiceCsv(rows),
-          paymentsCsv: buildPaymentsCsv(rows),
-          monthlySummaryCsv: buildMonthlySummaryCsv(rows),
-          summary: summarizeAccounting(rows),
+          paymentsCsv: buildPaymentsCsv(rows, ledger),
+          monthlySummaryCsv: buildMonthlySummaryCsv(rows, ledger),
+          summary: summarizeAccounting(rows, ledger),
         } as const;
       }),
 
@@ -2247,6 +2307,8 @@ export const appRouter = router({
         dueDate: safeOptionalString(32),
         notes: safeOptionalString(2000),
         status: z.enum(["draft", "sent"]).default("draft"),
+        /** >1 creates that many monthly installment invoices whose amounts sum to the exact total. */
+        installments: z.number().int().min(1).max(12).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
@@ -2255,11 +2317,50 @@ export const appRouter = router({
             .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
           if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
         }
-        const invoiceNumber = generateInvoiceNumber();
         let totalAmount = input.amount ?? 0;
         if (input.lineItems && input.lineItems.length > 0) {
           totalAmount = input.lineItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
         }
+        const planCount = input.installments ?? 1;
+        if (planCount > 1) {
+          let schedule: ReturnType<typeof buildInstallmentSchedule>;
+          try {
+            schedule = buildInstallmentSchedule({ totalCents: Math.round(totalAmount * 100), installments: planCount, firstDueDate: input.dueDate, today: new Date() });
+          } catch (error) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Could not build the payment plan." });
+          }
+          const baseLabel = input.service?.trim() || "Payment plan";
+          // All-or-nothing: every installment insert commits together, or none do.
+          const createdInvoices = await db.transaction(async (tx) => {
+            const rows: Array<{ id: number; invoiceNumber: string; amount: number }> = [];
+            for (const slice of schedule) {
+              const invoiceNumber = generateInvoiceNumber();
+              const label = `${baseLabel} — Payment ${slice.index} of ${schedule.length}`;
+              const [result] = await tx.insert(invoices).values({
+                userId: ctx.user.id,
+                clientId: input.clientId || null,
+                invoiceNumber,
+                clientName: input.clientName,
+                clientEmail: input.clientEmail || null,
+                service: label,
+                amount: (slice.amountCents / 100).toFixed(2),
+                lineItems: JSON.stringify([{ description: label, qty: 1, unitPrice: slice.amountCents / 100 }]),
+                status: input.status,
+                dueDate: slice.dueDate,
+                notes: input.notes || null,
+              });
+              rows.push({ id: Number((result as any).insertId), invoiceNumber, amount: slice.amountCents / 100 });
+            }
+            return rows;
+          });
+          // Workflow events fire only after the commit, so a rollback never announces invoices that do not exist.
+          for (const invoice of createdInvoices) {
+            await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, amount: invoice.amount, clientId: input.clientId ?? null, clientName: input.clientName });
+          }
+          const firstInvoice = createdInvoices[0];
+          return { id: firstInvoice.id, invoiceNumber: firstInvoice.invoiceNumber, success: true, invoiceIds: createdInvoices.map(invoice => invoice.id), installmentCount: createdInvoices.length };
+        }
+        const invoiceNumber = generateInvoiceNumber();
         const [result] = await db.insert(invoices).values({
           userId: ctx.user.id,
           clientId: input.clientId || null,
@@ -2319,9 +2420,25 @@ export const appRouter = router({
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
         if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
         const paidAt = new Date();
-        await db.update(invoices)
-          .set({ status: "paid", paidAt, updatedAt: new Date() })
-          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+        // The ledger row and the paid status commit together, so a failed update cannot leave a ledger row with the invoice still open.
+        await db.transaction(async (tx) => {
+          const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+            .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+          const ledgerBefore = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existingPayments);
+          if (inv.status !== "paid" && ledgerBefore.balanceCents > 0) {
+            await tx.insert(invoicePayments).values({
+              userId: ctx.user.id,
+              invoiceId: inv.id,
+              amountCents: ledgerBefore.balanceCents,
+              method: "other",
+              note: "Marked paid by owner",
+              receivedAt: paidAt,
+            });
+          }
+          await tx.update(invoices)
+            .set({ status: "paid", paidAt, updatedAt: new Date() })
+            .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+        });
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount) });
         // Send invoice paid confirmation email to client
         if (inv.clientEmail) {
@@ -2370,10 +2487,126 @@ export const appRouter = router({
         return { success: true };
       }),
 
+    /**
+     * Record a manual payment (cash, check, bank transfer, card, other) against
+     * an invoice. Partial payments are allowed; the final payment settles the
+     * invoice and emits app.invoice.paid.
+     */
+    recordPayment: protectedProcedure
+      .input(z.object({
+        id: z.number().int().positive(),
+        amountCents: z.number().int().positive().max(999_999_999),
+        method: z.enum(["cash", "check", "bank_transfer", "card", "stripe", "other"]).default("other"),
+        note: safeOptionalString(500),
+        receivedAt: z.string().datetime().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [inv] = await db.select().from(invoices)
+          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
+        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+        const receivedAt = input.receivedAt ? new Date(input.receivedAt) : new Date();
+        // The ledger insert and any settlement update commit together, so a failed update cannot leave a ledger row with the invoice still open.
+        const after = await db.transaction(async (tx) => {
+          const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+            .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+          const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+          try {
+            validatePaymentAmount(before.balanceCents, input.amountCents);
+          } catch (error) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Invalid payment amount." });
+          }
+          await tx.insert(invoicePayments).values({
+            userId: ctx.user.id,
+            invoiceId: inv.id,
+            amountCents: input.amountCents,
+            method: input.method,
+            note: input.note || null,
+            receivedAt,
+          });
+          const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents: input.amountCents }]);
+          if (summaryAfter.balanceCents === 0) {
+            await tx.update(invoices)
+              .set({ status: "paid", paidAt: receivedAt, updatedAt: new Date() })
+              .where(and(eq(invoices.id, inv.id), eq(invoices.userId, ctx.user.id)));
+          }
+          return summaryAfter;
+        });
+        const settled = after.balanceCents === 0;
+        if (settled) {
+          await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: after.amountCents / 100 });
+        }
+        return { success: true, paidCents: after.paidCents, balanceCents: after.balanceCents, state: after.state, settled };
+      }),
+
+    /**
+     * Record a refund against payments already received on an invoice.
+     * The refund is a negative ledger row; a paid invoice reopens when money
+     * is returned. This records an owner-issued refund — it does not move money
+     * at Stripe. Issue the refund in Stripe or your terminal, then record it here.
+     */
+    recordRefund: protectedProcedure
+      .input(z.object({
+        id: z.number().int().positive(),
+        amountCents: z.number().int().positive().max(999_999_999),
+        method: z.enum(["cash", "check", "bank_transfer", "card", "stripe", "other"]).default("other"),
+        note: safeOptionalString(500),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [inv] = await db.select().from(invoices)
+          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
+        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+        const refundedAt = new Date();
+        const after = await db.transaction(async (tx) => {
+          const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+            .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+          const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+          try {
+            validateRefundAmount(before.paidCents, input.amountCents);
+          } catch (error) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Invalid refund amount." });
+          }
+          await tx.insert(invoicePayments).values({
+            userId: ctx.user.id,
+            invoiceId: inv.id,
+            amountCents: -input.amountCents,
+            method: input.method,
+            note: input.note ? `Refund — ${input.note}` : "Refund",
+            receivedAt: refundedAt,
+          });
+          const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents: -input.amountCents }]);
+          if (summaryAfter.balanceCents > 0 && inv.status === "paid") {
+            await tx.update(invoices)
+              .set({ status: "sent", paidAt: null, updatedAt: new Date() })
+              .where(and(eq(invoices.id, inv.id), eq(invoices.userId, ctx.user.id)));
+          }
+          return summaryAfter;
+        });
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "invoice.refund_recorded", entityType: "invoice", entityId: inv.id,
+          details: JSON.stringify({ amountCents: input.amountCents, method: input.method, paidCents: after.paidCents, balanceCents: after.balanceCents }),
+        });
+        return { success: true, refundedCents: input.amountCents, paidCents: after.paidCents, balanceCents: after.balanceCents, state: after.state };
+      }),
+
+    listPayments: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [inv] = await db.select({ id: invoices.id }).from(invoices)
+          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
+        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+        return db.select().from(invoicePayments)
+          .where(and(eq(invoicePayments.invoiceId, input.id), eq(invoicePayments.userId, ctx.user.id)))
+          .orderBy(desc(invoicePayments.receivedAt));
+      }),
+
     delete: protectedProcedure
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        await db.delete(invoicePayments).where(and(eq(invoicePayments.invoiceId, input.id), eq(invoicePayments.userId, ctx.user.id)));
         await db.delete(invoices).where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
         return { success: true };
       }),
@@ -2442,8 +2675,25 @@ export const appRouter = router({
           .where(inArray(invoices.id, overdueIds))
           .catch(() => {});
       }
-      const totalRevenue = all.filter(i => i.status === "paid").reduce((s, i) => s + parseFloat(String(i.amount)), 0);
-      const outstanding = all.filter(i => i.status === "sent" || i.status === "overdue").reduce((s, i) => s + parseFloat(String(i.amount)), 0);
+      // Revenue counts full paid invoices plus any partial payments received on open invoices.
+      const payments = await db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
+        .from(invoicePayments).where(eq(invoicePayments.userId, ctx.user.id));
+      const paymentsByInvoice = new Map<number, Array<{ amountCents: number }>>();
+      for (const payment of payments) {
+        const group = paymentsByInvoice.get(payment.invoiceId) ?? [];
+        group.push({ amountCents: payment.amountCents });
+        paymentsByInvoice.set(payment.invoiceId, group);
+      }
+      let totalRevenue = 0;
+      let outstanding = 0;
+      for (const inv of all) {
+        const summary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paymentsByInvoice.get(inv.id) ?? []);
+        if (inv.status === "paid") totalRevenue += summary.amountCents / 100;
+        else if (inv.status === "sent" || inv.status === "overdue") {
+          totalRevenue += summary.paidCents / 100;
+          outstanding += summary.balanceCents / 100;
+        }
+      }
       return {
         totalRevenue,
         outstanding,
@@ -2469,7 +2719,11 @@ export const appRouter = router({
         const requestedOrigin = input.origin || ctx.req.headers.origin || process.env.SITE_ORIGIN || "https://trueaxishq.com";
         const origin = getTrustedPaymentReturnOrigin(requestedOrigin);
         if (!origin) throw new TRPCError({ code: "BAD_REQUEST", message: "Use an official TrueAxis HQ origin to continue to Checkout." });
-        const amountCents = Math.round(parseFloat(String(inv.amount)) * 100);
+        // Charge only the remaining balance after any recorded partial payments.
+        const paidRows = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+        const amountCents = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paidRows).balanceCents;
+        if (amountCents <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice has already been paid." });
         if (amountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
 
                 const stripeAccountId = await requireClientPaymentsAccount(ctx.user.id); // client money -> freelancer's own connected Stripe account
@@ -2578,6 +2832,7 @@ export const appRouter = router({
         // Journey continuation: one joined query brings the owner's public booking
         // username along; the internal owner id is never selected or returned.
         const [row] = await db.select({
+          id: invoices.id,
           invoiceNumber: invoices.invoiceNumber,
           clientName: invoices.clientName,
           service: invoices.service,
@@ -2594,13 +2849,22 @@ export const appRouter = router({
           .where(eq(invoices.payLinkToken, input.token)).limit(1);
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
         if (row.payLinkRevoked || (row.payLinkExpiresAt && new Date() > row.payLinkExpiresAt)) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
-        const { bookingUsername, payLinkExpiresAt, payLinkRevoked, ...publicInvoice } = row;
+        const { id: invoiceId, bookingUsername, payLinkExpiresAt, payLinkRevoked, ...publicInvoice } = row;
         const bookingUrl = bookingUsername ? `/book/${bookingUsername}` : null;
-        if (row.status === "paid") return { invoice: publicInvoice, alreadyPaid: true, bookingUrl };
-        return { invoice: publicInvoice, alreadyPaid: false, bookingUrl };
+        const paidRows = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(eq(invoicePayments.invoiceId, invoiceId));
+        const summary = summarizeInvoicePayments(invoiceAmountToCents(row.amount), paidRows);
+        const invoiceWithBalance = { ...publicInvoice, paidCents: summary.paidCents, balanceCents: summary.balanceCents };
+        if (row.status === "paid" || summary.balanceCents <= 0) return { invoice: invoiceWithBalance, alreadyPaid: true, bookingUrl };
+        return { invoice: invoiceWithBalance, alreadyPaid: false, bookingUrl };
       }),
     createStripePaymentForToken: publicProcedure
-      .input(z.object({ token: z.string().min(1).max(128), origin: z.string().url() }))
+      .input(z.object({
+        token: z.string().min(1).max(128),
+        origin: z.string().url(),
+        /** Optional partial payment or deposit in cents; defaults to the full remaining balance. */
+        amountCents: z.number().int().min(50).max(999_999_999).optional(),
+      }))
       .mutation(async ({ input }) => {
         const db = await requireDb();
         const returnOrigin = getTrustedPaymentReturnOrigin(input.origin);
@@ -2609,9 +2873,27 @@ export const appRouter = router({
         if (!inv) throw new TRPCError({ code: "NOT_FOUND" });
         if (inv.payLinkRevoked || (inv.payLinkExpiresAt && new Date() > inv.payLinkExpiresAt)) throw new TRPCError({ code: "NOT_FOUND", message: "Payment link not found or expired" });
         if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
-        if (inv.activeStripeCheckoutUrl) return { checkoutUrl: inv.activeStripeCheckoutUrl };
-        const amountCents = Math.round(parseFloat(String(inv.amount)) * 100);
+        const paidRows = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(eq(invoicePayments.invoiceId, inv.id));
+        const balanceCents = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paidRows).balanceCents;
+        if (balanceCents <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
+        const amountCents = input.amountCents ?? balanceCents;
+        if (amountCents > balanceCents) throw new TRPCError({ code: "BAD_REQUEST", message: "Payment amount cannot exceed the remaining balance." });
         if (amountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
+        const isPartial = amountCents < balanceCents;
+        // A full-balance session already in flight is reusable; a partial amount always needs its own session and price.
+        if (inv.activeStripeCheckoutUrl && !isPartial) return { checkoutUrl: inv.activeStripeCheckoutUrl };
+        if (inv.activeStripeCheckoutUrl && isPartial) {
+          if (inv.activeStripeCheckoutSessionId && !inv.activeStripeCheckoutSessionId.startsWith("pending_")) {
+            try {
+              const stripe = getStripe();
+              const accountId = await requireClientPaymentsAccount(inv.userId);
+              await stripe.checkout.sessions.expire(inv.activeStripeCheckoutSessionId, {}, { stripeAccount: accountId });
+            } catch { /* best-effort: the old session may already be expired or completed */ }
+          }
+          await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
+            .where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, inv.activeStripeCheckoutSessionId ?? "")));
+        }
         const pendingSessionMarker = `pending_${randomBytes(16).toString("hex")}`;
         const claimed = await db.update(invoices).set({
           paymentAttemptCount: sql`${invoices.paymentAttemptCount} + 1`,
@@ -2645,7 +2927,7 @@ export const appRouter = router({
             mode: "payment",
             success_url: `${returnOrigin}/pay/${input.token}?payment_returned=1`,
             cancel_url: `${returnOrigin}/pay/${input.token}`,
-            metadata: { invoice_id: String(inv.id), payLinkToken: input.token },
+            metadata: { invoice_id: String(inv.id), payLinkToken: input.token, partial_amount_cents: String(amountCents) },
           }, { stripeAccount: stripeAccountId });
           if (!session.url) throw new Error("Stripe did not return a checkout URL.");
           await db.update(invoices).set({
@@ -9440,7 +9722,23 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const result = await db.update(teamMembers).set(updates)
           .where(and(eq(teamMembers.id, id), eq(teamMembers.userId, ctx.user.id)));
         if (!result[0].affectedRows) throw new TRPCError({ code: "NOT_FOUND", message: "Team member not found." });
-        return { success: true };
+        // Archiving a roster member must also end their staff access. Without
+        // this, a later Reactivate would silently restore an old membership
+        // and pending links without a fresh invite.
+        let revokedInviteCount = 0;
+        let revokedMembershipCount = 0;
+        if (input.active === false) {
+          const now = new Date();
+          const [inviteResult, membershipResult] = await Promise.all([
+            db.update(workspaceStaffInvites).set({ revoked: true, revokedAt: now })
+              .where(and(eq(workspaceStaffInvites.ownerUserId, ctx.user.id), eq(workspaceStaffInvites.teamMemberId, id), eq(workspaceStaffInvites.revoked, false))),
+            db.update(workspaceStaffMemberships).set({ active: false, revokedAt: now, updatedAt: now })
+              .where(and(eq(workspaceStaffMemberships.ownerUserId, ctx.user.id), eq(workspaceStaffMemberships.teamMemberId, id), eq(workspaceStaffMemberships.active, true))),
+          ]);
+          revokedInviteCount = inviteResult[0].affectedRows;
+          revokedMembershipCount = membershipResult[0].affectedRows;
+        }
+        return { success: true, revokedInviteCount, revokedMembershipCount };
       }),
 
     listStaffAccess: protectedProcedure.query(async ({ ctx }) => {
@@ -10333,6 +10631,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         mode: configured ? ("twilio" as const) : ("console" as const),
         from: configured ? ENV.twilioFromNumber : null,
         customer,
+        prepaidPriceCents: prepaidSmsPriceCents(),
         ...overview,
       };
     }),
@@ -10546,6 +10845,61 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           myRequest: mine ? { requestedAt: mine.createdAt } : null,
         } as const;
       }),
+
+    /**
+     * Read-only delivery health for the connectors this app actually sends
+     * through. Every query is owner-scoped and returns no credentials.
+     */
+    deliveryHealth: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      const [calendarRows, accountRows, customer, lastSendRows, pushRows, activeHookRows, deliveryRows, lastErrorRows] = await Promise.all([
+        db.select({ syncEnabled: googleCalendarTokens.syncEnabled, lastSyncedAt: googleCalendarTokens.lastSyncedAt, lastError: googleCalendarTokens.lastError, lastErrorAt: googleCalendarTokens.lastErrorAt })
+          .from(googleCalendarTokens).where(eq(googleCalendarTokens.userId, ctx.user.id)).limit(1),
+        db.select({ chargesEnabled: stripeAccounts.chargesEnabled, detailsSubmitted: stripeAccounts.detailsSubmitted, createdAt: stripeAccounts.createdAt })
+          .from(stripeAccounts).where(eq(stripeAccounts.userId, ctx.user.id)).limit(1),
+        customerTwilioStatus(db, ctx.user.id),
+        db.select({ createdAt: smsSends.createdAt }).from(smsSends).where(eq(smsSends.userId, ctx.user.id)).orderBy(desc(smsSends.createdAt)).limit(1),
+        db.select({ count: sql<number>`count(*)` }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, ctx.user.id)),
+        db.select({ count: sql<number>`count(*)` }).from(workflowWebhooks).where(and(eq(workflowWebhooks.userId, ctx.user.id), eq(workflowWebhooks.active, true))),
+        db.select({
+          delivered: sql<number>`sum(case when ${workflowWebhookDeliveries.status} = 'delivered' then 1 else 0 end)`,
+          pending: sql<number>`sum(case when ${workflowWebhookDeliveries.status} in ('pending', 'processing', 'retryable', 'failed') then 1 else 0 end)`,
+          terminal: sql<number>`sum(case when ${workflowWebhookDeliveries.status} = 'terminal' then 1 else 0 end)`,
+          lastAttemptAt: sql<Date | null>`max(${workflowWebhookDeliveries.lastAttemptAt})`,
+          lastSuccessAt: sql<Date | null>`max(${workflowWebhookDeliveries.deliveredAt})`,
+        }).from(workflowWebhookDeliveries).where(eq(workflowWebhookDeliveries.userId, ctx.user.id)),
+        db.select({ errorMessage: workflowWebhookDeliveries.errorMessage }).from(workflowWebhookDeliveries)
+          .where(and(eq(workflowWebhookDeliveries.userId, ctx.user.id), sql`${workflowWebhookDeliveries.errorMessage} is not null`))
+          .orderBy(desc(workflowWebhookDeliveries.lastAttemptAt)).limit(1),
+      ]);
+      const calendar = calendarRows[0] ?? null;
+      const account = accountRows[0] ?? null;
+      const deliveryTotals = deliveryRows[0];
+      const email = getEmailDeliveryStatus();
+      return buildIntegrationDeliveryHealth({
+        email: { configured: email.configured, sender: email.sender },
+        payments: {
+          platformConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+          account: account ? { chargesEnabled: account.chargesEnabled, detailsSubmitted: account.detailsSubmitted, connectedAt: account.createdAt } : null,
+        },
+        calendar,
+        sms: {
+          deliveryReady: getSmsDeliveryStatus().configured || customer.connected,
+          customerConnected: customer.connected,
+          lastSendAt: lastSendRows[0]?.createdAt ?? null,
+        },
+        push: { deviceCount: Number(pushRows[0]?.count ?? 0) },
+        webhooks: {
+          activeCount: Number(activeHookRows[0]?.count ?? 0),
+          deliveredCount: Number(deliveryTotals?.delivered ?? 0),
+          pendingCount: Number(deliveryTotals?.pending ?? 0),
+          terminalCount: Number(deliveryTotals?.terminal ?? 0),
+          lastAttemptAt: deliveryTotals?.lastAttemptAt ? new Date(deliveryTotals.lastAttemptAt) : null,
+          lastSuccessAt: deliveryTotals?.lastSuccessAt ? new Date(deliveryTotals.lastSuccessAt) : null,
+          lastError: lastErrorRows[0]?.errorMessage ?? null,
+        },
+      });
+    }),
 
     prepare: protectedProcedure
       .input(z.object({ provider: z.enum(INTEGRATION_PROVIDERS), configurationNote: safeOptionalString(1000) }))

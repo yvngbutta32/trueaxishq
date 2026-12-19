@@ -2,7 +2,8 @@ import type { Request, Response } from "express";
 import Stripe from "stripe";
 import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
-import { users, invoices, stripeWebhookEvents, stripeAccounts, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
+import { users, invoices, invoicePayments, stripeWebhookEvents, stripeAccounts, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
+import { summarizeInvoicePayments } from "./invoicePayments";
 import { notifyOwner } from "./_core/notification";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
 
@@ -114,7 +115,7 @@ export function canAcceptUnsignedStripeEvent(environment = process.env.NODE_ENV)
 }
 
 // ─── Core event processor ─────────────────────────────────────────────────────
-async function processEvent(eventType: string, data: Stripe.Event["data"]["object"], accountId: string | null = null) {
+export async function processEvent(eventType: string, data: Stripe.Event["data"]["object"], accountId: string | null = null) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable — will retry");
 
@@ -231,21 +232,65 @@ async function processEvent(eventType: string, data: Stripe.Event["data"]["objec
             .where(and(eq(stripeAccounts.userId, existingInv.userId), eq(stripeAccounts.stripeAccountId, accountId))).limit(1);
           if (!account) throw new Error("Stripe connected account does not own this invoice.");
           const expectedAmount = Math.round(Number(existingInv.amount) * 100);
-          if (session.amount_total !== null && session.amount_total !== expectedAmount) {
-            throw new Error("Stripe invoice amount does not match the invoice.");
+          // The ledger row and the invoice update commit together, or neither does.
+          // A partial Checkout payment records the exact amount charged and leaves
+          // the invoice open with the remaining balance.
+          let settled = false;
+          let appliedCents = 0;
+          await db.transaction(async (tx) => {
+            const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents })
+              .from(invoicePayments).where(eq(invoicePayments.invoiceId, invIdNum));
+            const before = summarizeInvoicePayments(expectedAmount, existingPayments);
+            if (before.balanceCents <= 0) {
+              console.log(`[Webhook] Invoice ${invIdNum} has no remaining balance — skipping`);
+              return;
+            }
+            const applied = session.amount_total ?? before.balanceCents;
+            if (!Number.isInteger(applied) || applied <= 0 || applied > before.balanceCents) {
+              throw new Error("Stripe invoice amount does not match the remaining invoice balance.");
+            }
+            await tx.insert(invoicePayments).values({
+              userId: existingInv.userId,
+              invoiceId: invIdNum,
+              amountCents: applied,
+              method: "stripe",
+              note: applied === before.balanceCents ? "Stripe Checkout" : "Stripe Checkout (partial payment)",
+              receivedAt: new Date(),
+            });
+            const after = summarizeInvoicePayments(expectedAmount, [...existingPayments, { amountCents: applied }]);
+            appliedCents = applied;
+            if (after.balanceCents === 0) {
+              await tx.update(invoices).set({
+                status: "paid",
+                paidAt: new Date(),
+                activeStripeCheckoutSessionId: null,
+                activeStripeCheckoutUrl: null,
+                updatedAt: new Date(),
+              }).where(eq(invoices.id, invIdNum));
+              settled = true;
+            } else {
+              // Release the lock so the client can pay the remaining balance.
+              await tx.update(invoices).set({
+                activeStripeCheckoutSessionId: null,
+                activeStripeCheckoutUrl: null,
+                updatedAt: new Date(),
+              }).where(eq(invoices.id, invIdNum));
+            }
+          });
+          if (appliedCents <= 0) break;
+          if (settled) {
+            notifyOwner({
+              title: `💰 Invoice Paid — ${session.metadata?.client_name ?? "Client"}`,
+              content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} has been paid via Stripe Checkout.`,
+            }).catch(() => {});
+            console.log(`[Webhook] Invoice ${invoiceIdMeta} auto-marked as paid via Stripe Checkout.`);
+          } else {
+            notifyOwner({
+              title: `💰 Partial Payment — ${session.metadata?.client_name ?? "Client"}`,
+              content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} received $${(appliedCents / 100).toFixed(2)} via Stripe Checkout. A balance remains.`,
+            }).catch(() => {});
+            console.log(`[Webhook] Invoice ${invoiceIdMeta} recorded a partial Stripe payment of ${appliedCents} cents.`);
           }
-          await db.update(invoices).set({
-            status: "paid",
-            paidAt: new Date(),
-            activeStripeCheckoutSessionId: null,
-            activeStripeCheckoutUrl: null,
-            updatedAt: new Date(),
-          }).where(eq(invoices.id, invIdNum));
-          notifyOwner({
-            title: `💰 Invoice Paid — ${session.metadata?.client_name ?? "Client"}`,
-            content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} has been paid via Stripe Checkout.`,
-          }).catch(() => {});
-          console.log(`[Webhook] Invoice ${invoiceIdMeta} auto-marked as paid via Stripe Checkout.`);
           break;
         }
       }

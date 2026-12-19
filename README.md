@@ -58,12 +58,12 @@ The only cost that can ever exist is a percentage of revenue you chose to collec
 
 | Layer     | Technology |
 |-----------|------------|
-| Frontend  | React 18 + TypeScript, Vite, TailwindCSS, wouter, TanStack Query, tRPC client |
+| Frontend  | React 19 + TypeScript, Vite, TailwindCSS, wouter, TanStack Query, tRPC client |
 | Backend   | Express + tRPC, Drizzle ORM, Zod validation, nodemailer (SMTP) |
 | Database  | MySQL (mysql2 pool) |
 | Payments  | Stripe (checkout + webhook-driven status) |
 | Calendar  | Google Calendar API (OAuth), iCal feed export |
-| Tests     | Vitest (462 tests), CI-gated typecheck + build + bundle budget |
+| Tests     | Vitest (1,135 tests), CI-gated typecheck + lint + build + bundle budget |
 
 ## Quick start
 
@@ -130,7 +130,7 @@ Twilio credentials; they stay honestly off otherwise.
 client/   React app (public pages, dashboard panels, client portal)
 server/   Express + tRPC routers, background jobs, security, PDF/iCal
 shared/   Types shared between client and server
-drizzle/  Schema + 70 migrations
+drizzle/  Schema + 94 migrations
 docs/     Audit history and research notes
 scripts/  CI gates and admin tooling
 ```

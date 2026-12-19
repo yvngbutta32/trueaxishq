@@ -64,8 +64,8 @@ export const COMPARE_ROWS: CompareRow[] = [
   },
   {
     feature: "AI voice receptionist",
-    us: "Included from the Starter plan: 24/7 inbound receptionist in 10 languages, grounded against your real services and availability (it never invents prices or slots), announces it's an AI, and transfers to a human at any time.",
-    usEvidence: ["server/voiceLanguages.test.ts", "test/e2e-voice-hardening.mjs"],
+    us: "Included from the Pro plan: 24/7 inbound receptionist in 10 languages, grounded against your real services and availability (it never invents prices or slots), announces it's an AI, and transfers to a human at any time.",
+    usEvidence: ["server/voiceLanguages.test.ts", "test/e2e-voice-hardening.mjs", "shared/plans.ts"],
     competitors: {
       jobber: {
         summary: "Receptionist AI is a paid add-on: $29/mo for 30 conversations (plus $0.79 each) or included in the $499/mo Plus plan.",
@@ -148,8 +148,8 @@ export const COMPARE_ROWS: CompareRow[] = [
   },
   {
     feature: "Public API & your data",
-    us: "A public REST API (v1) is included on every plan — generate API keys in-app, no enterprise gate. One-click full business export, no lock-in, cancel anytime and take everything with you.",
-    usEvidence: ["server/publicApiContract.test.ts"],
+    us: "A public REST API (v1) is included from the Pro plan — generate API keys in-app with no enterprise sales gate. One-click full business export, no lock-in, cancel anytime and take everything with you.",
+    usEvidence: ["server/publicApiContract.test.ts", "shared/plans.ts"],
     competitors: {
       jobber: {
         summary: "Open API access is reserved for the Plus plan ($499/mo).",

@@ -117,6 +117,19 @@ describe("public REST API v1 contracts (Tier 2 item 13)", () => {
     expect(settingsSource).toContain("Connect Zapier or Make");
     expect(settingsSource).toContain("/api/v1/clients");
     expect(settingsSource).toContain("/api/v1/jobs/:id");
+    expect(settingsSource).toContain("/api/v1/invoices/:id");
+    expect(settingsSource).toContain("/api/v1/invoices/:id/payments");
     expect(settingsSource).toContain("Rate limit: 600 requests/minute per key");
+  });
+
+  it("exposes invoice payment endpoints that are owner-scoped and transactional", () => {
+    expect(apiSource).toContain('publicApiRouter.get("/invoices/:id"');
+    expect(apiSource).toContain('publicApiRouter.post("/invoices/:id/payments"');
+    expect(apiSource).toContain("validatePaymentAmount(before.balanceCents, amountCents)");
+    expect(apiSource).toContain("db.transaction(async (tx) => {");
+    expect(apiSource).toContain("invoicePayments.userId, req.apiKeyUserId!");
+    // A partial payment never settles the invoice; the paid status follows the ledger balance.
+    expect(apiSource).toContain("if (summaryAfter.balanceCents === 0) {");
+    expect(apiSource).toContain("const settled = after.balanceCents === 0;");
   });
 });

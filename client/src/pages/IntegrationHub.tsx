@@ -291,6 +291,36 @@ function PushNotificationsCard() {
   );
 }
 
+function DeliveryHealthCard() {
+  const utils = trpc.useUtils();
+  const { data: items, isLoading, isFetching } = trpc.integrations.deliveryHealth.useQuery();
+  const styles: Record<string, string> = { ready: "bg-emerald-50 text-emerald-700", attention: "bg-amber-50 text-amber-800", not_configured: "bg-slate-100 text-slate-600" };
+  const labels: Record<string, string> = { ready: "Working", attention: "Needs attention", not_configured: "Not set up" };
+  const formatWhen = (value: string | Date | null) => value ? new Date(value).toLocaleString() : null;
+
+  return <section aria-labelledby="delivery-health-heading">
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-amber-ink" /><h2 id="delivery-health-heading" className="text-sm font-bold text-[var(--foreground)]">Delivery health</h2></div>
+      <Button size="sm" variant="outline" onClick={() => void utils.integrations.deliveryHealth.invalidate()} disabled={isFetching} className="border-[color-mix(in oklab, var(--foreground) 14%, transparent)] text-[var(--foreground)]">{isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Refresh"}</Button>
+    </div>
+    <p className="mb-3 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">What each connector last did. This view is read-only and never sends, retries, or changes provider state.</p>
+    {isLoading ? <div className="h-40 animate-pulse rounded-lg bg-slate-100" /> : (
+      <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        {(items ?? []).map(item => <article key={item.id} className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-4">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="font-bold text-[var(--foreground)]">{item.label}</h3>
+            <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${styles[item.state]}`}>{labels[item.state]}</span>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">{item.detail}</p>
+          {formatWhen(item.lastSuccessAt) && <p className="mt-2 text-[11px] text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">Last success: {formatWhen(item.lastSuccessAt)}</p>}
+          {formatWhen(item.lastAttemptAt) && <p className="text-[11px] text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">Last attempt: {formatWhen(item.lastAttemptAt)}</p>}
+          {item.lastError && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">Last error: {item.lastError}</p>}
+        </article>)}
+      </div>
+    )}
+  </section>;
+}
+
 export default function IntegrationHub({ onOpenSettings }: { onOpenSettings: () => void }) {
   const utils = trpc.useUtils();
   const { data: connections = [], isLoading } = trpc.integrations.list.useQuery();
@@ -336,6 +366,7 @@ export default function IntegrationHub({ onOpenSettings }: { onOpenSettings: () 
 
     <section className="rounded-lg border border-[#D4922A]/25 bg-[#D4922A]/5 p-4"><div className="flex gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#8a5e10]" /><div><h2 className="text-sm font-bold text-[var(--foreground)]">Connection-state integrity</h2><p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">This hub never accepts a manual “connected” claim. Google Calendar is derived from its secure authorization record. Other entries remain in readiness states until their provider flow is implemented and verified with the owner’s account.</p></div></div></section>
 
+    <DeliveryHealthCard />
     <PushNotificationsCard />
   <VoiceReceptionistCard />
     <StripeConnectCard />

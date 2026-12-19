@@ -296,6 +296,29 @@ export const invoices = mysqlTable("invoices", {
 export type Invoice = typeof invoices.$inferSelect;
 export type InsertInvoice = typeof invoices.$inferInsert;
 
+// ─── Invoice payment ledger ───────────────────────────────────────────────────
+// One row per payment received (partial, deposit, or full). The sum of rows
+// for an invoice is the paid amount; the balance is amount minus that sum.
+
+export const invoicePayments = mysqlTable("invoicePayments", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  invoiceId: int("invoiceId").notNull(),
+  amountCents: int("amountCents").notNull(),
+  method: mysqlEnum("method", ["cash", "check", "bank_transfer", "card", "stripe", "other"]).default("other").notNull(),
+  note: varchar("note", { length: 500 }),
+  receivedAt: timestamp("receivedAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+},
+(t) => [
+  index("invoicePayments_userId_idx").on(t.userId),
+  index("invoicePayments_invoiceId_idx").on(t.invoiceId),
+]
+);
+
+export type InvoicePayment = typeof invoicePayments.$inferSelect;
+export type InsertInvoicePayment = typeof invoicePayments.$inferInsert;
+
 // ─── Bookings / Appointments ──────────────────────────────────────────────────
 
 export const bookings = mysqlTable("bookings", {

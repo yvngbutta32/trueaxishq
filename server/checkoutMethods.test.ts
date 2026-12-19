@@ -19,8 +19,8 @@ function stripeStub(
 }
 
 describe("checkoutPaymentMethodTypes (fact-checked vs Stripe docs, Oct 23 2026)", () => {
-  it("USD one-time payments get card + ACH + Klarna + Afterpay", () => {
-    expect(checkoutPaymentMethodTypes("payment", "usd")).toEqual(["card", "us_bank_account", "klarna", "afterpay_clearpay"]);
+  it("USD one-time payments get card + ACH + Klarna + Afterpay + Affirm", () => {
+    expect(checkoutPaymentMethodTypes("payment", "usd")).toEqual(["card", "us_bank_account", "klarna", "afterpay_clearpay", "affirm"]);
   });
 
   it("USD subscriptions get card + ACH only — BNPL never supports subscription mode (pinned Stripe fact)", () => {
@@ -28,6 +28,7 @@ describe("checkoutPaymentMethodTypes (fact-checked vs Stripe docs, Oct 23 2026)"
     expect(types).toContain("us_bank_account");
     expect(types).not.toContain("klarna");
     expect(types).not.toContain("afterpay_clearpay");
+    expect(types).not.toContain("affirm");
   });
 
   it("non-USD currencies stay card-only (ACH/BNPL eligibility is USD-scoped)", () => {

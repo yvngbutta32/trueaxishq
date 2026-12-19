@@ -193,9 +193,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-09-19",
-    title: "Custom report builder — included in every plan",
+    title: "Custom report builder — included from the Pro plan",
     description:
-      "Build your own reports from five datasets (jobs, invoices, time entries, expenses, proposals) with count/value/hours measures, status/client/month/category groupings, live previews, and CSV export. Competitors gate reporting behind higher tiers; here it ships free.",
+      "Build your own reports from five datasets (jobs, invoices, time entries, expenses, proposals) with count/value/hours measures, status/client/month/category groupings, live previews, and CSV export. Competitors gate reporting behind higher tiers; here it is bundled into Pro.",
     tag: "Reporting",
     commit: "8bcddd1",
   },

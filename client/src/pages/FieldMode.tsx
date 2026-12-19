@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { getFieldModeConnectivityMessage, isRetryableFieldError, loadFieldModeDraft, randomRequestId, saveFieldModeDraft } from "@shared/fieldModeRecovery";
 import { getPhotoBlobStore } from "@/lib/photoStore";
+import { nextFieldRetryDelayMs, shouldScheduleFieldRetry } from "@/lib/offlineRetry";
+import { fieldFailureLabel } from "@/lib/offlineQueue";
 import type { PendingPhotoPayload } from "@/hooks/useOfflineQueue";
 import { chooseFieldModeUpdateTemplate, fieldModeUpdateTemplates } from "@shared/fieldModeClientUpdates";
 import { Camera, CheckCircle2, Circle, Clock3, CloudOff, Loader2, Play, Send, Square, Timer, Upload } from "lucide-react";
@@ -44,7 +46,10 @@ export default function FieldMode() {
     await attachPhotoReplay.mutateAsync({ jobId: payload.jobId, photoId: photo.id });
     await store.delete(payload.blobKey);
   }, [attachPhotoReplay, confirmPhotoReplay]);
-  const { queueOperation, pendingCount, pendingByKind, syncing } = useOfflineQueue(isOnline, replayPhoto);
+  const offlineQueue = useOfflineQueue(isOnline, replayPhoto);
+  const { queueOperation, pendingCount, pendingByKind, syncing, replay } = offlineQueue;
+  const { failedOperations, retryFailedOperation, discardFailedOperation } = offlineQueue;
+  const replayRetriesRef = useRef(0);
   const [captureBusy, setCaptureBusy] = useState(false);
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -68,6 +73,22 @@ export default function FieldMode() {
     if (!jobId) return;
     setNote(loadFieldModeDraft(jobId));
   }, [jobId]);
+
+  // A replay can fail while the browser still reports "online" (server briefly
+  // unreachable). Keep retrying the durable queue with a capped backoff so the
+  // "will sync automatically" promise holds without a reload or new online event.
+  useEffect(() => {
+    if (pendingCount === 0) replayRetriesRef.current = 0;
+  }, [pendingCount]);
+
+  useEffect(() => {
+    if (!shouldScheduleFieldRetry({ isOnline, pendingCount, syncing })) return;
+    const timer = window.setTimeout(() => {
+      replayRetriesRef.current += 1;
+      replay();
+    }, nextFieldRetryDelayMs(replayRetriesRef.current));
+    return () => window.clearTimeout(timer);
+  }, [isOnline, pendingCount, syncing, replay]);
 
   // Depend on primitives, not the query object: the interval should reset
   // when the running entry (or its start time) actually changes, not on
@@ -184,6 +205,23 @@ export default function FieldMode() {
     pendingByKind.photos > 0 ? `${pendingByKind.photos} ${pendingByKind.photos === 1 ? "photo" : "photos"}` : null,
   ].filter(Boolean).join(" and ");
 
+  const retryFailedItem = async (id: string) => {
+    const result = await retryFailedOperation(id);
+    if (result === "queued") {
+      toast.success("Change queued again. It will sync when your connection is available.");
+      if (isOnline) replay();
+    } else if (result === "missing_photo") {
+      toast.error("The photo is no longer on this device. Discard this item instead.");
+    } else {
+      toast.error("This item is no longer waiting for attention.");
+    }
+  };
+
+  const discardFailedItem = async (id: string) => {
+    const removed = await discardFailedOperation(id);
+    if (removed) toast.success("Failed change discarded.");
+  };
+
   if (isLoading) return <div className="space-y-4"><div className="h-12 w-48 animate-pulse rounded-xl bg-slate-100" /><div className="h-96 animate-pulse rounded-lg bg-slate-100" /></div>;
   if (!jobs.length) return <div className="rounded-lg border border-dashed border-[#D4922A]/40 bg-[#fffaf0] p-8 text-center"><Timer className="mx-auto h-9 w-9 text-amber-ink" /><h2 className="mt-3 text-lg font-bold text-[var(--foreground)]">Field Mode needs a job</h2><p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Create a Job Workspace first, then return here to track work and capture proof in the field.</p></div>;
 
@@ -191,6 +229,24 @@ export default function FieldMode() {
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-ink">Mobile operations</p><h1 className="mt-1 text-2xl font-bold text-[var(--foreground)]">Field Mode</h1><p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">One-handed job updates, proof, and time capture.</p></div><select aria-label="Choose active job" value={jobId ?? ""} onChange={event => setJobId(Number(event.target.value))} className="rounded-xl border border-[color-mix(in oklab, var(--foreground) 16%, transparent)] bg-white px-3 py-2 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[#D4922A]/35">{jobs.map(job => <option key={job.id} value={job.id}>{job.jobNumber} · {job.title}</option>)}</select></header>
 
     {(offlineMessage || pendingCount > 0 || syncing) && <section role="status" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><p>{offlineMessage}{pendingCount > 0 ? <span className="mt-1 block font-semibold">{syncing ? `Syncing ${pendingSummary}…` : `${pendingSummary} queued and will sync automatically.`}</span> : null}</p></section>}
+
+    {failedOperations.length > 0 && <section role="region" aria-labelledby="field-failed-heading" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-950">
+      <h2 id="field-failed-heading" className="font-bold">Needs attention</h2>
+      <p className="mt-1 text-xs leading-relaxed text-rose-900/80">These changes stopped after five failed sync attempts. Retry them when the problem is fixed, or discard them. A discarded photo is deleted from this device. Nothing is sent to the client automatically.</p>
+      <ul className="mt-3 space-y-2">
+        {failedOperations.map(entry => <li key={entry.operation.id} className="flex flex-col gap-2 rounded-lg bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-semibold text-rose-950">{fieldFailureLabel(entry.operation)}</p>
+            <p className="text-xs text-rose-900/75">{entry.reason}</p>
+            <p className="text-[11px] text-rose-900/60">Failed {new Date(entry.failedAt).toLocaleString()}</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button type="button" size="sm" variant="outline" className="min-h-11 border-rose-300 bg-white text-rose-800 hover:bg-rose-100" aria-label={`Retry failed ${fieldFailureLabel(entry.operation).toLowerCase()}`} onClick={() => void retryFailedItem(entry.operation.id)}>Retry</Button>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 border-rose-300 bg-white text-rose-800 hover:bg-rose-100" aria-label={`Discard failed ${fieldFailureLabel(entry.operation).toLowerCase()}`} onClick={() => void discardFailedItem(entry.operation.id)}>Discard</Button>
+          </div>
+        </li>)}
+      </ul>
+    </section>}
 
     {activeJob && detail.data ? <>
       <section className="rounded-lg bg-[#1C2333] p-5 text-white"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold tracking-wide text-[#f5c36d]">{activeJob.jobNumber}</p><h2 className="mt-1 text-xl font-bold">{activeJob.title}</h2><p className="mt-1 text-sm text-white/70">{detail.data.client?.name ?? "Client"} · {completion}% checklist complete</p></div><span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold capitalize">{activeJob.status.replaceAll("_", " ")}</span></div>

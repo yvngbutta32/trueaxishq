@@ -241,9 +241,10 @@ function ChangePasswordSection() {
       </h3>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Current Password</label>
+          <label htmlFor="settings-current-password" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Current Password</label>
           <div className="relative">
             <input
+              id="settings-current-password"
               type={showPasswords ? "text" : "password"}
               value={currentPassword}
               onChange={e => setCurrentPassword(e.target.value)}
@@ -262,30 +263,36 @@ function ChangePasswordSection() {
           </div>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">New Password</label>
+          <label htmlFor="settings-new-password" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">New Password</label>
           <input
+            id="settings-new-password"
             type={showPasswords ? "text" : "password"}
             value={newPassword}
             onChange={e => setNewPassword(e.target.value)}
             placeholder="Min. 8 characters"
             autoComplete="new-password"
+            aria-describedby="settings-new-password-hint"
             className="form-input-light"
           />
+          <p id="settings-new-password-hint" className="mt-1 text-[11px] text-[var(--muted-foreground)]">Use at least 8 characters.</p>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Confirm New Password</label>
+          <label htmlFor="settings-confirm-password" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Confirm New Password</label>
           <input
+            id="settings-confirm-password"
             type={showPasswords ? "text" : "password"}
             value={confirmPassword}
             onChange={e => setConfirmPassword(e.target.value)}
             placeholder="Re-enter new password"
             autoComplete="new-password"
+            aria-invalid={Boolean(confirmPassword && confirmPassword !== newPassword)}
+            aria-describedby={confirmPassword && confirmPassword !== newPassword ? "settings-confirm-password-error" : undefined}
             className={`form-input-light ${
               confirmPassword && confirmPassword !== newPassword ? "border-red-300" : "border-[var(--border)]"
             }`}
           />
           {confirmPassword && confirmPassword !== newPassword && (
-            <p className="text-xs text-red-500 mt-1">Passwords do not match</p>
+            <p id="settings-confirm-password-error" role="alert" className="text-xs text-red-600 mt-1">Passwords do not match</p>
           )}
         </div>
         <Button
@@ -309,6 +316,7 @@ function CopyBookingLinkButton({ url }: { url: string }) {
   };
   return (
     <button
+      type="button"
       onClick={handleCopy}
       className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 ${
         copied
@@ -575,6 +583,8 @@ const API_ENDPOINTS = [
   { method: "PATCH", path: "/api/v1/jobs/:id", description: "Update a job: { status?, title?, targetDate? }." },
   { method: "GET", path: "/api/v1/invoices?status=&limit=&offset=", description: "List invoices." },
   { method: "POST", path: "/api/v1/invoices", description: "Create a draft invoice: { clientName, amount, clientEmail?, service?, dueDate? }." },
+  { method: "GET", path: "/api/v1/invoices/:id", description: "Fetch one invoice with paid amount, remaining balance, and its payment ledger." },
+  { method: "POST", path: "/api/v1/invoices/:id/payments", description: "Record a payment (partial or full): { amountCents or amount, method?, note?, receivedAt? }." },
   { method: "GET", path: "/api/v1/proposals?status=&limit=&offset=", description: "List proposals." },
 ];
 
@@ -952,9 +962,10 @@ function SettingsPanel() {
         <Field label="Your Name" value={profile.name} onChange={setProfileName} placeholder="Alex Smith" autoComplete="name" enterKeyHint="next" />
         <Field label="Phone Number" value={profile.phone} onChange={setProfilePhone} placeholder="+1 (555) 000-0000" type="tel" autoComplete="tel" enterKeyHint="next" />
         <Field label="Bio (shown on booking page)" value={profile.bio} onChange={setProfileBio} placeholder="I help entrepreneurs build scalable businesses..." textarea rows={3} enterKeyHint="done" />
-        <Button className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateProfile.mutate(profile)} disabled={updateProfile.isPending}>
-          {updateProfile.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" />Save Profile</>}
+        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateProfile.mutate(profile)} disabled={updateProfile.isPending}>
+          {updateProfile.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Profile</>}
         </Button>
+        {updateProfile.isError && <p role="alert" className="text-xs text-red-600">Profile not saved: {updateProfile.error.message}</p>}
       </div>
 
       {/* Business */}
@@ -964,19 +975,21 @@ function SettingsPanel() {
         <Field label="Business Phone" value={business.businessPhone} onChange={setBusinessPhone} placeholder="+1 (555) 000-0000" type="tel" autoComplete="tel" enterKeyHint="next" />
         <Field label="Business Address" value={business.businessAddress} onChange={setBusinessAddress} placeholder="123 Main St, New York, NY 10001" autoComplete="street-address" enterKeyHint="next" />
         <Field label="Website" value={business.businessWebsite} onChange={setBusinessWebsite} placeholder="https://yourwebsite.com" type="url" autoComplete="url" enterKeyHint="done" />
-        <Button className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateBusiness.mutate(business)} disabled={updateBusiness.isPending}>
-          {updateBusiness.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" />Save Business Info</>}
+        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateBusiness.mutate(business)} disabled={updateBusiness.isPending}>
+          {updateBusiness.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Business Info</>}
         </Button>
+        {updateBusiness.isError && <p role="alert" className="text-xs text-red-600">Business info not saved: {updateBusiness.error.message}</p>}
       </div>
 
       {/* Booking Page */}
       <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
         <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2"><Globe className="w-4 h-4 text-amber-ink" />Booking Page</h3>
         <div>
-          <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Your Booking URL</label>
+          <label htmlFor="booking-username" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Your Booking URL</label>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <span className="text-sm text-[var(--muted-foreground)] flex-shrink-0 truncate max-w-full">{window.location.origin}/book/</span>
             <input
+              id="booking-username"
               value={bookingPage.bookingUsername}
               onChange={e => setBookingPage(p => ({ ...p, bookingUsername: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))}
               placeholder="your-name"
@@ -1031,7 +1044,7 @@ function SettingsPanel() {
             ))}
           </div>
           <div className="flex gap-2 mb-2">
-            <input value={newService} onChange={e => setNewService(e.target.value)} placeholder="Type a custom service..." className="form-input-light" autoComplete="off" enterKeyHint="done" onKeyDown={e => { if (e.key === "Enter" && newService.trim()) { setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: newService.trim(), durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] })); setNewService(""); } }} />
+            <input value={newService} onChange={e => setNewService(e.target.value)} placeholder="Type a custom service..." aria-label="New custom service name" className="form-input-light" autoComplete="off" enterKeyHint="done" onKeyDown={e => { if (e.key === "Enter" && newService.trim()) { setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: newService.trim(), durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] })); setNewService(""); } }} />
             <Button size="sm" variant="outline" aria-label="Add custom service" onClick={() => { if (newService.trim()) { setBookingPage(p => ({ ...p, bookingServices: [...p.bookingServices, { name: newService.trim(), durationMinutes: 60, active: true, priceGuidance: null, depositAmountCents: null }] })); setNewService(""); } }}>
               <Plus className="w-4 h-4" aria-hidden="true" />
             </Button>
@@ -1117,9 +1130,10 @@ function SettingsPanel() {
             </select>
           </div>
         </div>
-        <Button className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateBookingPage.mutate(bookingPage)} disabled={updateBookingPage.isPending}>
-          {updateBookingPage.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" />Save Booking Page</>}
+        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateBookingPage.mutate(bookingPage)} disabled={updateBookingPage.isPending}>
+          {updateBookingPage.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Booking Page</>}
         </Button>
+        {updateBookingPage.isError && <p role="alert" className="text-xs text-red-600">Booking page not saved: {updateBookingPage.error.message}</p>}
       </div>
 
       {/* iCal Feed */}
@@ -1212,9 +1226,10 @@ function SettingsPanel() {
             </button>
           </div>
         ))}
-        <Button className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateNotifications.mutate(notifications)} disabled={updateNotifications.isPending}>
-          {updateNotifications.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" />Save Preferences</>}
+        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateNotifications.mutate(notifications)} disabled={updateNotifications.isPending}>
+          {updateNotifications.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Preferences</>}
         </Button>
+        {updateNotifications.isError && <p role="alert" className="text-xs text-red-600">Preferences not saved: {updateNotifications.error.message}</p>}
       </div>
 
       {/* Change Password */}

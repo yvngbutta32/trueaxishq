@@ -18,8 +18,10 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db";
-import { userApiKeys, clients, jobs, invoices, proposals, serviceVisits, serviceVisitTrackLinks, users, jobSubcontractors, jobSubcontractorNotes, jobActivities, customerAssets, assetServiceRequests, auditLogs } from "../drizzle/schema";
+import { userApiKeys, clients, jobs, invoices, invoicePayments, proposals, serviceVisits, serviceVisitTrackLinks, users, jobSubcontractors, jobSubcontractorNotes, jobActivities, customerAssets, assetServiceRequests, auditLogs } from "../drizzle/schema";
 import { sendPushToUser } from "./_core/push";
+import { invoiceAmountToCents, summarizeInvoicePayments, validatePaymentAmount } from "./invoicePayments";
+import { deliverWorkflowWebhookEvent } from "./workflowWebhookDelivery";
 
 export const publicApiRouter = Router();
 
@@ -233,6 +235,77 @@ publicApiRouter.post("/invoices", asyncRoute(async (req: Request, res: Response)
     amount: String(parsed.data.amount), dueDate: parsed.data.dueDate || null,
   });
   res.status(201).json({ data: { id: Number(result.insertId), invoiceNumber } });
+}));
+
+publicApiRouter.get("/invoices/:id", asyncRoute(async (req: Request, res: Response) => {
+  const db = await getDb();
+  if (!db) { res.status(503).json({ error: { code: "service_unavailable", message: "Database temporarily unavailable." } }); return; }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: { code: "invalid_request", message: "Invoice id must be a positive integer." } }); return; }
+  const [inv] = await db.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.userId, req.apiKeyUserId!))).limit(1);
+  if (!inv) { res.status(404).json({ error: { code: "not_found", message: `No invoice with id ${id}.` } }); return; }
+  const payments = await db.select().from(invoicePayments)
+    .where(and(eq(invoicePayments.invoiceId, id), eq(invoicePayments.userId, req.apiKeyUserId!)))
+    .orderBy(desc(invoicePayments.receivedAt));
+  const summary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), payments);
+  res.json({ data: { ...inv, paidCents: summary.paidCents, balanceCents: summary.balanceCents, paymentState: summary.state, payments } });
+}));
+
+const recordPaymentSchema = z.object({
+  amountCents: z.number().int().positive().max(999_999_999).optional(),
+  amount: z.number().positive().max(9_999_999).optional(),
+  method: z.enum(["cash", "check", "bank_transfer", "card", "stripe", "other"]).default("other"),
+  note: z.string().trim().max(500).optional(),
+  receivedAt: z.string().datetime().optional(),
+});
+
+/** Record a payment (partial or full) on an invoice. The final payment settles the invoice. */
+publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, res: Response) => {
+  const db = await getDb();
+  if (!db) { res.status(503).json({ error: { code: "service_unavailable", message: "Database temporarily unavailable." } }); return; }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: { code: "invalid_request", message: "Invoice id must be a positive integer." } }); return; }
+  const parsed = recordPaymentSchema.safeParse(req.body ?? {});
+  if (!parsed.success) { res.status(400).json({ error: { code: "invalid_request", message: bodyError(parsed) } }); return; }
+  const amountCents = parsed.data.amountCents ?? (parsed.data.amount !== undefined ? Math.round(parsed.data.amount * 100) : undefined);
+  if (amountCents === undefined) { res.status(400).json({ error: { code: "invalid_request", message: "Provide amountCents or amount." } }); return; }
+  const userId = req.apiKeyUserId!;
+  const [inv] = await db.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.userId, userId))).limit(1);
+  if (!inv) { res.status(404).json({ error: { code: "not_found", message: `No invoice with id ${id}.` } }); return; }
+  const receivedAt = parsed.data.receivedAt ? new Date(parsed.data.receivedAt) : new Date();
+  let after;
+  try {
+    after = await db.transaction(async (tx) => {
+      const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+        .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, userId)));
+      const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+      validatePaymentAmount(before.balanceCents, amountCents);
+      await tx.insert(invoicePayments).values({
+        userId,
+        invoiceId: inv.id,
+        amountCents,
+        method: parsed.data.method,
+        note: parsed.data.note || null,
+        receivedAt,
+      });
+      const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents }]);
+      if (summaryAfter.balanceCents === 0) {
+        await tx.update(invoices).set({ status: "paid", paidAt: receivedAt, updatedAt: new Date() })
+          .where(and(eq(invoices.id, inv.id), eq(invoices.userId, userId)));
+      }
+      return summaryAfter;
+    });
+  } catch (error) {
+    if (error instanceof RangeError) { res.status(400).json({ error: { code: "invalid_request", message: error.message } }); return; }
+    throw error;
+  }
+  const settled = after.balanceCents === 0;
+  if (settled) {
+    await deliverWorkflowWebhookEvent(db, userId, "app.invoice.paid", {
+      invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: after.amountCents / 100, method: `api:${parsed.data.method}`,
+    }).catch(() => undefined);
+  }
+  res.status(201).json({ data: { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, paidCents: after.paidCents, balanceCents: after.balanceCents, state: after.state, settled } });
 }));
 
 publicApiRouter.get("/proposals", asyncRoute(async (req: Request, res: Response) => {

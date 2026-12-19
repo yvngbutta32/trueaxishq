@@ -652,6 +652,13 @@
       "when": 1797451872790,
       "tag": "0093_communication_wallets",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0094_invoice_payments",
+      "breakpoints": true
     }
   ]
 }

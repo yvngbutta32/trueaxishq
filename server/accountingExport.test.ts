@@ -76,6 +76,49 @@ describe("payments ledger", () => {
   });
 });
 
+describe("payments ledger with partial payments and refunds", () => {
+  const partialInvoice: Invoice = { ...baseInvoice, id: 20, invoiceNumber: "INV-020", amount: "1000.00", status: "sent", paidAt: null };
+  const ledger = [
+    { invoiceId: 20, amountCents: 30000, method: "cash", note: "Deposit", receivedAt: new Date("2026-08-05T10:00:00.000Z") },
+    { invoiceId: 20, amountCents: -5000, method: "cash", note: "Refund — service credit", receivedAt: new Date("2026-08-06T10:00:00.000Z") },
+    { invoiceId: 20, amountCents: 20000, method: "stripe", note: "Stripe Checkout (partial payment)", receivedAt: new Date("2026-09-02T10:00:00.000Z") },
+  ];
+
+  it("exports one row per ledger entry with method and note, refunds negative", () => {
+    const csv = buildPaymentsCsv([partialInvoice], ledger);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toBe('"Date Received","Invoice No","Customer","Amount Received","Method","Note"');
+    expect(lines).toHaveLength(4); // header + 3 ledger rows
+    expect(lines[1]).toContain('"2026-08-05","INV-020","Test Client","300.00","cash","Deposit"');
+    // The shared CSV escaper guards the leading minus, so spreadsheets never treat it as a formula.
+    expect(lines[2]).toContain('"2026-08-06","INV-020","Test Client","\'-50.00","cash","Refund');
+    expect(lines[3]).toContain('"2026-09-02","INV-020","Test Client","200.00","stripe"');
+  });
+
+  it("still exports a legacy paid invoice that has no ledger rows", () => {
+    const legacy: Invoice = { ...baseInvoice, id: 21, invoiceNumber: "INV-021", amount: "75.00", status: "paid", paidAt: new Date("2026-08-20T00:00:00.000Z") };
+    const csv = buildPaymentsCsv([legacy], []);
+    expect(csv).toContain('"2026-08-20","INV-021","Test Client","75.00","other","Recorded before the payment ledger"');
+  });
+
+  it("monthly cash uses ledger receipt months and subtracts refunds", () => {
+    const csv = buildMonthlySummaryCsv([partialInvoice], ledger);
+    expect(csv).toContain('"2026-08","1","1000.00","250.00"'); // 300 - 50 refund
+    expect(csv).toContain('"2026-09","0","0.00","200.00"');
+  });
+
+  it("summary totals match the ledger balance, not only paid-status invoices", () => {
+    const summary = summarizeAccounting([partialInvoice], ledger);
+    expect(summary).toEqual({
+      invoiceCount: 1,
+      paidCount: 0,
+      invoicedTotal: 1000,
+      paidTotal: 450,
+      outstandingTotal: 550,
+    });
+  });
+});
+
 describe("monthly accrual vs cash summary", () => {
   it("buckets accrual by creation month and cash by payment month (UTC-stable)", () => {
     const csv = buildMonthlySummaryCsv([baseInvoice]);
@@ -115,6 +158,11 @@ describe("accounting export procedure and UI", () => {
     expect(routersSource).toContain("conditions.push(gte(invoices.createdAt, new Date(`${input.from}T00:00:00.000Z`)))");
     expect(routersSource).toContain(".limit(10_000)");
     expect(routersSource).toContain("eq(invoices.userId, ctx.user.id)");
+    // The export reads the owner-scoped payment ledger, so partials and refunds are included.
+    expect(routersSource).toContain("paymentConditions.push(gte(invoicePayments.receivedAt");
+    expect(routersSource).toContain("buildPaymentsCsv(rows, ledger)");
+    expect(routersSource).toContain("monthlySummaryCsv: buildMonthlySummaryCsv(rows, ledger)");
+    expect(routersSource).toContain("summarizeAccounting(rows, ledger)");
   });
 
   it("surfaces the export in the invoices toolbar with all three downloads", () => {

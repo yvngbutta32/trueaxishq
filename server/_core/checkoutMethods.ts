@@ -4,9 +4,10 @@ import type Stripe from "stripe";
 // - ACH Direct Debit (us_bank_account): USD, US. Supported in Checkout payment
 //   AND subscription modes (Stripe payment-method support matrix,
 //   docs.stripe.com/payments/payment-methods/payment-method-support).
-// - Klarna + Afterpay (afterpay_clearpay): BNPL methods support Checkout
-//   PAYMENT mode only — never subscription or setup. USD among supported
-//   currencies.
+// - Klarna + Afterpay (afterpay_clearpay) + Affirm: BNPL / consumer financing
+//   methods support Checkout PAYMENT mode only — never subscription or setup.
+//   USD among supported currencies (Affirm: USD/CAD, domestic only; minimum
+//   charge 35 USD is enforced by Stripe, which simply hides it below that).
 // - Instant payouts (1% fee, docs.stripe.com/connect/instant-payouts) are
 //   connected-account dashboard configuration, not API/code work.
 // Eligibility is per-account: a connected (freelancer) account that has not
@@ -17,12 +18,12 @@ import type Stripe from "stripe";
 
 export type CheckoutMode = "payment" | "subscription";
 
-/** USD one-time payments: card + ACH + Klarna + Afterpay (BNPL is payment-mode only). */
+/** USD one-time payments: card + ACH + Klarna + Afterpay + Affirm (BNPL/financing is payment-mode only). */
 export function checkoutPaymentMethodTypes(mode: CheckoutMode, currency: string): Stripe.Checkout.SessionCreateParams.PaymentMethodType[] {
   const cur = currency.toLowerCase();
   if (cur !== "usd") return ["card"]; // ACH/BNPL eligibility above is USD-only
   if (mode === "subscription") return ["card", "us_bank_account"]; // no BNPL in subscription mode
-  return ["card", "us_bank_account", "klarna", "afterpay_clearpay"];
+  return ["card", "us_bank_account", "klarna", "afterpay_clearpay", "affirm"];
 }
 
 function isPaymentMethodRejection(err: unknown): boolean {

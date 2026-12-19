@@ -5,7 +5,7 @@ import {
   VOICE_LINE_MINUTES,
   smsIncludedFor,
 } from "../shared/plans";
-import { decideSmsAllowance, smsUpgradeMessage } from "./_core/smsMeter";
+import { decidePrepaidSmsCharge, decideSmsAllowance, prepaidSmsPriceCents, smsUpgradeMessage } from "./_core/smsMeter";
 
 const source = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -77,30 +77,79 @@ describe("SMS customer-funding safety gate", () => {
     expect(consoleReturn).toBeLessThan(refuseIdx);
   });
 
-  it("contract: refused sends never reach Twilio and are never recorded", () => {
-    const meter = source("./_core/smsMeter.ts");
-    const fn = meter.slice(meter.indexOf("export async function sendMeteredSms"));
-    // The prepaid refusal branch returns before any transport call; no bill or
-    // console-mode success is possible while managed pricing is unconfigured.
-    const prepaidStart = fn.indexOf('if (wallet?.fundingMode === "prepaid")');
-    const configuredStart = fn.indexOf("const { configured } = getSmsDeliveryStatus()", prepaidStart);
-    expect(prepaidStart).toBeGreaterThan(-1);
-    expect(configuredStart).toBeGreaterThan(prepaidStart);
-    expect(fn.slice(prepaidStart, configuredStart)).not.toContain("await sendSms");
-    expect(fn).toContain("smsUpgradeMessage(overview.smsIncluded)");
+  it("prepaid price defaults to 3 cents and accepts a positive env override", () => {
+    expect(prepaidSmsPriceCents({} as NodeJS.ProcessEnv)).toBe(3);
+    expect(prepaidSmsPriceCents({ SMS_PREPAID_PRICE_CENTS: "5" } as NodeJS.ProcessEnv)).toBe(5);
+    expect(prepaidSmsPriceCents({ SMS_PREPAID_PRICE_CENTS: "0" } as NodeJS.ProcessEnv)).toBe(3);
+    expect(prepaidSmsPriceCents({ SMS_PREPAID_PRICE_CENTS: "abc" } as NodeJS.ProcessEnv)).toBe(3);
   });
 
-  it("contract: only ACCEPTED sends are metered — a Twilio rejection leaves no row", () => {
+  it("prepaid charge decision requires balance and respects the monthly cap", () => {
+    expect(decidePrepaidSmsCharge({ balanceCents: 300, priceCents: 3, monthToDateCents: 0, monthlyCapCents: 2500 })).toEqual({ allowed: true });
+    expect(decidePrepaidSmsCharge({ balanceCents: 2, priceCents: 3, monthToDateCents: 0, monthlyCapCents: 2500 })).toEqual({ allowed: false, reason: "insufficient_balance" });
+    expect(decidePrepaidSmsCharge({ balanceCents: 1000, priceCents: 3, monthToDateCents: 2500, monthlyCapCents: 2500 })).toEqual({ allowed: false, reason: "monthly_cap" });
+    expect(decidePrepaidSmsCharge({ balanceCents: 1000, priceCents: 3, monthToDateCents: 2497, monthlyCapCents: 2500 })).toEqual({ allowed: true });
+    expect(decidePrepaidSmsCharge({ balanceCents: 1000, priceCents: 0, monthToDateCents: 0, monthlyCapCents: 2500 })).toEqual({ allowed: false, reason: "insufficient_balance" });
+  });
+
+  it("contract: console mode is checked before any prepaid charge, so console sends never debit a wallet", () => {
     const meter = source("./_core/smsMeter.ts");
     const fn = meter.slice(meter.indexOf("export async function sendMeteredSms"));
-    const rejectIdx = fn.indexOf("wasSmsAcceptedByConfiguredTwilio(result)");
-    const insertIdx = fn.indexOf("db.insert(smsSends)");
+    const configuredIdx = fn.indexOf("const { configured } = getSmsDeliveryStatus()");
+    const prepaidStart = fn.indexOf('if (wallet?.fundingMode === "prepaid")');
+    expect(configuredIdx).toBeGreaterThan(-1);
+    expect(prepaidStart).toBeGreaterThan(configuredIdx);
+    // The console branch returns before the prepaid branch.
+    const consoleBranch = fn.indexOf("if (!configured) {", configuredIdx);
+    const consoleReturn = fn.indexOf("return {", consoleBranch);
+    expect(consoleBranch).toBeGreaterThan(configuredIdx);
+    expect(consoleReturn).toBeGreaterThan(consoleBranch);
+    expect(consoleReturn).toBeLessThan(prepaidStart);
+  });
+
+  it("contract: prepaid credit is reserved under a row lock before any provider call", () => {
+    const meter = source("./_core/smsMeter.ts");
+    const fn = meter.slice(meter.indexOf("export async function sendMeteredSms"));
+    const prepaidStart = fn.indexOf('if (wallet?.fundingMode === "prepaid")');
+    const prepaid = fn.slice(prepaidStart);
+    const reserveIdx = prepaid.indexOf("db.transaction");
+    const lockIdx = prepaid.indexOf('.for("update")');
+    const decisionIdx = prepaid.indexOf("decidePrepaidSmsCharge(");
+    const debitIdx = prepaid.indexOf("balanceCents: sql");
+    const sendIdx = prepaid.indexOf("const result = await sendSms(payload)");
+    expect(reserveIdx).toBeGreaterThan(-1);
+    expect(lockIdx).toBeGreaterThan(reserveIdx);
+    expect(decisionIdx).toBeGreaterThan(lockIdx);
+    expect(debitIdx).toBeGreaterThan(decisionIdx);
+    expect(sendIdx).toBeGreaterThan(debitIdx);
+    // A refused reservation returns before any provider call.
+    const refusedIdx = prepaid.indexOf("if (!reserved) {");
+    expect(refusedIdx).toBeGreaterThan(-1);
+    expect(refusedIdx).toBeLessThan(sendIdx);
+    expect(prepaid).toContain("smsUpgradeMessage(overview.smsIncluded)");
+  });
+
+  it("contract: only ACCEPTED sends are metered — a Twilio rejection leaves no row and returns prepaid credit", () => {
+    const meter = source("./_core/smsMeter.ts");
+    const fn = meter.slice(meter.indexOf("export async function sendMeteredSms"));
+    // Included-plan path: rejection is checked before the smsSends insert.
+    const includedPath = fn.slice(fn.indexOf("if (!decideSmsAllowance("));
+    const rejectIdx = includedPath.indexOf("wasSmsAcceptedByConfiguredTwilio(result)");
+    const insertIdx = includedPath.indexOf("db.insert(smsSends)");
     expect(rejectIdx).toBeGreaterThan(-1);
-    expect(rejectIdx).toBeLessThan(insertIdx);
-    // the rejection branch returns without inserting
-    const rejectReturn = fn.indexOf("allowanceExceeded: false, ...overview };", rejectIdx);
+    expect(insertIdx).toBeGreaterThan(rejectIdx);
+    const rejectReturn = includedPath.indexOf("allowanceExceeded: false, ...overview };", rejectIdx);
     expect(rejectReturn).toBeGreaterThan(rejectIdx);
     expect(rejectReturn).toBeLessThan(insertIdx);
+    // Prepaid path: a rejection returns the reserved credit before any meter row.
+    const prepaid = fn.slice(fn.indexOf('if (wallet?.fundingMode === "prepaid")'));
+    const prepaidReject = prepaid.indexOf("wasSmsAcceptedByConfiguredTwilio(result)");
+    const refundIdx = prepaid.indexOf("communicationWallets.balanceCents} + ${priceCents}", prepaidReject);
+    const prepaidInsert = prepaid.indexOf("db.insert(smsSends)", prepaidReject);
+    expect(prepaidReject).toBeGreaterThan(-1);
+    expect(refundIdx).toBeGreaterThan(prepaidReject);
+    expect(prepaidInsert).toBeGreaterThan(refundIdx);
+    expect(prepaid).toContain('fundingMode: "prepaid", chargeCents: priceCents');
   });
 
   it("contract: an accepted send records exactly one row of userId + kind — nothing else", () => {

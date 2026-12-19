@@ -41,7 +41,7 @@ import {
   PieChart, Pie, Cell
 } from "recharts";
 
-import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, Modal, useFormField, LineItemRow } from "./shared";
+import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, PanelEmptyState, Modal, useFormField, LineItemRow } from "./shared";
 
 // ─── Invoices Panel ───────────────────────────────────────────────────────────
 function InvoicesPanel() {
@@ -99,6 +99,12 @@ function InvoicesPanel() {
   // ── Invoice state ─────────────────────────────────────────────────────────
   const [showAdd, setShowAdd] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState<any>(null);
+  // Payment ledger modal state (partial payments / deposits)
+  const [paymentInvoice, setPaymentInvoice] = useState<any>(null);
+  const [paymentForm, setPaymentForm] = useState({ amount: "", method: "cash" as "cash" | "check" | "bank_transfer" | "card" | "stripe" | "other", note: "" });
+  // Refund modal state (records money returned against a paid invoice)
+  const [refundInvoice, setRefundInvoice] = useState<any>(null);
+  const [refundForm, setRefundForm] = useState<{ amount: string; method: "cash" | "check" | "bank_transfer" | "card" | "stripe" | "other"; note: string }>({ amount: "", method: "other", note: "" });
   const [form, setForm] = useState({ clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" as "draft" | "sent" });
   const setInvFormField = useFormFields(setForm);
   // Pre-called stable setters — NEVER call setInvFormField("x") inline in JSX
@@ -112,6 +118,7 @@ function InvoicesPanel() {
   const setInvStatus      = setInvFormField("status");
   const [lineItems, setLineItems] = useState<{ description: string; qty: number; unitPrice: number }[]>([]);
   const [useLineItems, setUseLineItems] = useState(false);
+  const [installments, setInstallments] = useState("1");
   const lineItemsTotal = lineItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   // Edit invoice state
   const [editInvoice, setEditInvoice] = useState<any>(null);
@@ -223,7 +230,7 @@ function InvoicesPanel() {
   const { data: clientList } = trpc.clients.list.useQuery({ search: "", status: "all" });
 
   const createInvoice = trpc.invoices.create.useMutation({
-    onSuccess: () => { utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success("Invoice created!"); setShowAdd(false); setForm({ clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" }); setLineItems([]); setUseLineItems(false); },
+    onSuccess: (created) => { const count = (created as { installmentCount?: number }).installmentCount ?? 1; utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success(count > 1 ? `Created ${count} installment invoices!` : "Invoice created!"); setShowAdd(false); setForm({ clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" }); setLineItems([]); setUseLineItems(false); setInstallments("1"); },
     onError: (e) => toast.error(e.message),
   });
   const updateInvoice = trpc.invoices.update.useMutation({
@@ -234,6 +241,36 @@ function InvoicesPanel() {
     onSuccess: () => { utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success("Invoice marked as paid!"); },
     onError: (e) => toast.error(e.message),
   });
+  const recordPayment = trpc.invoices.recordPayment.useMutation({
+    onSuccess: (data) => { utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success(data.settled ? "Payment recorded. Invoice is paid in full." : "Partial payment recorded."); setPaymentInvoice(null); },
+    onError: (e) => toast.error(e.message),
+  });
+  const refundPayment = trpc.invoices.recordRefund.useMutation({
+    onSuccess: (data) => { utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success(data.state === "unpaid" ? "Refund recorded. The invoice is open again." : "Partial refund recorded."); setRefundInvoice(null); },
+    onError: (e) => toast.error(e.message),
+  });
+  function openRecordRefund(inv: any) {
+    const paidCents = typeof inv.paidCents === "number" ? inv.paidCents : inv.status === "paid" ? Math.round(Number(inv.amount || 0) * 100) : 0;
+    setRefundForm({ amount: (paidCents / 100).toFixed(2), method: "other", note: "" });
+    setRefundInvoice(inv);
+  }
+  function submitRefund() {
+    if (!refundInvoice) return;
+    const cents = Math.round(Number.parseFloat(refundForm.amount) * 100);
+    if (!Number.isFinite(cents) || cents <= 0) { toast.error("Enter a refund amount greater than zero."); return; }
+    refundPayment.mutate({ id: refundInvoice.id, amountCents: cents, method: refundForm.method, note: refundForm.note.trim() || undefined });
+  }
+  function openRecordPayment(inv: any) {
+    const balanceCents = typeof inv.balanceCents === "number" ? inv.balanceCents : Math.round(Number(inv.amount || 0) * 100);
+    setPaymentForm({ amount: (balanceCents / 100).toFixed(2), method: "cash", note: "" });
+    setPaymentInvoice(inv);
+  }
+  function submitPayment() {
+    if (!paymentInvoice) return;
+    const cents = Math.round(Number.parseFloat(paymentForm.amount) * 100);
+    if (!Number.isFinite(cents) || cents <= 0) { toast.error("Enter a payment amount greater than zero."); return; }
+    recordPayment.mutate({ id: paymentInvoice.id, amountCents: cents, method: paymentForm.method, note: paymentForm.note.trim() || undefined });
+  }
   const deleteInvoice = trpc.invoices.delete.useMutation({
     onSuccess: () => { utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success("Invoice deleted."); },
     onError: (e) => toast.error(e.message),
@@ -313,14 +350,18 @@ function InvoicesPanel() {
       {/* Top-level tab switcher */}
       <div className="flex gap-1 p-1 bg-[var(--muted)] rounded-xl overflow-x-auto">
         <button
+          type="button"
+          aria-pressed={invTab === "invoices"}
           onClick={() => setInvTab("invoices")}
           className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             invTab === "invoices" ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[#2A2A2A]"
           }`}
         >
-          <FileText className="w-3.5 h-3.5" />Invoices
+          <FileText className="w-3.5 h-3.5" aria-hidden="true" />Invoices
         </button>
         <button
+          type="button"
+          aria-pressed={invTab === "recurring"}
           onClick={() => setInvTab("recurring")}
           className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             invTab === "recurring" ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[#2A2A2A]"
@@ -354,8 +395,9 @@ function InvoicesPanel() {
               <h3 className="font-bold text-sm text-[var(--foreground)] mb-4">New Recurring Schedule</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client</label>
+                  <label htmlFor="recurring-client" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client</label>
                   <select
+                    id="recurring-client"
                     value={recurringForm.clientId}
                     onChange={e => {
                       const c = clientList?.find((c) => String(c.id) === e.target.value);
@@ -371,14 +413,14 @@ function InvoicesPanel() {
                 <Field label="Client Email" value={recurringForm.clientEmail} onChange={setRecurClientEmail} placeholder="client@example.com" type="email" autoComplete="email" enterKeyHint="next" />
                 <Field label="Amount ($)" required value={recurringForm.amount} onChange={setRecurAmount} placeholder="e.g. 500" type="number" enterKeyHint="next" />
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Frequency *</label>
-                  <select value={recurringForm.frequency} onChange={e => setRecurFrequency(e.target.value)} className="form-input-light">
+                  <label htmlFor="recurring-frequency" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Frequency *</label>
+                  <select id="recurring-frequency" value={recurringForm.frequency} onChange={e => setRecurFrequency(e.target.value)} className="form-input-light">
                     {Object.entries(FREQUENCY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">First Due Date *</label>
-                  <input type="date" value={recurringForm.nextDueAt} onChange={e => setRecurNextDueAt(e.target.value)} className="form-input-light" />
+                  <label htmlFor="recurring-first-due" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">First Due Date *</label>
+                  <input id="recurring-first-due" type="date" value={recurringForm.nextDueAt} onChange={e => setRecurNextDueAt(e.target.value)} className="form-input-light" />
                 </div>
                 <div className="sm:col-span-2">
                   <Field label="Description" value={recurringForm.description} onChange={setRecurDescription} placeholder="e.g. Monthly retainer — web maintenance" enterKeyHint="done" />
@@ -453,10 +495,12 @@ function InvoicesPanel() {
                       </div>
                       <div className="flex items-center gap-1">
                         <button
+                          type="button"
                           onClick={() => toggleSchedule.mutate({ id: s.id, active: !s.active })}
                           disabled={toggleSchedule.isPending}
                           className="p-2 rounded-lg hover:bg-[var(--muted)] text-[var(--foreground-soft)] hover:text-[var(--muted-foreground)] transition-colors"
                           title={s.active ? "Pause schedule" : "Resume schedule"}
+                          aria-label={`${s.active ? "Pause" : "Resume"} schedule for ${s.clientName}`}
                         >
                           {s.active ? <ToggleRight className="w-5 h-5 text-green-500" /> : <ToggleLeft className="w-5 h-5" />}
                         </button>
@@ -478,10 +522,10 @@ function InvoicesPanel() {
 
           {/* Info box */}
           <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 flex gap-3">
-            <Calendar className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <Calendar className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold text-amber-800">Automatic Invoice Generation</p>
-              <p className="text-xs text-amber-ink mt-0.5">Invoices are generated automatically at midnight on each due date. You’ll receive a notification when a new invoice is created. Clients with email addresses on file will be notified automatically.</p>
+              <p className="text-sm font-semibold text-amber-800">How recurring invoices run</p>
+              <p className="text-xs text-amber-ink mt-0.5">When a schedule is due, the scheduled job creates the next draft invoice and adds an in-app notification for you. A client email is attempted only when an address is on file, and the invoice is marked sent only after configured SMTP accepts that message. Otherwise it stays a draft for you to review.</p>
             </div>
           </div>
         </div>
@@ -491,9 +535,9 @@ function InvoicesPanel() {
       {invTab === "invoices" && (
       <>
       {/* Filter tabs */}
-      <div className="flex gap-1 p-1 bg-[var(--muted)] rounded-xl overflow-x-auto">
+      <div role="group" aria-label="Filter invoices by status" className="flex gap-1 p-1 bg-[var(--muted)] rounded-xl overflow-x-auto">
         {(["all", "unpaid", "paid", "overdue"] as const).map(f => (
-          <button key={f} onClick={() => setInvFilter(f)} className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
+          <button key={f} type="button" aria-pressed={invFilter === f} onClick={() => setInvFilter(f)} className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
             invFilter === f ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[#2A2A2A]"
           }`}>{f}</button>
         ))}
@@ -557,7 +601,7 @@ function InvoicesPanel() {
       <div className="bg-white rounded-xl border border-[var(--border)] overflow-hidden">
         <div className="hidden sm:grid grid-cols-5 gap-4 px-5 py-3 bg-[var(--background)] text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
           <div className="col-span-2 flex items-center gap-2">
-            <label className="tap-target p-1.5 -m-1.5 cursor-pointer"><input type="checkbox" className="rounded w-4 h-4 accent-[#D4922A] cursor-pointer" checked={filteredInvoices.length > 0 && selectedIds.size === filteredInvoices.length} onChange={toggleSelectAll} title="Select all" /></label>
+            <label className="tap-target p-1.5 -m-1.5 cursor-pointer"><input type="checkbox" aria-label="Select all invoices" className="rounded w-4 h-4 accent-[#D4922A] cursor-pointer" checked={filteredInvoices.length > 0 && selectedIds.size === filteredInvoices.length} onChange={toggleSelectAll} title="Select all" /></label>
             <span>Client / Service</span>
           </div>
           <span>Amount</span>
@@ -567,16 +611,9 @@ function InvoicesPanel() {
         {isLoading ? (
           <div className="space-y-px">{[...Array(3)].map((_, i) => <div key={i} className="px-5 py-4 border-t border-[var(--muted)]"><Skeleton className="h-10" /></div>)}</div>
         ) : !invoiceList || invoiceList.length === 0 ? (
-          <div className="text-center py-16 text-[var(--muted-foreground)]">
-            <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm font-medium text-[var(--muted-foreground)]">No invoices yet</p>
-            <p className="text-xs mt-1">Create your first invoice to start tracking payments.</p>
-          </div>
+          <PanelEmptyState icon={<FileText className="w-9 h-9" />} title="No invoices yet" description="Create your first invoice to start tracking payments, or split a larger job into monthly payment plans." action={<Button type="button" size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}><Plus className="w-3.5 h-3.5" />Create your first invoice</Button>} />
         ) : filteredInvoices.length === 0 ? (
-          <div className="text-center py-12 text-[var(--muted-foreground)]">
-            <FileText className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            <p className="text-sm font-medium text-[var(--muted-foreground)]">No {invFilter !== "all" ? invFilter : ""} invoices</p>
-          </div>
+          <PanelEmptyState icon={<FileText className="w-8 h-8" />} title={`No ${invFilter !== "all" ? invFilter : ""} invoices`} description="No invoices match this status filter." action={<Button type="button" size="sm" variant="outline" onClick={() => setInvFilter("all")}>Show all invoices</Button>} />
         ) : filteredInvoices.map(inv => (
           <div key={inv.id} className={`flex flex-col sm:grid sm:grid-cols-5 gap-2 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors ${selectedIds.has(inv.id) ? "bg-[#D4922A]/5" : ""}`}>
             <div className="sm:col-span-2 flex items-start gap-2">
@@ -589,13 +626,34 @@ function InvoicesPanel() {
                   <span className="text-xs font-bold text-[var(--foreground)]">{formatCurrency(inv.amount)}</span>
                   {inv.dueDate && <span className="text-xs text-[var(--muted-foreground)]">Due {inv.dueDate}</span>}
                 </div>
+                {inv.paymentState === "partial" && (
+                  <p className="text-[11px] font-medium text-amber-ink sm:hidden">Paid {formatCurrency((inv.paidCents || 0) / 100)} · {formatCurrency((inv.balanceCents || 0) / 100)} left</p>
+                )}
               </div>
             </div>
-            <p className="hidden sm:block text-sm font-bold text-[var(--foreground)]">{formatCurrency(inv.amount)}</p>
+            <div className="hidden sm:block">
+              <p className="text-sm font-bold text-[var(--foreground)]">{formatCurrency(inv.amount)}</p>
+              {inv.paymentState === "partial" && (
+                <p className="text-[11px] font-medium text-amber-ink">Paid {formatCurrency((inv.paidCents || 0) / 100)} · {formatCurrency((inv.balanceCents || 0) / 100)} left</p>
+              )}
+            </div>
             <p className="hidden sm:block text-sm text-[var(--muted-foreground)]">{inv.dueDate || "—"}</p>
             <div className="flex items-center gap-1.5 flex-wrap min-w-0">
               <Badge className={`text-xs border-0 flex-shrink-0 ${statusColor[inv.status] || "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{inv.status}</Badge>
+              {inv.paymentState === "partial" && (
+                <Badge className="text-xs border-0 flex-shrink-0 bg-[#D4922A]/15 text-amber-ink">partial</Badge>
+              )}
               {inv.status !== "paid" && (
+                <button onClick={() => openRecordPayment(inv)} className="text-xs text-[#1B2D4F] hover:underline font-medium" title="Record a partial payment or deposit" disabled={recordPayment.isPending}>
+                  Record payment
+                </button>
+              )}
+              {(inv.status === "paid" || inv.paymentState === "partial" || (inv.paidCents || 0) > 0) && (
+                <button onClick={() => openRecordRefund(inv)} className="text-xs text-[#C0392B] hover:underline font-medium" title="Record a refund for money already received" disabled={refundPayment.isPending}>
+                  Refund
+                </button>
+              )}
+              {inv.status !== "paid" && (!inv.paymentState || inv.paymentState === "unpaid") && (
                 <button onClick={() => markPaid.mutate({ id: inv.id })} className="text-xs text-amber-ink hover:underline font-medium" disabled={markPaid.isPending}>
                   Mark Paid
                 </button>
@@ -665,8 +723,8 @@ function InvoicesPanel() {
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Create Invoice">
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
-            <select onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "" })); }} className="form-input-light">
+            <label htmlFor="invoice-client-create" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
+            <select id="invoice-client-create" onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "" })); }} className="form-input-light">
               <option value="">— Or enter manually below —</option>
               {clientList?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -728,18 +786,99 @@ function InvoicesPanel() {
             <Field label="Amount ($) *" value={form.amount} onChange={setInvAmount} placeholder="500.00" type="number" required autoComplete="off" enterKeyHint="next" />
           )}
           <Field label="Due Date" value={form.dueDate} onChange={setInvDueDate} type="date" autoComplete="off" />
+          <div>
+            <label htmlFor="invoice-plan" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Payment plan</label>
+            <select id="invoice-plan" value={installments} onChange={e => setInstallments(e.target.value)} className="form-input-light">
+              <option value="1">Pay in full (one invoice)</option>
+              <option value="2">2 monthly payments</option>
+              <option value="3">3 monthly payments</option>
+              <option value="4">4 monthly payments</option>
+              <option value="6">6 monthly payments</option>
+              <option value="12">12 monthly payments</option>
+            </select>
+            {installments !== "1" && (() => {
+              const count = Number(installments);
+              const totalCents = Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100);
+              const baseCents = Math.floor(totalCents / count);
+              const lastCents = totalCents - baseCents * (count - 1);
+              return <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Creates {installments} invoices, one per month, each with its own pay link. {totalCents >= count ? `Split: ${count - 1} × ${formatCurrency(baseCents / 100)} + final ${formatCurrency(lastCents / 100)}.` : "Enter an amount large enough to split."}</p>;
+            })()}
+          </div>
           <Field label="Notes" value={form.notes} onChange={setInvNotes} placeholder="Payment terms, bank details..." textarea enterKeyHint="done" />
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Send as</label>
-            <select value={form.status} onChange={e => setInvStatus(e.target.value)} className="form-input-light">
+            <label htmlFor="invoice-send-as" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Send as</label>
+            <select id="invoice-send-as" value={form.status} onChange={e => setInvStatus(e.target.value)} className="form-input-light">
               <option value="draft">Save as Draft</option>
               <option value="sent">Mark as Sent</option>
             </select>
           </div>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 })} disabled={createInvoice.isPending || (useLineItems && lineItems.length === 0)}>
+            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
               {createInvoice.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Invoice"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Record Payment Modal */}
+      <Modal open={!!paymentInvoice} onClose={() => setPaymentInvoice(null)} title={`Record Payment${paymentInvoice?.invoiceNumber ? ` — ${paymentInvoice.invoiceNumber}` : ""}`}>
+        <div className="space-y-4">
+          {paymentInvoice && (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs text-[var(--muted-foreground)]">
+              <p><span className="font-semibold text-[var(--foreground)]">{paymentInvoice.clientName}</span> · Invoice total {formatCurrency(paymentInvoice.amount)}</p>
+              <p className="mt-1">Already paid {formatCurrency((paymentInvoice.paidCents || 0) / 100)} · Balance {formatCurrency((paymentInvoice.balanceCents ?? Math.round(Number(paymentInvoice.amount || 0) * 100)) / 100)}</p>
+            </div>
+          )}
+          <Field label="Payment Amount ($)" value={paymentForm.amount} onChange={v => setPaymentForm(p => ({ ...p, amount: v }))} placeholder="0.00" type="number" required />
+          <div>
+            <label htmlFor="invoice-payment-method" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Payment Method</label>
+            <select id="invoice-payment-method" value={paymentForm.method} onChange={e => setPaymentForm(p => ({ ...p, method: e.target.value as typeof p.method }))} className="form-input-light">
+              <option value="cash">Cash</option>
+              <option value="check">Check</option>
+              <option value="bank_transfer">Bank transfer</option>
+              <option value="card">Card (in person)</option>
+              <option value="stripe">Stripe</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <Field label="Note (optional)" value={paymentForm.note} onChange={v => setPaymentForm(p => ({ ...p, note: v }))} placeholder="Deposit, check number..." />
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" className="flex-1" onClick={() => setPaymentInvoice(null)}>Cancel</Button>
+            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={submitPayment} disabled={recordPayment.isPending}>
+              {recordPayment.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Record Payment"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Record Refund Modal */}
+      <Modal open={!!refundInvoice} onClose={() => setRefundInvoice(null)} title={`Record Refund${refundInvoice?.invoiceNumber ? ` — ${refundInvoice.invoiceNumber}` : ""}`}>
+        <div className="space-y-4">
+          {refundInvoice && (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs text-[var(--muted-foreground)]">
+              <p><span className="font-semibold text-[var(--foreground)]">{refundInvoice.clientName}</span> · Invoice total {formatCurrency(refundInvoice.amount)}</p>
+              <p className="mt-1">Paid so far {formatCurrency((refundInvoice.paidCents || 0) / 100)} · You can refund up to that amount</p>
+              <p className="mt-1">Send the money back first (Stripe, card reader, or cash). Then record it here so the ledger and balance stay correct.</p>
+            </div>
+          )}
+          <Field label="Refund Amount ($)" value={refundForm.amount} onChange={v => setRefundForm(p => ({ ...p, amount: v }))} placeholder="0.00" type="number" required />
+          <div>
+            <label htmlFor="invoice-refund-method" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Refunded via</label>
+            <select id="invoice-refund-method" value={refundForm.method} onChange={e => setRefundForm(p => ({ ...p, method: e.target.value as typeof p.method }))} className="form-input-light">
+              <option value="other">Other</option>
+              <option value="stripe">Stripe</option>
+              <option value="card">Card (in person)</option>
+              <option value="cash">Cash</option>
+              <option value="check">Check</option>
+              <option value="bank_transfer">Bank transfer</option>
+            </select>
+          </div>
+          <Field label="Reason (optional)" value={refundForm.note} onChange={v => setRefundForm(p => ({ ...p, note: v }))} placeholder="Service credit, duplicate charge..." />
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" className="flex-1" onClick={() => setRefundInvoice(null)}>Cancel</Button>
+            <Button className="flex-1 bg-[#C0392B] text-white border-0 hover:opacity-90" onClick={submitRefund} disabled={refundPayment.isPending}>
+              {refundPayment.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Record Refund"}
             </Button>
           </div>
         </div>
@@ -749,8 +888,8 @@ function InvoicesPanel() {
       <Modal open={!!editInvoice} onClose={() => setEditInvoice(null)} title={`Edit Invoice ${editInvoice?.invoiceNumber || ""}`}>
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
-            <select onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setEditForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "" })); }} className="form-input-light">
+            <label htmlFor="invoice-client-edit" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
+            <select id="invoice-client-edit" onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setEditForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "" })); }} className="form-input-light">
               <option value="">— Or enter manually below —</option>
               {clientList?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -797,8 +936,8 @@ function InvoicesPanel() {
           <Field label="Due Date" value={editForm.dueDate} onChange={setEditDueDate} type="date" />
           <Field label="Notes" value={editForm.notes} onChange={setEditNotes} placeholder="Payment terms, bank details..." textarea />
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Status</label>
-            <select value={editForm.status} onChange={e => setEditStatus(e.target.value)} className="form-input-light">
+            <label htmlFor="invoice-edit-status" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Status</label>
+            <select id="invoice-edit-status" value={editForm.status} onChange={e => setEditStatus(e.target.value)} className="form-input-light">
               <option value="draft">Draft</option>
               <option value="sent">Sent</option>
               <option value="paid">Paid</option>
@@ -889,8 +1028,8 @@ function InvoicesPanel() {
                     </div>
                   )}
                   <div className="grid grid-cols-[1fr_auto] bg-amber-500/10 border-t border-[var(--border)]">
-                    <div className="px-4 py-3 text-xs font-bold text-[var(--foreground-soft)] uppercase tracking-wide">Total Due</div>
-                    <div className="px-4 py-3 text-xl font-extrabold text-amber-ink text-right">{formatCurrency(previewInvoice.amount)}</div>
+                    <div className="px-4 py-3 text-xs font-bold text-[var(--foreground-soft)] uppercase tracking-wide">{previewInvoice.paymentState === "partial" ? "Balance Due" : "Total Due"}</div>
+                    <div className="px-4 py-3 text-xl font-extrabold text-amber-ink text-right">{formatCurrency(previewInvoice.paymentState === "partial" ? (previewInvoice.balanceCents || 0) / 100 : previewInvoice.amount)}{previewInvoice.paymentState === "partial" && <span className="block text-[11px] font-semibold text-[var(--foreground-soft)]">of {formatCurrency(previewInvoice.amount)} · paid {formatCurrency((previewInvoice.paidCents || 0) / 100)}</span>}</div>
                   </div>
                 </div>
                 </div>
@@ -915,6 +1054,11 @@ function InvoicesPanel() {
                 <Download className="w-4 h-4" /> Download PDF
               </a>
               {previewInvoice.status !== "paid" && (
+                <Button variant="outline" className="flex-1 gap-2" onClick={() => { openRecordPayment(previewInvoice); setPreviewInvoice(null); }}>
+                  <DollarSign className="w-4 h-4 text-[#D4922A]" /> Record payment
+                </Button>
+              )}
+              {previewInvoice.status !== "paid" && (!previewInvoice.paymentState || previewInvoice.paymentState === "unpaid") && (
                 <Button variant="outline" className="flex-1 gap-2" onClick={() => { markPaid.mutate({ id: previewInvoice.id }); setPreviewInvoice(null); }}>
                   <CheckCircle className="w-4 h-4 text-green-500" /> Mark Paid
                 </Button>

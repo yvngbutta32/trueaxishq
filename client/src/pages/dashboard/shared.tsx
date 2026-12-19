@@ -125,6 +125,8 @@ function Modal({ open, onClose, title, children, wide }: {
   useLayoutEffect(() => { onCloseRef.current = onClose; });
   useEffect(() => {
     if (!open) return;
+    // Return focus to the control that opened the dialog once it closes.
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onCloseRef.current();
@@ -153,8 +155,11 @@ function Modal({ open, onClose, title, children, wide }: {
     // Focus the modal backdrop only on initial open, not on every re-render.
     // requestAnimationFrame defers until after paint so the modal is visible.
     const raf = requestAnimationFrame(() => { ref.current?.focus(); });
-    return () => { document.removeEventListener("keydown", handleKey); cancelAnimationFrame(raf); };
-   
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      cancelAnimationFrame(raf);
+      if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
+    };
   }, [open]);
   if (!open) return null;
   return (
@@ -167,7 +172,7 @@ function Modal({ open, onClose, title, children, wide }: {
       >
         <div className="flex items-center justify-between p-5 border-b border-[var(--border)]">
           <h2 id={titleId} className="font-bold text-[var(--foreground)] text-base">{title}</h2>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-[var(--muted)] transition-colors" aria-label="Close dialog">
+          <button type="button" onClick={onClose} className="p-2 rounded-lg hover:bg-[var(--muted)] transition-colors" aria-label="Close dialog">
             <X className="w-4 h-4 text-[var(--muted-foreground)]" />
           </button>
         </div>
@@ -320,6 +325,22 @@ const FREQUENCY_COLORS: Record<string, string> = {
   yearly: "#6B7280",
 };
 
+// ─── Empty state ──────────────────────────────────────────────────────────────
+// One consistent, centered empty state: icon, title, plain explanation, and an
+// optional next-action button. Replaces ad-hoc empty <div>s across panels.
+function PanelEmptyState({ icon, title, description, action }: {
+  icon: React.ReactNode; title: string; description?: string; action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+      <div className="mb-3 text-[var(--muted-foreground)] opacity-50" aria-hidden="true">{icon}</div>
+      <p className="text-sm font-semibold text-[var(--foreground)]">{title}</p>
+      {description && <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--muted-foreground)]">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
 // ─── Panel switch skeleton — content-shaped, not a spinner ────────────────────
 // A spinner says "wait"; a skeleton says "your content is almost here".
 // Matches the real panel layout (header row + stat cards + list) so the
@@ -346,5 +367,5 @@ function PanelSkeleton() {
   );
 }
 
-export { Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, PanelSkeleton, Modal, useFormField, LineItemRow };
+export { Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, PanelSkeleton, PanelEmptyState, Modal, useFormField, LineItemRow };
 export type { ActivePanel, ConfirmState, LineItem };
