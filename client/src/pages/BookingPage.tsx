@@ -9,6 +9,7 @@ import {
   CalendarDays, Sparkles, Camera, Upload, X, CreditCard, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PublicRecoveryState } from "@/components/PublicRecoveryState";
+import { ClientJourneyProgress } from "@/components/ClientJourneyProgress";
 import { DEFAULT_PUBLIC_BOOKING_SCHEDULE, DEFAULT_PUBLIC_BOOKING_SERVICES, doPublicBookingIntervalsOverlap, PUBLIC_BOOKING_TIME_SLOTS } from "@shared/publicBookingRules";
 
 // ─── .ics calendar file generator ────────────────────────────────────────────
@@ -467,48 +468,18 @@ export default function BookingPage() {
       </header>
 
       {/* Progress */}
-      <div className="bg-[var(--background)] border-b border-[var(--border)]" role="navigation" aria-label="Booking progress">
-        <div className="max-w-xl mx-auto px-4 py-3">
-          <div className="flex items-center gap-2" role="list">
-            {[
-              { id: "details", label: "Your Details" },
-              { id: "datetime", label: "Date & Time" },
-              { id: "confirm", label: "Confirm" },
-            ].map((s, i) => {
-              const steps = ["details", "datetime", "confirm"];
-              const currentIdx = steps.indexOf(step);
-              const stepIdx = steps.indexOf(s.id);
-              const isDone = stepIdx < currentIdx;
-              const isCurrent = stepIdx === currentIdx;
-              return (
-                <div key={s.id} role="listitem" className="flex items-center gap-2 flex-1">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                        isDone ? "bg-[#D4922A] text-[var(--foreground)]" :
-                        isCurrent ? "bg-[#D4922A]/20 text-amber-ink border-2 border-[#D4922A]" :
-                        "bg-[var(--muted)] text-gray-600"
-                      }`}
-                      aria-current={isCurrent ? "step" : undefined}
-                    >
-                      {isDone ? <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" /> : i + 1}
-                    </div>
-                    <span className={`block text-[11px] font-medium sm:text-xs ${
-                      isCurrent ? "text-amber-ink" : isDone ? "text-[var(--muted-foreground)]" : "text-gray-600"
-                    }`}>
-                      {s.label}
-                    </span>
-                  </div>
-                  {i < 2 && <div className="flex-1 h-px bg-[var(--muted)] mx-1" aria-hidden="true" />}
-                </div>
-              );
-            })}
-          </div>
-          <p className="sr-only" role="status" aria-live="polite">
-            {step === "details" ? "Step 1 of 3: Your details." : step === "datetime" ? "Step 2 of 3: Choose a date and time." : "Step 3 of 3: Confirm your booking."}
-          </p>
-        </div>
-      </div>
+      <ClientJourneyProgress
+        ariaLabel="Booking progress"
+        currentId={step}
+        steps={[
+          { id: "details", label: "Your Details" },
+          { id: "datetime", label: "Date & Time" },
+          { id: "confirm", label: "Confirm" },
+        ]}
+      />
+      <p className="sr-only" role="status" aria-live="polite">
+        {step === "details" ? "Step 1 of 3: Your details." : step === "datetime" ? "Step 2 of 3: Choose a date and time." : "Step 3 of 3: Confirm your booking."}
+      </p>
 
       {/* Main */}
       <main id="main-content" className="max-w-xl mx-auto px-4 pt-8 pb-10 page-bottom">
