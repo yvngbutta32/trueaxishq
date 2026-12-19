@@ -867,8 +867,8 @@ function HowItWorksSection() {
               Hi Marcus, I wanted to check in after our last session. Given the goals we discussed around Q2 growth, I think now would be a great time to schedule a follow-up...
             </div>
             <div className="flex gap-2 mt-3">
-              <button className="btn-amber text-[10px]" style={{ padding: "0.3rem 0.75rem" }}>Send Now</button>
-              <button className="text-[10px] px-3 py-1 rounded" style={{ background: "color-mix(in oklab, var(--foreground) 6%, transparent)", color: "color-mix(in oklab, var(--foreground) 60%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)" }}>Edit</button>
+              <span className="btn-amber text-[10px] inline-block" style={{ padding: "0.3rem 0.75rem" }} aria-hidden="true">Send Now</span>
+              <span className="text-[10px] px-3 py-1 rounded inline-block" style={{ background: "color-mix(in oklab, var(--foreground) 6%, transparent)", color: "color-mix(in oklab, var(--foreground) 60%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 10%, transparent)" }} aria-hidden="true">Edit</span>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">

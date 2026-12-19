@@ -63,16 +63,22 @@ describe("QuickBooks invoice export", () => {
 });
 
 describe("payments ledger", () => {
-  it("includes only paid invoices with a payment date, ordered by receipt", () => {
+  it("exports ledger rows for invoices in range, ordered by receipt, skipping other invoices", () => {
     const unpaid: Invoice = { ...baseInvoice, id: 2, status: "sent", paidAt: null, invoiceNumber: "INV-002" };
     const later: Invoice = { ...baseInvoice, id: 3, paidAt: new Date("2026-09-10T00:00:00.000Z"), invoiceNumber: "INV-003" };
-    const csv = buildPaymentsCsv([later, unpaid, baseInvoice]);
+    const ledger = [
+      { invoiceId: 3, amountCents: 42050, method: "stripe", note: "Stripe Checkout", receivedAt: new Date("2026-09-10T00:00:00.000Z") },
+      { invoiceId: 1, amountCents: 42050, method: "cash", note: "Paid in person", receivedAt: new Date("2026-08-15T12:00:00.000Z") },
+      { invoiceId: 999, amountCents: 5000, method: "cash", note: "Other range", receivedAt: new Date("2026-08-16T12:00:00.000Z") },
+    ];
+    const csv = buildPaymentsCsv([later, unpaid, baseInvoice], ledger);
     const lines = csv.split("\r\n");
-    expect(lines[0]).toBe('"Date Received","Invoice No","Customer","Amount Received"');
-    expect(lines).toHaveLength(3); // header + 2 paid rows
-    expect(lines[1]).toContain('"2026-08-15","INV-001"');
+    expect(lines[0]).toBe('"Date Received","Invoice No","Customer","Amount Received","Method","Note"');
+    expect(lines).toHaveLength(3); // header + 2 in-range rows
+    expect(lines[1]).toContain('"2026-08-15","INV-001","Test Client","420.50","cash","Paid in person"');
     expect(lines[2]).toContain('"2026-09-10","INV-003"');
     expect(csv).not.toContain("INV-002");
+    expect(csv).not.toContain("Other range");
   });
 });
 
@@ -95,12 +101,6 @@ describe("payments ledger with partial payments and refunds", () => {
     expect(lines[3]).toContain('"2026-09-02","INV-020","Test Client","200.00","stripe"');
   });
 
-  it("still exports a legacy paid invoice that has no ledger rows", () => {
-    const legacy: Invoice = { ...baseInvoice, id: 21, invoiceNumber: "INV-021", amount: "75.00", status: "paid", paidAt: new Date("2026-08-20T00:00:00.000Z") };
-    const csv = buildPaymentsCsv([legacy], []);
-    expect(csv).toContain('"2026-08-20","INV-021","Test Client","75.00","other","Recorded before the payment ledger"');
-  });
-
   it("monthly cash uses ledger receipt months and subtracts refunds", () => {
     const csv = buildMonthlySummaryCsv([partialInvoice], ledger);
     expect(csv).toContain('"2026-08","1","1000.00","250.00"'); // 300 - 50 refund
@@ -120,8 +120,9 @@ describe("payments ledger with partial payments and refunds", () => {
 });
 
 describe("monthly accrual vs cash summary", () => {
-  it("buckets accrual by creation month and cash by payment month (UTC-stable)", () => {
-    const csv = buildMonthlySummaryCsv([baseInvoice]);
+  it("buckets accrual by creation month and cash by ledger receipt month (UTC-stable)", () => {
+    const ledger = [{ invoiceId: 1, amountCents: 42050, method: "stripe", note: null, receivedAt: new Date("2026-08-15T12:00:00.000Z") }];
+    const csv = buildMonthlySummaryCsv([baseInvoice], ledger);
     expect(csv).toContain('"2026-08","1","420.50","420.50"');
   });
 
@@ -132,16 +133,18 @@ describe("monthly accrual vs cash summary", () => {
       paidAt: new Date("2026-08-01T00:15:00.000Z"),   // paid in August
       amount: "100.00",
     };
-    const csv = buildMonthlySummaryCsv([straddler]);
+    const ledger = [{ invoiceId: 1, amountCents: 10000, method: "stripe", note: null, receivedAt: new Date("2026-08-01T00:15:00.000Z") }];
+    const csv = buildMonthlySummaryCsv([straddler], ledger);
     expect(csv).toContain('"2026-07","1","100.00","0.00"');
     expect(csv).toContain('"2026-08","0","0.00","100.00"');
   });
 });
 
 describe("accounting summary", () => {
-  it("totals invoices, payments, and outstanding amounts", () => {
+  it("totals invoices, ledger payments, and outstanding amounts", () => {
     const unpaid: Invoice = { ...baseInvoice, id: 2, status: "sent", paidAt: null, amount: "79.50", invoiceNumber: "INV-002" };
-    const summary = summarizeAccounting([baseInvoice, unpaid]);
+    const ledger = [{ invoiceId: 1, amountCents: 42050, method: "stripe", note: null, receivedAt: new Date("2026-08-15T12:00:00.000Z") }];
+    const summary = summarizeAccounting([baseInvoice, unpaid], ledger);
     expect(summary).toEqual({
       invoiceCount: 2,
       paidCount: 1,

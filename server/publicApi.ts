@@ -252,12 +252,28 @@ publicApiRouter.get("/invoices/:id", asyncRoute(async (req: Request, res: Respon
 }));
 
 const recordPaymentSchema = z.object({
-  amountCents: z.number().int().positive().max(999_999_999).optional(),
+  /** Dollars and cents, for example 125.50. */
   amount: z.number().positive().max(9_999_999).optional(),
+  /** Exact cents, an alternative to `amount`. */
+  amountCents: z.number().int().positive().max(999_999_999).optional(),
   method: z.enum(["cash", "check", "bank_transfer", "card", "stripe", "other"]).default("other"),
   note: z.string().trim().max(500).optional(),
   receivedAt: z.string().datetime().optional(),
 });
+
+/** Turn the API amount input into whole cents. `amount` is dollars and cents; `amountCents` is exact. */
+export function parsePaymentAmountInput(input: { amount?: number; amountCents?: number }): { ok: true; amountCents: number } | { ok: false; message: string } {
+  if (input.amount !== undefined && input.amountCents !== undefined) return { ok: false, message: "Provide amount or amountCents, not both." };
+  if (input.amountCents !== undefined) {
+    if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) return { ok: false, message: "amountCents must be a positive whole number of cents." };
+    return { ok: true, amountCents: input.amountCents };
+  }
+  if (input.amount === undefined) return { ok: false, message: "Provide amount in dollars (for example 125.50), or amountCents." };
+  if (!Number.isFinite(input.amount) || input.amount <= 0) return { ok: false, message: "amount must be greater than zero." };
+  const cents = Math.round(input.amount * 100);
+  if (Math.abs(input.amount * 100 - cents) > 1e-6) return { ok: false, message: "amount can have at most two decimal places (dollars and cents)." };
+  return { ok: true, amountCents: cents };
+}
 
 /** Record a payment (partial or full) on an invoice. The final payment settles the invoice. */
 publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, res: Response) => {
@@ -267,8 +283,9 @@ publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, r
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: { code: "invalid_request", message: "Invoice id must be a positive integer." } }); return; }
   const parsed = recordPaymentSchema.safeParse(req.body ?? {});
   if (!parsed.success) { res.status(400).json({ error: { code: "invalid_request", message: bodyError(parsed) } }); return; }
-  const amountCents = parsed.data.amountCents ?? (parsed.data.amount !== undefined ? Math.round(parsed.data.amount * 100) : undefined);
-  if (amountCents === undefined) { res.status(400).json({ error: { code: "invalid_request", message: "Provide amountCents or amount." } }); return; }
+  const amountInput = parsePaymentAmountInput(parsed.data);
+  if (!amountInput.ok) { res.status(400).json({ error: { code: "invalid_request", message: amountInput.message } }); return; }
+  const amountCents = amountInput.amountCents;
   const userId = req.apiKeyUserId!;
   const [inv] = await db.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.userId, userId))).limit(1);
   if (!inv) { res.status(404).json({ error: { code: "not_found", message: `No invoice with id ${id}.` } }); return; }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { hashApiKey, API_KEY_PREFIX, publicApiRouter, authenticateKey } from "./publicApi";
+import { hashApiKey, API_KEY_PREFIX, publicApiRouter, authenticateKey, parsePaymentAmountInput } from "./publicApi";
 import type { NextFunction, Request, Response } from "express";
 
 vi.mock("./db", () => ({
@@ -120,6 +120,22 @@ describe("public REST API v1 contracts (Tier 2 item 13)", () => {
     expect(settingsSource).toContain("/api/v1/invoices/:id");
     expect(settingsSource).toContain("/api/v1/invoices/:id/payments");
     expect(settingsSource).toContain("Rate limit: 600 requests/minute per key");
+  });
+
+  it("accepts payment amounts in dollars and cents, or exact cents", () => {
+    expect(parsePaymentAmountInput({ amount: 125.5 })).toEqual({ ok: true, amountCents: 12550 });
+    expect(parsePaymentAmountInput({ amount: 19.99 })).toEqual({ ok: true, amountCents: 1999 });
+    expect(parsePaymentAmountInput({ amount: 0.01 })).toEqual({ ok: true, amountCents: 1 });
+    expect(parsePaymentAmountInput({ amountCents: 2500 })).toEqual({ ok: true, amountCents: 2500 });
+  });
+
+  it("rejects missing, ambiguous, and sub-cent payment amounts", () => {
+    expect(parsePaymentAmountInput({})).toMatchObject({ ok: false });
+    expect(parsePaymentAmountInput({ amount: 0 })).toMatchObject({ ok: false });
+    expect(parsePaymentAmountInput({ amount: -5 })).toMatchObject({ ok: false });
+    expect(parsePaymentAmountInput({ amount: 25, amountCents: 2500 })).toMatchObject({ ok: false });
+    expect(parsePaymentAmountInput({ amount: 19.999 })).toEqual({ ok: false, message: "amount can have at most two decimal places (dollars and cents)." });
+    expect(settingsSource).toContain("amount (dollars, e.g. 125.50) or amountCents");
   });
 
   it("exposes invoice payment endpoints that are owner-scoped and transactional", () => {

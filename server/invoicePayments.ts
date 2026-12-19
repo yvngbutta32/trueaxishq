@@ -26,11 +26,6 @@ export function invoiceAmountToCents(amount: string | number): number {
   return Math.round(value * 100);
 }
 
-/** True when a ledger row is a refund (negative amount). */
-export function isRefundEntry(entry: { amountCents: number }): boolean {
-  return entry.amountCents < 0;
-}
-
 /**
  * Summarize an invoice from its total and its ledger rows.
  * Payments are positive and refunds are negative; the net is clamped to

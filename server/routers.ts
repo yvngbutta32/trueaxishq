@@ -2398,16 +2398,44 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const { id, amount, lineItems, ...rest } = input;
-        const updateData: Record<string, unknown> = { ...rest, updatedAt: new Date() };
+        const now = new Date();
+        const updateData: Record<string, unknown> = { ...rest, updatedAt: now };
         if (lineItems !== undefined) {
           updateData.lineItems = JSON.stringify(lineItems);
           updateData.amount = String(lineItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0));
         } else if (amount !== undefined) {
           updateData.amount = String(amount);
         }
-        if (input.status === "paid") updateData.paidAt = new Date();
-        await db.update(invoices).set(updateData)
-          .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id)));
+        if (input.status !== "paid") {
+          await db.update(invoices).set(updateData)
+            .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id)));
+          return { success: true };
+        }
+        updateData.paidAt = now;
+        // Marking paid through the edit form must settle the ledger too, so the
+        // payment balance and the paid status can never disagree.
+        await db.transaction(async (tx) => {
+          const [inv] = await tx.select().from(invoices)
+            .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id))).limit(1);
+          if (inv) {
+            const finalAmount = updateData.amount !== undefined ? String(updateData.amount) : inv.amount;
+            const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+              .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+            const ledgerBefore = summarizeInvoicePayments(invoiceAmountToCents(finalAmount), existingPayments);
+            if (ledgerBefore.balanceCents > 0) {
+              await tx.insert(invoicePayments).values({
+                userId: ctx.user.id,
+                invoiceId: inv.id,
+                amountCents: ledgerBefore.balanceCents,
+                method: "other",
+                note: "Marked paid by owner",
+                receivedAt: now,
+              });
+            }
+          }
+          await tx.update(invoices).set(updateData)
+            .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id)));
+        });
         return { success: true };
       }),
 
@@ -2425,7 +2453,7 @@ export const appRouter = router({
           const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
             .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
           const ledgerBefore = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existingPayments);
-          if (inv.status !== "paid" && ledgerBefore.balanceCents > 0) {
+          if (ledgerBefore.balanceCents > 0) {
             await tx.insert(invoicePayments).values({
               userId: ctx.user.id,
               invoiceId: inv.id,
@@ -2863,7 +2891,7 @@ export const appRouter = router({
         token: z.string().min(1).max(128),
         origin: z.string().url(),
         /** Optional partial payment or deposit in cents; defaults to the full remaining balance. */
-        amountCents: z.number().int().min(50).max(999_999_999).optional(),
+        amountCents: z.number().int().positive().max(999_999_999).optional(),
       }))
       .mutation(async ({ input }) => {
         const db = await requireDb();

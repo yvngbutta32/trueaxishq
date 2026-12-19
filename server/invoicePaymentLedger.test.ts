@@ -79,6 +79,10 @@ describe("invoice payment ledger rules", () => {
     expect(sql).toContain("CREATE TABLE `invoicePayments`");
     expect(sql).toContain("amountCents");
     expect(sql).toContain("invoicePayments_invoiceId_idx");
+    const backfill = readFileSync(resolve(process.cwd(), "drizzle/0095_backfill_invoice_payments.sql"), "utf8");
+    expect(backfill).toContain("INSERT INTO `invoicePayments`");
+    expect(backfill).toContain("LEFT JOIN `invoicePayments`");
+    expect(backfill).toContain("`p`.`id` IS NULL");
     expect(schema).toContain('mysqlTable("invoicePayments"');
     expect(webhook).toContain("before.balanceCents");
     expect(webhook).toContain('method: "stripe"');
@@ -277,6 +281,20 @@ describe("invoices.recordRefund ledger transaction", () => {
     expect(invoice.status).toBe("sent");
   });
 
+  it("reopens the invoice as unpaid after a full refund", async () => {
+    const invoice = { id: 16, userId: 101, amount: "100.00", status: "paid", invoiceNumber: "INV-16" };
+    const fake = makeLedgerDb(invoice, [{ amountCents: 10000 }]);
+    mocks.getDb.mockResolvedValue(fake.db);
+    const caller = appRouter.createCaller(makeContext(101));
+
+    const result = await caller.invoices.recordRefund({ id: 16, amountCents: 10000, method: "stripe" });
+
+    expect(result).toEqual({ success: true, refundedCents: 10000, paidCents: 0, balanceCents: 10000, state: "unpaid" });
+    expect(invoice.status).toBe("sent");
+    // A second refund cannot exceed what is still paid.
+    await expect(caller.invoices.recordRefund({ id: 16, amountCents: 1 })).rejects.toThrow(/no recorded payments to refund/);
+  });
+
   it("rejects a refund above the amount paid", async () => {
     const invoice = { id: 15, userId: 101, amount: "100.00", status: "sent", invoiceNumber: "INV-15" };
     const fake = makeLedgerDb(invoice, [{ amountCents: 4000 }]);
@@ -286,6 +304,51 @@ describe("invoices.recordRefund ledger transaction", () => {
     await expect(caller.invoices.recordRefund({ id: 15, amountCents: 4001 })).rejects.toThrow(/cannot exceed the amount paid/);
     expect(fake.payments).toHaveLength(1);
     expect(invoice.status).toBe("sent");
+  });
+});
+
+describe("invoices.update status paid settles the ledger", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("records the remaining balance when the edit form marks an invoice paid", async () => {
+    const invoice = { id: 40, userId: 101, amount: "100.00", status: "sent", invoiceNumber: "INV-40" };
+    const fake = makeLedgerDb(invoice, [{ amountCents: 2500 }]);
+    mocks.getDb.mockResolvedValue(fake.db);
+    const caller = appRouter.createCaller(makeContext(101));
+
+    await caller.invoices.update({ id: 40, status: "paid", notes: "Paid in cash" });
+
+    expect(fake.payments).toHaveLength(2);
+    expect(fake.payments[1]).toMatchObject({ amountCents: 7500, method: "other" });
+    expect(invoice.status).toBe("paid");
+  });
+
+  it("does not add a ledger row for ordinary edits", async () => {
+    const invoice = { id: 41, userId: 101, amount: "100.00", status: "sent", invoiceNumber: "INV-41" };
+    const fake = makeLedgerDb(invoice, []);
+    mocks.getDb.mockResolvedValue(fake.db);
+    const caller = appRouter.createCaller(makeContext(101));
+
+    await caller.invoices.update({ id: 41, notes: "Call before arriving" });
+
+    expect(fake.payments).toHaveLength(0);
+    expect(invoice.status).toBe("sent");
+  });
+});
+
+describe("invoices.markPaid backfills a paid invoice with no ledger row", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("adds the missing ledger row when an already-paid invoice has no payments recorded", async () => {
+    const invoice = { id: 42, userId: 101, amount: "60.00", status: "paid", invoiceNumber: "INV-42" };
+    const fake = makeLedgerDb(invoice, []);
+    mocks.getDb.mockResolvedValue(fake.db);
+    const caller = appRouter.createCaller(makeContext(101));
+
+    await caller.invoices.markPaid({ id: 42 });
+
+    expect(fake.payments).toHaveLength(1);
+    expect(fake.payments[0]).toMatchObject({ amountCents: 6000, method: "other" });
   });
 });
 

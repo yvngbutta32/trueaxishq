@@ -6,9 +6,10 @@
  *  - a payments-received ledger (one row per ledger entry, refunds negative),
  *  - a monthly accrual vs. cash summary for tax prep.
  *
- * When ledger rows are supplied, partial payments, deposits, and refunds are
- * exported exactly as recorded. Invoices marked paid before the ledger existed
- * are still included through a synthesized row, so no payment is ever lost.
+ * The invoice payment ledger is the single source of truth for cash. Migration
+ * 0095 backfills a ledger row for every invoice marked paid before the ledger
+ * existed, so partial payments, deposits, and refunds are all exported the same
+ * way. Invoices still in an older range keep their accrual rows from `rows`.
  *
  * All cell output goes through the shared CSV cell escaper, which blocks
  * spreadsheet formula injection (=, +, -, @, tab/CR/LF prefixes).
@@ -54,7 +55,8 @@ export function buildQuickBooksInvoiceCsv(rows: Invoice[]): string {
   return [headers, ...body].join("\r\n");
 }
 
-type LedgerRow = {
+type PaymentRow = {
+  invoiceId: number;
   date: Date;
   invoiceNumber: string;
   clientName: string;
@@ -63,34 +65,15 @@ type LedgerRow = {
   note: string;
 };
 
-/**
- * Build the payments-received rows for a set of invoices.
- * - With ledger rows: one row per payment or refund (refunds keep a minus sign),
- *   plus one synthesized row for any legacy paid invoice with no ledger rows.
- * - Without ledger rows (legacy callers): only paid invoices from `paidAt`.
- */
-function collectPaymentRows(rows: Invoice[], ledger?: AccountingLedgerEntry[]): LedgerRow[] {
-  if (!ledger) {
-    return rows
-      .filter(inv => inv.status === "paid" && inv.paidAt)
-      .map(inv => ({
-        date: inv.paidAt as Date,
-        invoiceNumber: inv.invoiceNumber,
-        clientName: inv.clientName,
-        amountCents: invoiceAmountToCents(inv.amount),
-        method: "other",
-        note: "",
-      }));
-  }
-
+/** Keep only ledger rows for invoices in this export and attach their display fields. */
+function paymentRows(rows: Invoice[], ledger: AccountingLedgerEntry[]): PaymentRow[] {
   const rowsById = new Map(rows.map(inv => [inv.id, inv]));
-  const ledgerRows: LedgerRow[] = [];
-  const hasLedger = new Set<number>();
+  const out: PaymentRow[] = [];
   for (const entry of ledger) {
     const inv = rowsById.get(entry.invoiceId);
     if (!inv) continue; // ledger row belongs to an invoice outside this export range
-    hasLedger.add(inv.id);
-    ledgerRows.push({
+    out.push({
+      invoiceId: inv.id,
       date: entry.receivedAt,
       invoiceNumber: inv.invoiceNumber,
       clientName: inv.clientName,
@@ -99,63 +82,47 @@ function collectPaymentRows(rows: Invoice[], ledger?: AccountingLedgerEntry[]): 
       note: entry.note ?? "",
     });
   }
-  for (const inv of rows) {
-    if (hasLedger.has(inv.id)) continue;
-    if (inv.status === "paid" && inv.paidAt) {
-      ledgerRows.push({
-        date: inv.paidAt,
-        invoiceNumber: inv.invoiceNumber,
-        clientName: inv.clientName,
-        amountCents: invoiceAmountToCents(inv.amount),
-        method: "other",
-        note: "Recorded before the payment ledger",
-      });
-    }
-  }
-  return ledgerRows;
+  return out;
 }
 
 /** Payments-received ledger: one row per payment or refund, ordered by receipt date. */
-export function buildPaymentsCsv(rows: Invoice[], ledger?: AccountingLedgerEntry[]): string {
-  const entries = collectPaymentRows(rows, ledger).sort((a, b) => (a.date.getTime() || 0) - (b.date.getTime() || 0));
-  const withDetail = ledger !== undefined;
-  const headers = withDetail
-    ? csvRow(["Date Received", "Invoice No", "Customer", "Amount Received", "Method", "Note"])
-    : csvRow(["Date Received", "Invoice No", "Customer", "Amount Received"]);
-  const body = entries.map(entry => {
-    const base = [
+export function buildPaymentsCsv(rows: Invoice[], ledger: AccountingLedgerEntry[] = []): string {
+  const headers = csvRow(["Date Received", "Invoice No", "Customer", "Amount Received", "Method", "Note"]);
+  const body = paymentRows(rows, ledger)
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .map(entry => csvRow([
       toCsvDate(entry.date),
       entry.invoiceNumber,
       entry.clientName,
       (entry.amountCents / 100).toFixed(2),
-    ];
-    return csvRow(withDetail ? [...base, entry.method, entry.note] : base);
-  });
+      entry.method,
+      entry.note,
+    ]));
   return [headers, ...body].join("\r\n");
 }
 
 /**
  * Monthly summary: accrual (invoices issued by creation month) vs. cash
- * (payments received by payment month; refunds subtract). Buckets are UTC so
+ * (ledger entries by receipt month; refunds subtract). Buckets are UTC so
  * exports are reproducible regardless of server timezone.
  */
-export function buildMonthlySummaryCsv(rows: Invoice[], ledger?: AccountingLedgerEntry[]): string {
+export function buildMonthlySummaryCsv(rows: Invoice[], ledger: AccountingLedgerEntry[] = []): string {
   const headers = csvRow(["Month", "Invoices issued", "Invoiced (accrual)", "Payments received (cash)"]);
   const months = new Map<string, { issuedCount: number; accrual: number; cash: number }>();
 
   const keyOf = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-  for (const inv of rows) {
-    const key = keyOf(inv.createdAt);
+  const bucketOf = (key: string) => {
     const bucket = months.get(key) ?? { issuedCount: 0, accrual: 0, cash: 0 };
+    months.set(key, bucket);
+    return bucket;
+  };
+  for (const inv of rows) {
+    const bucket = bucketOf(keyOf(inv.createdAt));
     bucket.issuedCount += 1;
     bucket.accrual += parseFloat(String(inv.amount));
-    months.set(key, bucket);
   }
-  for (const entry of collectPaymentRows(rows, ledger)) {
-    const cashKey = keyOf(entry.date);
-    const cashBucket = months.get(cashKey) ?? { issuedCount: 0, accrual: 0, cash: 0 };
-    cashBucket.cash += entry.amountCents / 100;
-    months.set(cashKey, cashBucket);
+  for (const entry of paymentRows(rows, ledger)) {
+    bucketOf(keyOf(entry.date)).cash += entry.amountCents / 100;
   }
 
   const body = Array.from(months.entries())
@@ -169,45 +136,32 @@ export function buildMonthlySummaryCsv(rows: Invoice[], ledger?: AccountingLedge
   return [headers, ...body].join("\r\n");
 }
 
-/** Summary figures for the export dialog preview. */
+/** Summary figures for the export dialog preview. Mirrors the payments CSV. */
 export function summarizeAccounting(
   rows: Invoice[],
-  ledger?: AccountingLedgerEntry[],
+  ledger: AccountingLedgerEntry[] = [],
 ): { invoiceCount: number; paidCount: number; invoicedTotal: number; paidTotal: number; outstandingTotal: number } {
-  if (!ledger) {
-    const invoicedTotal = rows.reduce((sum, inv) => sum + parseFloat(String(inv.amount)), 0);
-    const paidRows = rows.filter(inv => inv.status === "paid");
-    const paidTotal = paidRows.reduce((sum, inv) => sum + parseFloat(String(inv.amount)), 0);
-    return {
-      invoiceCount: rows.length,
-      paidCount: paidRows.length,
-      invoicedTotal,
-      paidTotal,
-      outstandingTotal: invoicedTotal - paidTotal,
-    };
-  }
-
-  const ledgerByInvoice = new Map<number, Array<{ amountCents: number }>>();
-  for (const entry of ledger) {
-    const group = ledgerByInvoice.get(entry.invoiceId) ?? [];
+  const byInvoice = new Map<number, Array<{ amountCents: number }>>();
+  for (const entry of paymentRows(rows, ledger)) {
+    const group = byInvoice.get(entry.invoiceId) ?? [];
     group.push({ amountCents: entry.amountCents });
-    ledgerByInvoice.set(entry.invoiceId, group);
+    byInvoice.set(entry.invoiceId, group);
   }
-  let invoicedTotal = 0;
-  let paidTotalCents = 0;
+  let invoicedCents = 0;
+  let paidCents = 0;
   let paidCount = 0;
   for (const inv of rows) {
     const amountCents = invoiceAmountToCents(inv.amount);
-    invoicedTotal += amountCents / 100;
-    const summary = summarizeInvoicePayments(amountCents, ledgerByInvoice.get(inv.id) ?? []);
-    paidTotalCents += summary.paidCents;
+    invoicedCents += amountCents;
+    const summary = summarizeInvoicePayments(amountCents, byInvoice.get(inv.id) ?? []);
+    paidCents += summary.paidCents;
     if (summary.state === "paid") paidCount += 1;
   }
   return {
     invoiceCount: rows.length,
     paidCount,
-    invoicedTotal,
-    paidTotal: paidTotalCents / 100,
-    outstandingTotal: (invoicedTotal * 100 - paidTotalCents) / 100,
+    invoicedTotal: invoicedCents / 100,
+    paidTotal: paidCents / 100,
+    outstandingTotal: (invoicedCents - paidCents) / 100,
   };
 }

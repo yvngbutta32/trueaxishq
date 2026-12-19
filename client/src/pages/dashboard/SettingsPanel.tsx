@@ -584,7 +584,7 @@ const API_ENDPOINTS = [
   { method: "GET", path: "/api/v1/invoices?status=&limit=&offset=", description: "List invoices." },
   { method: "POST", path: "/api/v1/invoices", description: "Create a draft invoice: { clientName, amount, clientEmail?, service?, dueDate? }." },
   { method: "GET", path: "/api/v1/invoices/:id", description: "Fetch one invoice with paid amount, remaining balance, and its payment ledger." },
-  { method: "POST", path: "/api/v1/invoices/:id/payments", description: "Record a payment (partial or full): { amountCents or amount, method?, note?, receivedAt? }." },
+  { method: "POST", path: "/api/v1/invoices/:id/payments", description: "Record a payment (partial or full): { amount (dollars, e.g. 125.50) or amountCents, method?, note?, receivedAt? }." },
   { method: "GET", path: "/api/v1/proposals?status=&limit=&offset=", description: "List proposals." },
 ];
 

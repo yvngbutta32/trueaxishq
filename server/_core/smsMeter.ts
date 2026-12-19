@@ -26,7 +26,6 @@ import { getCustomerTwilioCredentials } from "./customerTwilio";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-const FREE_ALLOWANCE = 0;
 const DEFAULT_PREPAID_PRICE_CENTS = 3;
 
 export type SmsSendKind = "booking" | "reminder" | "checkin" | "invite" | "review" | "test" | "other";
@@ -83,10 +82,7 @@ export function decideSmsAllowance(used: number, included: number): { allowed: b
   return { allowed: used < included };
 }
 
-export function smsUpgradeMessage(included: number): string {
-  if (included <= FREE_ALLOWANCE) {
-    return `SMS is not included in your TrueAxis plan. Connect your own Twilio account or add prepaid communications credit in Settings → Billing before sending.`;
-  }
+export function smsUpgradeMessage(_included: number): string {
   return `SMS is not included in your TrueAxis plan. Connect your own Twilio account or add prepaid communications credit in Settings → Billing before sending.`;
 }
 
@@ -184,6 +180,7 @@ export async function sendMeteredSms(
       try {
         await db.update(communicationWallets).set({
           balanceCents: sql`${communicationWallets.balanceCents} + ${priceCents}`,
+          monthToDateCents: sql`GREATEST(${communicationWallets.monthToDateCents} - ${priceCents}, 0)`,
           updatedAt: new Date(),
         }).where(eq(communicationWallets.userId, userId));
       } catch (refundError) {

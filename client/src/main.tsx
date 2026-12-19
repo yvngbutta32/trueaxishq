@@ -21,7 +21,8 @@ const queryClient = new QueryClient({
             code === "UNAUTHORIZED" ||
             code === "FORBIDDEN" ||
             code === "NOT_FOUND" ||
-            code === "BAD_REQUEST"
+            code === "BAD_REQUEST" ||
+            code === "PRECONDITION_FAILED"
           ) {
             return false;
           }
@@ -39,7 +40,8 @@ const queryClient = new QueryClient({
           if (
             code === "UNAUTHORIZED" ||
             code === "FORBIDDEN" ||
-            code === "BAD_REQUEST"
+            code === "BAD_REQUEST" ||
+            code === "PRECONDITION_FAILED"
           ) {
             return false;
           }
