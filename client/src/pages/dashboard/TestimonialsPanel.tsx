@@ -53,11 +53,17 @@ function TestimonialsPanel() {
   const setTestiClientEmail = setTestiFormField("clientEmail");
   const setTestiServiceName = setTestiFormField("serviceName");
   const [sending, setSending] = useState(false);
+  const [requestLink, setRequestLink] = useState<string | null>(null);
 
-  const { data: list = [], isLoading } = trpc.testimonials.list.useQuery(undefined, { retry: 1 });
-  const reviewMut = trpc.testimonials.review.useMutation({ onSuccess: () => { utils.testimonials.list.invalidate(); toast.success("Done!"); } });
+  const { data: list = [], isLoading, isError, refetch } = trpc.testimonials.list.useQuery(undefined, { retry: 1 });
+  const reviewMut = trpc.testimonials.review.useMutation({ onSuccess: () => { utils.testimonials.list.invalidate(); toast.success("Done!"); }, onError: (e) => toast.error(e.message) });
   const requestMut = trpc.testimonials.request.useMutation({
-    onSuccess: () => { toast.success("Request sent!"); setForm({ clientName: "", clientEmail: "", serviceName: "" }); setSending(false); },
+    onSuccess: (data) => {
+      setRequestLink(`${window.location.origin}/testimonial/${data.token}`);
+      setForm({ clientName: "", clientEmail: "", serviceName: "" });
+      setSending(false);
+      toast.success("Testimonial request created. Copy the private link below to share it yourself.");
+    },
     onError: (e) => { toast.error(e.message); setSending(false); },
   });
 
@@ -84,10 +90,10 @@ function TestimonialsPanel() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-5 flex-wrap">
+      <div className="flex gap-2 mb-5 flex-wrap" role="tablist" aria-label="Testimonial status">
         {(["pending", "approved", "rejected", "request"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium capitalize transition-all ${
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={`min-h-9 px-4 py-1.5 rounded-full text-sm font-medium capitalize transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 ${
               tab === t ? "bg-[#D4922A] text-white" : "bg-white border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#D4922A]"
             }`}>
             {t === "request" ? "+ New Request" : t}
@@ -103,37 +109,55 @@ function TestimonialsPanel() {
       {tab === "request" ? (
         <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4 max-w-lg">
           <h3 className="font-semibold text-[var(--foreground)]">Send Testimonial Request</h3>
+          <p className="text-xs leading-5 text-[var(--muted-foreground)]">This creates a private review link. The client gets an email only when SMTP is configured and accepts it, so you can always copy the link and share it yourself.</p>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client Name *</label>
-              <input value={form.clientName} onChange={e => setTestiClientName(e.target.value)}
+              <label htmlFor="testi-client-name" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client Name *</label>
+              <input id="testi-client-name" value={form.clientName} onChange={e => setTestiClientName(e.target.value)}
                 placeholder="Jane Smith" className="form-input-light" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client Email *</label>
-              <input type="email" maxLength={320} value={form.clientEmail} onChange={e => setTestiClientEmail(e.target.value)}
+              <label htmlFor="testi-client-email" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client Email *</label>
+              <input id="testi-client-email" type="email" maxLength={320} value={form.clientEmail} onChange={e => setTestiClientEmail(e.target.value)}
                 placeholder="jane@example.com" className="form-input-light" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Service Name</label>
-              <input value={form.serviceName} onChange={e => setTestiServiceName(e.target.value)}
+              <label htmlFor="testi-service-name" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Service Name</label>
+              <input id="testi-service-name" value={form.serviceName} onChange={e => setTestiServiceName(e.target.value)}
                 placeholder="Brand Strategy Session" className="form-input-light" />
             </div>
           </div>
           <Button
+            type="button"
             onClick={() => { setSending(true); requestMut.mutate({ ...form, origin: window.location.origin }); }}
             disabled={!form.clientName.trim() || !form.clientEmail.trim() || sending}
             className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-white">
-            {sending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Sending…</> : "Send Request"}
+            {sending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Creating…</> : "Create Request"}
           </Button>
+          {requestLink && (
+            <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+              <p className="text-xs font-semibold text-emerald-900">Private review link ready</p>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input readOnly aria-label="Private review link" value={requestLink} className="form-input-light min-w-0 flex-1 text-xs" onFocus={e => e.currentTarget.select()} />
+                <Button type="button" size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(requestLink).then(() => toast.success("Review link copied.")).catch(() => toast.info(requestLink))} className="min-h-9">Copy link</Button>
+              </div>
+              <p className="mt-2 text-[11px] text-emerald-900/80">Anyone with this link can submit the review. Share it only with your client.</p>
+            </div>
+          )}
         </div>
       ) : isLoading ? (
         <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="h-24 bg-white rounded-xl animate-pulse" />)}</div>
+      ) : isError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
+          <p className="font-semibold text-[#A0301F]">Could not load testimonials.</p>
+          <Button type="button" size="sm" variant="outline" className="mt-4" onClick={() => void refetch()}>Try again</Button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16">
-          <ThumbsUp className="w-12 h-12 text-[var(--muted-foreground)] mx-auto mb-3" />
+          <ThumbsUp className="w-12 h-12 text-[var(--muted-foreground)] mx-auto mb-3" aria-hidden="true" />
           <p className="text-[var(--foreground-soft)] font-medium">No {tab} testimonials yet</p>
-          <p className="text-sm text-[var(--foreground-soft)] mt-1">Use the "+ New Request" tab to ask clients for reviews</p>
+          <p className="text-sm text-[var(--foreground-soft)] mt-1">Ask a client for a review and their response appears here for approval.</p>
+          <Button type="button" size="sm" variant="outline" className="mt-4" onClick={() => setTab("request")}>Request a testimonial</Button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -146,8 +170,8 @@ function TestimonialsPanel() {
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${statusColors[t.status] ?? "bg-[var(--muted)] text-[var(--foreground-soft)]"}`}>{t.status}</span>
                   </div>
                   {t.rating && (
-                    <div className="flex gap-0.5 mb-1.5">
-                      {[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${s <= t.rating! ? "fill-[#D4922A] text-amber-ink" : "text-[var(--muted-foreground)]"}`} />)}
+                    <div className="flex gap-0.5 mb-1.5" role="img" aria-label={`${t.rating} out of 5 stars`}>
+                      {[1,2,3,4,5].map(s => <Star key={s} aria-hidden="true" className={`w-3.5 h-3.5 ${s <= t.rating! ? "fill-[#D4922A] text-amber-ink" : "text-[var(--muted-foreground)]"}`} />)}
                     </div>
                   )}
                   {t.body && <p className="text-sm text-[var(--muted-foreground)] line-clamp-3">"{t.body}"</p>}
@@ -156,10 +180,10 @@ function TestimonialsPanel() {
                 </div>
                 {t.status === "submitted" && (
                   <div className="flex gap-2 flex-shrink-0">
-                    <Button size="sm" onClick={() => reviewMut.mutate({ id: t.id, action: "approve" })} disabled={reviewMut.isPending}
-                      className="bg-green-500/100 hover:bg-green-600 text-white text-xs px-3">Approve</Button>
-                    <Button size="sm" variant="outline" onClick={() => reviewMut.mutate({ id: t.id, action: "reject" })} disabled={reviewMut.isPending}
-                      className="text-xs px-3">Reject</Button>
+                    <Button type="button" size="sm" aria-label={`Approve testimonial from ${t.clientName}`} onClick={() => reviewMut.mutate({ id: t.id, action: "approve" })} disabled={reviewMut.isPending}
+                      className="min-h-9 bg-green-500/100 hover:bg-green-600 text-white text-xs px-3">Approve</Button>
+                    <Button type="button" size="sm" variant="outline" aria-label={`Reject testimonial from ${t.clientName}`} onClick={() => reviewMut.mutate({ id: t.id, action: "reject" })} disabled={reviewMut.isPending}
+                      className="min-h-9 text-xs px-3">Reject</Button>
                   </div>
                 )}
               </div>

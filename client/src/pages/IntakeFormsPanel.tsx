@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,13 +47,14 @@ function genId() {
 
 export default function IntakeFormsPanel() {
   const utils = trpc.useUtils();
-  const { data: forms = [], isLoading } = trpc.intake.listForms.useQuery();
+  const { data: forms = [], isLoading, isError, refetch } = trpc.intake.listForms.useQuery();
   const { data: settings } = trpc.settings.get.useQuery(undefined, { retry: 1 });
   const bookingUsername = settings?.bookingUsername;
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [viewingResponsesId, setViewingResponsesId] = useState<number | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
 
   // Form builder state
   const [formName, setFormName] = useState("");
@@ -80,9 +82,12 @@ export default function IntakeFormsPanel() {
   const deleteForm = trpc.intake.deleteForm.useMutation({
     onSuccess: () => {
       utils.intake.listForms.invalidate();
+      setDeleteTarget(null);
+      setViewingResponsesId(current => current === deleteTarget?.id ? null : current);
+      setExpandedId(current => current === deleteTarget?.id ? null : current);
       toast.success("Form deleted.");
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => { toast.error(e.message); setDeleteTarget(null); },
   });
 
   const toggleActive = trpc.intake.updateForm.useMutation({
@@ -153,8 +158,19 @@ export default function IntakeFormsPanel() {
     );
   }
 
+  if (isError) {
+    return (
+      <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-8 text-center">
+        <p className="font-semibold text-rose-900">Could not load intake forms.</p>
+        <p className="mt-1 text-sm text-rose-900/75">Check your connection and try again.</p>
+        <Button type="button" size="sm" variant="outline" className="mt-4" onClick={() => void refetch()}>Try again</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      <ConfirmDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }} title="Delete intake form?" description={deleteTarget ? `Delete "${deleteTarget.name}"? Its public link stops working and the form can no longer be opened. This cannot be undone.` : ""} confirmLabel="Delete" variant="destructive" onConfirm={() => { if (deleteTarget) deleteForm.mutate({ id: deleteTarget.id }); }} />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -175,15 +191,16 @@ export default function IntakeFormsPanel() {
         <div className="bg-white border border-[var(--border)] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-[var(--foreground)]">{editingId ? "Edit Form" : "New Intake Form"}</h3>
-            <button onClick={resetBuilder} aria-label="Close form builder" className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors">
+            <button type="button" onClick={resetBuilder} aria-label="Close form builder" className="rounded p-1 text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]">
               <X className="w-4 h-4" />
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Form Name *</label>
+              <label htmlFor="intake-form-name" className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Form Name *</label>
               <input
+                id="intake-form-name"
                 value={formName}
                 onChange={e => setFormName(e.target.value)}
                 placeholder="e.g. New Client Questionnaire"
@@ -191,8 +208,9 @@ export default function IntakeFormsPanel() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Description (optional)</label>
+              <label htmlFor="intake-form-description" className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Description (optional)</label>
               <input
+                id="intake-form-description"
                 value={formDesc}
                 onChange={e => setFormDesc(e.target.value)}
                 placeholder="Brief description shown to respondents"
@@ -218,6 +236,7 @@ export default function IntakeFormsPanel() {
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] w-5 text-center">{idx + 1}</span>
                   <select
+                    aria-label={`Field ${idx + 1} type`}
                     value={field.type}
                     onChange={e => updateField(field.id, { type: e.target.value as FieldType })}
                     className="form-input-light text-xs py-1 px-2 flex-shrink-0"
@@ -225,6 +244,7 @@ export default function IntakeFormsPanel() {
                     {FIELD_TYPES.map(ft => <option key={ft.type} value={ft.type}>{ft.label}</option>)}
                   </select>
                   <input
+                    aria-label={`Field ${idx + 1} label`}
                     value={field.label}
                     onChange={e => updateField(field.id, { label: e.target.value })}
                     placeholder="Field label"
@@ -239,7 +259,7 @@ export default function IntakeFormsPanel() {
                     />
                     Required
                   </label>
-                  <button onClick={() => removeField(field.id)} aria-label={`Remove field ${field.label}`} className="text-[color-mix(in oklab, var(--foreground) 30%, transparent)] hover:text-red-400 transition-colors flex-shrink-0">
+                  <button type="button" onClick={() => removeField(field.id)} aria-label={`Remove field ${field.label}`} className="rounded p-1 text-[color-mix(in oklab, var(--foreground) 30%, transparent)] hover:text-red-400 transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -264,8 +284,9 @@ export default function IntakeFormsPanel() {
               {FIELD_TYPES.map(ft => (
                 <button
                   key={ft.type}
+                  type="button"
                   onClick={() => addField(ft.type)}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)] hover:text-[var(--foreground)] transition-all border border-[var(--border)]"
+                  className="flex min-h-9 items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)] hover:text-[var(--foreground)] transition-all border border-[var(--border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
                 >
                   <ft.icon className="w-3 h-3" />
                   {ft.label}
@@ -308,8 +329,12 @@ export default function IntakeFormsPanel() {
             return (
               <div key={form.id} className="bg-white border border-[var(--border)] rounded-lg overflow-hidden">
                 <div
-                  className="flex items-center gap-3 p-4 cursor-pointer hover:bg-white/3 transition-colors"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  className="flex items-center gap-3 p-4 cursor-pointer hover:bg-white/3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"
                   onClick={() => setExpandedId(isExpanded ? null : form.id)}
+                  onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setExpandedId(isExpanded ? null : form.id); } }}
                 >
                   <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center flex-shrink-0">
                     <ClipboardList className="w-4.5 h-4.5 text-amber-ink" />
@@ -329,30 +354,35 @@ export default function IntakeFormsPanel() {
                       {form.description && ` · ${form.description}`}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center gap-0.5 sm:gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
                     <button
+                      type="button"
                       onClick={() => toggleActive.mutate({ id: form.id, active: !form.active })}
-                      className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors p-1"
+                      className="rounded p-2 min-h-9 min-w-9 flex items-center justify-center text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                      aria-label={form.active ? `Deactivate form ${form.name}` : `Activate form ${form.name}`}
                       title={form.active ? "Deactivate" : "Activate"}
                     >
-                      {form.active ? <ToggleRight className="w-4 h-4 text-emerald-400" /> : <ToggleLeft className="w-4 h-4" />}
+                      {form.active ? <ToggleRight className="w-4 h-4 text-emerald-400" aria-hidden="true" /> : <ToggleLeft className="w-4 h-4" aria-hidden="true" />}
                     </button>
                     <button
+                      type="button"
                       onClick={() => form.publicSlug && copyLink(form.publicSlug)}
-                      className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors p-1"
+                      className="rounded p-2 min-h-9 min-w-9 flex items-center justify-center text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                      aria-label={`Copy public link for ${form.name}`}
                       title="Copy public link"
                     >
-                      <Copy className="w-3.5 h-3.5" />
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     {form.publicSlug && (
                       <a
                         href={`/intake/${form.publicSlug}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors p-1"
+                        className="rounded p-2 min-h-9 min-w-9 flex items-center justify-center text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                        aria-label={`Preview form ${form.name} in a new tab`}
                         title="Preview form"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
                     )}
                     {bookingUsername && (
@@ -360,32 +390,40 @@ export default function IntakeFormsPanel() {
                         href={`/book/${bookingUsername}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-amber-ink transition-colors p-1"
+                        className="hidden sm:flex rounded p-2 min-h-9 min-w-9 items-center justify-center text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-amber-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                        aria-label="Open booking page in a new tab"
                         title="Open booking page (send to clients after intake)"
                       >
-                        <Link2 className="w-3.5 h-3.5" />
+                        <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
                     )}
                     <button
+                      type="button"
                       onClick={() => setViewingResponsesId(viewingResponsesId === form.id ? null : form.id)}
-                      className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors p-1"
+                      className="rounded p-2 min-h-9 min-w-9 flex items-center justify-center text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                      aria-label={`View responses for ${form.name}`}
+                      aria-expanded={viewingResponsesId === form.id}
                       title="View responses"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => startEdit(form)}
-                      className="text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors p-1"
+                      className="rounded p-2 min-h-9 min-w-9 flex items-center justify-center text-[color-mix(in oklab, var(--foreground) 40%, transparent)] hover:text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                      aria-label={`Edit form ${form.name}`}
                       title="Edit form"
                     >
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     <button
-                      onClick={() => deleteForm.mutate({ id: form.id })}
-                      className="text-[color-mix(in oklab, var(--foreground) 30%, transparent)] hover:text-red-400 transition-colors p-1"
+                      type="button"
+                      onClick={() => setDeleteTarget({ id: form.id, name: form.name })}
+                      className="rounded p-2 min-h-9 min-w-9 flex items-center justify-center text-[color-mix(in oklab, var(--foreground) 30%, transparent)] hover:text-red-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                      aria-label={`Delete form ${form.name}`}
                       title="Delete form"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                   {isExpanded ? <ChevronDown className="w-4 h-4 text-[color-mix(in oklab, var(--foreground) 40%, transparent)] flex-shrink-0" /> : <ChevronRight className="w-4 h-4 text-[color-mix(in oklab, var(--foreground) 40%, transparent)] flex-shrink-0" />}

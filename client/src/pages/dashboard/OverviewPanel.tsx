@@ -44,7 +44,7 @@ import {
 
 import OnboardingFirstHour from "./OnboardingFirstHour";
 import { ChangelogModal } from "./ChangelogModal";
-import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, Modal, useFormField, LineItemRow } from "./shared";
+import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, PanelEmptyState, Modal, useFormField, LineItemRow } from "./shared";
 
 // ─── Overview Panel ───────────────────────────────────────────────────────────
 function OverviewPanel({ userName, setActivePanel }: { userName: string; setActivePanel: (p: ActivePanel) => void }) {
@@ -74,7 +74,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
   );
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "+12% this month", icon: DollarSign, color: "#8A5E10" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Paid invoices, all time", icon: DollarSign, color: "#8A5E10" },
     { label: "Active Clients", value: String(analytics?.activeClients || 0), change: `${analytics?.totalClients || 0} total`, icon: Users, color: "#1B2D4F" },
     { label: "Sessions Completed", value: String(analytics?.completedSessions || 0), change: `${analytics?.upcomingSessions || 0} upcoming`, icon: CheckCircle, color: "#1E6B45" },
     { label: "Outstanding", value: formatCurrency(analytics?.outstanding || 0), change: "Awaiting payment", icon: Clock, color: "#C0392B" },
@@ -100,6 +100,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
       {/* ⚠️ Overdue Invoice Alert Banner */}
       {overdueInvoices && overdueInvoices.length > 0 && (
         <button
+          type="button"
           onClick={() => setActivePanel("billing")}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-red-500/30 bg-red-500/8 hover:bg-red-500/12 transition-all text-left group alert-pulse"
         >
@@ -132,7 +133,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               {todayBookings.map(b => `${b.clientName} at ${formatBookingTime(b.time)}`).join(" · ")}
             </p>
           </div>
-          <button onClick={() => setActivePanel("scheduling")} className="text-xs text-amber-ink font-semibold hover:underline flex-shrink-0">View</button>
+          <button type="button" onClick={() => setActivePanel("scheduling")} aria-label="View today's schedule" className="text-xs text-amber-ink font-semibold hover:underline flex-shrink-0">View schedule</button>
         </div>
       )}
 
@@ -156,6 +157,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
       {/* P&L Summary Card */}
       {pnlData && (
         <button
+          type="button"
           onClick={() => setActivePanel("insights")}
           className="w-full flex items-center gap-4 px-4 py-3.5 rounded-xl border border-[var(--border)] bg-white hover:border-[#D4922A]/40 hover:bg-[#D4922A]/5 transition-all text-left group card-lift"
           style={{ '--card-glow': pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' } as React.CSSProperties}
@@ -196,7 +198,9 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
         ] as { icon: React.ElementType; label: string; panel: ActivePanel; shortcut: string | null }[]).map(({ icon: Icon, label, panel, shortcut }) => (
           <button
             key={label}
+            type="button"
             onClick={() => setActivePanel(panel)}
+            aria-keyshortcuts={shortcut ?? undefined}
             className="bg-white rounded-xl p-2.5 sm:p-3 border border-[var(--border)] card-lift flex flex-col items-center gap-1.5 text-center transition-all group relative"
           >
             {shortcut && (
@@ -231,10 +235,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-48 flex flex-col items-center justify-center text-[var(--muted-foreground)]">
-              <Activity className="w-8 h-8 mb-2 opacity-40" />
-              <p className="text-sm">Revenue data will appear once you create paid invoices.</p>
-            </div>
+            <PanelEmptyState icon={<Activity className="w-8 h-8" />} title="No paid invoices yet" description="Revenue data will appear once you create and mark an invoice paid." action={<Button type="button" size="sm" variant="outline" onClick={() => setActivePanel("billing")}>New invoice</Button>} />
           )}
         </div>
 
@@ -251,10 +252,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-48 flex flex-col items-center justify-center text-[var(--muted-foreground)]">
-              <Users className="w-8 h-8 mb-2 opacity-40" />
-              <p className="text-sm">Add your first client to see growth trends.</p>
-            </div>
+            <PanelEmptyState icon={<Users className="w-8 h-8" />} title="No clients yet" description="Add your first client to see growth trends." action={<Button type="button" size="sm" variant="outline" onClick={() => setActivePanel("clients")}>Add a client</Button>} />
           )}
         </div>
       </div>
@@ -277,8 +275,8 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
                 <h3 className="font-bold text-sm text-[var(--foreground)]">Client Pulse</h3>
                 <span className="text-xs bg-[#D4922A]/10 text-amber-ink font-semibold px-2 py-0.5 rounded-full">AI</span>
               </div>
-              <button onClick={() => setActivePanel("pulse")} className="text-xs text-amber-ink hover:underline font-medium flex items-center gap-1">
-                View All <ChevronRight className="w-3 h-3" />
+              <button type="button" onClick={() => setActivePanel("pulse")} className="text-xs text-amber-ink hover:underline font-medium flex items-center gap-1">
+                View pulse <ChevronRight className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -303,7 +301,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               <div className="mt-3 flex items-center gap-2 p-3 bg-red-500/10 rounded-xl border border-red-100">
                 <AlertCircle className="w-4 h-4 text-[#C0392B] flex-shrink-0" />
                 <p className="text-xs text-red-700">
-                  <strong>{churnRisk} client{churnRisk > 1 ? "s" : ""}</strong> at risk of churning. <button onClick={() => setActivePanel("pulse")} className="underline font-semibold">Take action →</button>
+                  <strong>{churnRisk} client{churnRisk > 1 ? "s" : ""}</strong> at risk of churning. <button type="button" onClick={() => setActivePanel("pulse")} className="underline font-semibold">Review at-risk clients</button>
                 </p>
               </div>
             )}
@@ -319,10 +317,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             <span className="text-xs text-amber-ink font-medium">{recentClients?.length || 0} total</span>
           </div>
           {!recentClients || recentClients.length === 0 ? (
-            <div className="py-10 text-center text-[var(--muted-foreground)]">
-              <Users className="w-7 h-7 mx-auto mb-2 opacity-40" />
-              <p className="text-sm">No clients yet. Add your first client!</p>
-            </div>
+            <PanelEmptyState icon={<Users className="w-7 h-7" />} title="No clients yet" description="Add your first client to start building your roster." action={<Button type="button" size="sm" variant="outline" onClick={() => setActivePanel("clients")}>Add a client</Button>} />
           ) : recentClients.slice(0, 5).map(c => (
             <div key={c.id} className="flex items-center gap-3 px-5 py-3 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors">
               <div className="w-8 h-8 rounded-full gradient-amber flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
@@ -345,10 +340,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             <span className="text-xs text-amber-ink font-medium">{recentBookings?.length || 0} scheduled</span>
           </div>
           {!recentBookings || recentBookings.length === 0 ? (
-            <div className="py-10 text-center text-[var(--muted-foreground)]">
-              <Calendar className="w-7 h-7 mx-auto mb-2 opacity-40" />
-              <p className="text-sm">No upcoming sessions. Create a booking!</p>
-            </div>
+            <PanelEmptyState icon={<Calendar className="w-7 h-7" />} title="No upcoming sessions" description="Create a booking to fill your schedule." action={<Button type="button" size="sm" variant="outline" onClick={() => setActivePanel("scheduling")}>New booking</Button>} />
           ) : recentBookings.slice(0, 5).map(b => (
             <div key={b.id} className="flex items-center gap-3 px-5 py-3 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors">
               <div className="w-8 h-8 rounded-xl bg-[#D4922A]/10 flex items-center justify-center flex-shrink-0">

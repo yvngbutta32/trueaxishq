@@ -163,6 +163,7 @@ export default function BookingPage() {
     preferredDate: "",
     preferredTime: "",
   });
+  const [detailsError, setDetailsError] = useState("");
 
   const pageQuery = trpc.booking.getPage.useQuery({ username }, { enabled: !!username });
   // Agency white-label: the business's own brand replaces ours on this page.
@@ -295,7 +296,7 @@ export default function BookingPage() {
 
         <div className="max-w-lg mx-auto px-4 pt-10 pb-16 page-bottom">
           {/* Animated checkmark */}
-          <div className="text-center mb-8">
+          <div className="text-center mb-8" role="status">
             <div className="relative inline-flex items-center justify-center w-20 h-20 mx-auto mb-5">
               <div className="absolute inset-0 rounded-full bg-[#D4922A]/15 animate-ping opacity-40" />
               <div className="relative w-20 h-20 rounded-full bg-[#D4922A]/15 flex items-center justify-center">
@@ -353,8 +354,9 @@ export default function BookingPage() {
                   This service requires a {deposit ? `$${(deposit / 100).toFixed(deposit % 100 === 0 ? 0 : 2)}` : ""} booking deposit to hold your slot. Pay securely now with card.
                 </p>
                 <button
+                  type="button"
                   onClick={() => { window.location.assign(depositCheckoutUrl); }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4922A] hover:bg-[#8A5E10] transition-colors text-sm font-bold text-white"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4922A] hover:bg-[#8A5E10] transition-colors text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 >
                   <CreditCard className="w-4 h-4" />
                   Pay booking deposit{deposit ? ` ($${(deposit / 100).toFixed(deposit % 100 === 0 ? 0 : 2)})` : ""}
@@ -448,7 +450,7 @@ export default function BookingPage() {
                   alt="TrueAxis HQ"
                   className="h-7 w-auto object-contain flex-shrink-0"
                 />
-                <div className="w-px h-5 bg-white/15 flex-shrink-0" aria-hidden="true" />
+                <div className="w-px h-5 bg-[var(--border)] flex-shrink-0" aria-hidden="true" />
               </>}
           <div>
             <p className="text-xs text-[var(--muted-foreground)]">Booking with</p>
@@ -491,8 +493,8 @@ export default function BookingPage() {
                     >
                       {isDone ? <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" /> : i + 1}
                     </div>
-                    <span className={`text-xs font-medium hidden sm:block ${
-                      isCurrent ? "text-amber-ink" : isDone ? "text-[var(--muted-foreground)]" : "text-gray-500"
+                    <span className={`block text-[11px] font-medium sm:text-xs ${
+                      isCurrent ? "text-amber-ink" : isDone ? "text-[var(--muted-foreground)]" : "text-gray-600"
                     }`}>
                       {s.label}
                     </span>
@@ -502,6 +504,9 @@ export default function BookingPage() {
               );
             })}
           </div>
+          <p className="sr-only" role="status" aria-live="polite">
+            {step === "details" ? "Step 1 of 3: Your details." : step === "datetime" ? "Step 2 of 3: Choose a date and time." : "Step 3 of 3: Confirm your booking."}
+          </p>
         </div>
       </div>
 
@@ -634,12 +639,16 @@ export default function BookingPage() {
               </div>
             </div>
 
+            {detailsError && (
+              <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{detailsError}</p>
+            )}
             <Button
               className="w-full gradient-amber text-[var(--foreground)] border-0 mt-6 h-12 text-base"
               onClick={() => {
-                if (!form.clientName.trim()) { toast.error("Please enter your name"); return; }
-                if (!form.clientEmail.includes("@")) { toast.error("Please enter a valid email"); return; }
-                if (!form.service) { toast.error("Please select a service"); return; }
+                if (!form.clientName.trim()) { setDetailsError("Please enter your name."); return; }
+                if (!form.clientEmail.includes("@")) { setDetailsError("Please enter a valid email address."); return; }
+                if (!form.service) { setDetailsError("Please select a service."); return; }
+                setDetailsError("");
                 setStep("datetime");
               }}
               aria-label="Continue to date and time selection"
@@ -654,7 +663,7 @@ export default function BookingPage() {
           <section aria-label="Select date and time">
             <button
               onClick={() => setStep("details")}
-              className="flex items-center gap-1.5 text-sm text-[var(--muted-foreground)] hover:text-gray-200 mb-5 min-h-[44px] transition-colors"
+              className="flex items-center gap-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] mb-5 min-h-[44px] transition-colors"
               aria-label="Back to your details"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
@@ -750,7 +759,7 @@ export default function BookingPage() {
           <section aria-label="Confirm your booking">
             <button
               onClick={() => setStep("datetime")}
-              className="flex items-center gap-1.5 text-sm text-[var(--muted-foreground)] hover:text-gray-200 mb-5 min-h-[44px] transition-colors"
+              className="flex items-center gap-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] mb-5 min-h-[44px] transition-colors"
               aria-label="Back to date and time selection"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
@@ -786,7 +795,7 @@ export default function BookingPage() {
                   ))}
                 </div>
               )}
-              <label className="flex items-center gap-2 cursor-pointer border border-dashed border-[var(--border-strong)] rounded-xl px-4 py-2.5 hover:border-[#D4922A]/60 hover:bg-[#D4922A]/5 transition-all">
+              <label className="flex items-center gap-2 cursor-pointer border border-dashed border-[var(--border-strong)] rounded-xl px-4 py-2.5 hover:border-[#D4922A]/60 hover:bg-[#D4922A]/5 transition-all focus-within:ring-2 focus-within:ring-[#D4922A] focus-within:ring-offset-2">
                 <Upload className="w-4 h-4 text-[var(--muted-foreground)]" />
                 <span className="text-sm text-[var(--muted-foreground)]">
                   {estimatePhotos.length > 0 ? `${estimatePhotos.length} photo${estimatePhotos.length > 1 ? "s" : ""} added — add more` : "Click to add photos"}
@@ -797,7 +806,9 @@ export default function BookingPage() {
                   multiple
                   className="hidden"
                   onChange={(e) => {
-                    const files = Array.from(e.target.files || []).filter(f => f.size <= 16 * 1024 * 1024);
+                    const allFiles = Array.from(e.target.files || []);
+                    const files = allFiles.filter(f => f.size <= 16 * 1024 * 1024);
+                    if (files.length < allFiles.length) toast.error("Photos larger than 16 MB were skipped.");
                     const newPhotos = files.map(f => ({ file: f, previewUrl: URL.createObjectURL(f) }));
                     setEstimatePhotos(prev => [...prev, ...newPhotos]);
                     e.target.value = "";
@@ -852,6 +863,7 @@ export default function BookingPage() {
               className="w-full gradient-amber text-[var(--foreground)] border-0 h-12 text-base gap-2"
               onClick={() => void handleSubmit()}
               disabled={submitMutation.isPending || photoUploading}
+              aria-busy={submitMutation.isPending || photoUploading}
               aria-label="Submit booking request"
             >
               {submitMutation.isPending ? (

@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   Package, Plus, TrendingUp, TrendingDown, Warehouse, Truck, AlertTriangle, ClipboardList, RefreshCw,
 } from "lucide-react";
+import { PanelEmpty } from "@/components/PanelEmpty";
 import { Field, Modal, formatCurrency, Skeleton } from "./shared";
 
 interface ItemRow {
@@ -33,6 +34,7 @@ function ItemsTab() {
   const locations = trpc.inventory.listLocations.useQuery();
   const jobs = trpc.jobs.list.useQuery(undefined, { select: data => data.filter(job => !["completed", "cancelled"].includes(job.status)) });
   const [itemModal, setItemModal] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [receiveFor, setReceiveFor] = useState<ItemRow | null>(null);
   const [adjustFor, setAdjustFor] = useState<ItemRow | null>(null);
   const [useFor, setUseFor] = useState<ItemRow | null>(null);
@@ -51,6 +53,7 @@ function ItemsTab() {
   const activeLocations = locations.data?.filter(location => location.active) ?? [];
   const stockValue = (items.data ?? []).reduce((sum, item) => sum + item.totalOnHand * num(item.unitCost), 0);
   const lowCount = (items.data ?? []).filter(item => item.lowStock && item.active).length;
+  const visibleItems = (items.data ?? []).filter(item => !lowStockOnly || (item.active && item.lowStock));
 
   const locationSelect = (value: string, onChange: (v: string) => void, label: string, excludeEmpty = false) => (
     <label className="block text-sm font-medium text-[var(--foreground)]">{label}
@@ -63,15 +66,18 @@ function ItemsTab() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className="w-9 h-9 rounded-xl bg-[#D4922A] flex items-center justify-center text-white mb-3"><Package className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{items.data?.length ?? 0}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Items tracked</p></div>
         <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white mb-3 ${lowCount > 0 ? "bg-amber-500" : "bg-emerald-500"}`}><AlertTriangle className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{lowCount}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Low or out of stock</p></div>
         <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className="w-9 h-9 rounded-xl bg-[#1C2333] flex items-center justify-center text-white mb-3"><TrendingUp className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{formatCurrency(stockValue)}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Stock value at cost</p></div>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold text-[var(--foreground)]">Items</h3>
-        <Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add item</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {lowCount > 0 && <label className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--foreground)]"><input type="checkbox" checked={lowStockOnly} onChange={event => setLowStockOnly(event.target.checked)} className="h-4 w-4 accent-[#D4922A]" /> Low stock only ({lowCount})</label>}
+          <Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add item</Button>
+        </div>
       </div>
 
       {activeLocations.length === 0 && (items.data?.length ?? 0) > 0 && (
@@ -80,8 +86,10 @@ function ItemsTab() {
 
       <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
         {items.isLoading ? <div className="p-5"><Skeleton className="h-16" /></div>
-          : items.data?.length === 0 ? <p className="p-6 text-sm text-[var(--muted-foreground)] text-center">No items yet. Add the materials you keep on hand — filters, blades, fittings — to track what's on the truck.</p>
-          : items.data!.map(item => (
+          : items.error ? <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load inventory: {items.error.message}</p><Button size="sm" variant="outline" className="mt-3 border-[var(--border)]" onClick={() => void items.refetch()}>Try again</Button></div>
+          : items.data?.length === 0 ? <PanelEmpty icon={Package} title="No items yet" description="No items yet. Add the materials you keep on hand — filters, blades, fittings — to track what's on the truck." action={<Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add item</Button>} />
+          : visibleItems.length === 0 ? <PanelEmpty icon={Package} title="No items are low on stock" description="Every active item is above its reorder point." action={<Button size="sm" variant="outline" className="border-[var(--border)]" onClick={() => setLowStockOnly(false)}>Show all items</Button>} />
+          : visibleItems.map(item => (
             <div key={item.id} className="flex flex-wrap items-center gap-3 p-4">
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex items-center gap-2">
@@ -199,17 +207,18 @@ function PurchaseOrdersTab() {
     return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${map[status]}`}>{status}</span>;
   };
   const total = lines.reduce((sum, line) => sum + num(line.quantity) * num(line.unitCost), 0);
+  const openCreate = () => { if (locations.data?.length === 0) { toast.error("Add a warehouse or truck under Locations first."); return; } setCreateOpen(true); };
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold text-[var(--foreground)]">Purchase orders</h3>
-        <Button size="sm" onClick={() => { if (locations.data?.length === 0) { toast.error("Add a warehouse or truck under Locations first."); return; } setCreateOpen(true); }} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>
+        <Button size="sm" onClick={openCreate} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>
       </div>
 
       <div className="space-y-3">
         {orders.isLoading ? <div className="bg-white rounded-xl border border-[var(--border)] p-5"><Skeleton className="h-20" /></div>
-          : orders.data?.length === 0 ? <div className="bg-white rounded-xl border border-[var(--border)] p-6 text-center"><ClipboardList className="mx-auto h-6 w-6 text-amber-ink" /><p className="mt-2 text-sm font-medium text-[var(--foreground)]">No purchase orders yet</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">Order stock from suppliers, then receive it into any warehouse or truck in one tap.</p></div>
+          : orders.data?.length === 0 ? <div className="bg-white rounded-xl border border-[var(--border)]"><PanelEmpty icon={ClipboardList} title="No purchase orders yet" description="Order stock from suppliers, then receive it into any warehouse or truck in one tap." action={<Button size="sm" onClick={openCreate} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>} /></div>
           : orders.data!.map(order => (
             <div key={order.id} className="bg-white rounded-xl border border-[var(--border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -255,10 +264,10 @@ function PurchaseOrdersTab() {
               <span className="mt-1 block text-xs font-normal text-[var(--muted-foreground)]">Received POs on a job count toward that job's materials cost.</span>
             </label>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 overflow-x-auto">
             <p className="text-sm font-medium text-[var(--foreground)]">Lines</p>
             {lines.map((line, index) => (
-              <div key={index} className="grid grid-cols-[1.4fr_60px_80px_1fr_28px] gap-1.5 items-center">
+              <div key={index} className="grid min-w-[540px] grid-cols-[1.4fr_60px_80px_1fr_28px] gap-1.5 items-center">
                 <select value={line.inventoryItemId} onChange={event => { const itemId = event.target.value; setLines(prev => prev.map((l, i) => i === index ? { ...l, inventoryItemId: itemId, description: itemId ? (items.data?.find(item => item.id === Number(itemId))?.name ?? l.description) : l.description } : l)); }} className="form-input-light text-xs">
                   <option value="">Freeform…</option>
                   {(items.data ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -317,7 +326,7 @@ function LocationsTab() {
 
       <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
         {locations.isLoading ? <div className="p-5"><Skeleton className="h-12" /></div>
-          : locations.data?.length === 0 ? <p className="p-6 text-sm text-[var(--muted-foreground)] text-center">No locations yet — add your warehouse and each truck to track stock where it actually lives.</p>
+          : locations.data?.length === 0 ? <PanelEmpty icon={Warehouse} title="No locations yet" description="Add your warehouse and each truck to track stock where it actually lives." />
           : locations.data!.map(location => (
             <div key={location.id} className="flex flex-wrap items-center gap-3 p-4">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1C2333] text-white">{location.type === "truck" ? <Truck className="h-4 w-4" /> : <Warehouse className="h-4 w-4" />}</div>
@@ -347,7 +356,7 @@ function MovementsTab() {
       <h3 className="font-bold text-[var(--foreground)]">Recent stock movements</h3>
       <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
         {movements.isLoading ? <div className="p-5"><Skeleton className="h-12" /></div>
-          : movements.data?.length === 0 ? <p className="p-6 text-sm text-[var(--muted-foreground)] text-center">No movements yet — receives, adjustments, and job usage will appear here as a permanent audit trail.</p>
+          : movements.data?.length === 0 ? <PanelEmpty icon={RefreshCw} title="No movements yet" description="Receives, adjustments, and job usage will appear here as a permanent audit trail." />
           : movements.data!.map(movement => (
             <div key={movement.id} className="flex flex-wrap items-center gap-3 p-4">
               <div className="min-w-0 flex-1 basis-48">

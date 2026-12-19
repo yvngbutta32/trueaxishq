@@ -12,6 +12,7 @@ import { PanelTabs } from "@/components/PanelTabs";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { FileBarChart, Plus, Play, Pencil, Trash2, Download, Table2, Loader2 } from "lucide-react";
+import { PanelEmpty } from "@/components/PanelEmpty";
 import { Field, Modal, formatCurrency, Skeleton } from "./shared";
 
 type Dataset = "jobs" | "invoices" | "time_entries" | "expenses" | "proposals";
@@ -181,7 +182,7 @@ function BuilderTab({ editing, onDone }: { editing: SavedReport | null; onDone: 
           {previewed && !preview.isFetching && !preview.error && preview.data && (
             <Button variant="outline" className="border-[var(--border)]" onClick={() => { setSaveName(editing?.name ?? `${DATASET_LABELS[dataset]} — ${METRIC_LABELS[metric]}`); setSaveOpen(true); }}><Plus className="h-4 w-4 mr-1" /> {editing ? "Update saved report" : "Save this report"}</Button>
           )}
-          {preview.error && <p className="text-sm text-red-600">{preview.error.message}</p>}
+          {preview.error && <p className="text-sm text-red-600" role="alert">Preview failed: {preview.error.message} Try a wider date range or clear a filter.</p>}
         </div>
       </div>
 
@@ -218,7 +219,8 @@ function MyReportsTab({ onEdit }: { onEdit: (report: SavedReport) => void }) {
     <div className="space-y-5">
       <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
         {reports.isLoading ? <div className="p-5"><Skeleton className="h-12" /></div>
-          : reports.data?.length === 0 ? <p className="p-6 text-sm text-[var(--muted-foreground)] text-center">No saved reports yet. Build one in the Builder tab — pick your data, measure, and filters, preview it, then save.</p>
+          : reports.error ? <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load saved reports: {reports.error.message}</p><Button size="sm" variant="outline" className="mt-3 border-[var(--border)]" onClick={() => void reports.refetch()}>Try again</Button></div>
+          : reports.data?.length === 0 ? <PanelEmpty icon={FileBarChart} title="No saved reports yet" description="No saved reports yet. Build one in the Builder tab — pick your data, measure, and filters, preview it, then save." />
           : reports.data!.map(report => (
             <div key={report.id} className="flex flex-wrap items-center gap-3 p-4">
               <div className="min-w-0 flex-1 basis-48">
@@ -226,16 +228,16 @@ function MyReportsTab({ onEdit }: { onEdit: (report: SavedReport) => void }) {
                 <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{DATASET_LABELS[report.dataset]} · {METRIC_LABELS[report.metric as Metric] ?? report.metric} · {GROUP_LABELS[report.groupBy as GroupBy] ?? report.groupBy}</p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Button size="sm" variant="outline" className="border-[var(--border)]" disabled={runningId === report.id && (run.isFetching || !!run.data)} onClick={() => setRunningId(report.id)}><Play className="h-3.5 w-3.5 mr-1" /> Run</Button>
-                <Button size="sm" variant="outline" className="border-[var(--border)]" onClick={() => onEdit(report)}><Pencil className="h-3.5 w-3.5 mr-1" /> Edit</Button>
-                <Button size="sm" variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => setPendingDelete(report)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="outline" className="border-[var(--border)]" disabled={runningId === report.id && (run.isFetching || !!run.data)} onClick={() => setRunningId(report.id)} aria-label={`Run saved report ${report.name}`}>{runningId === report.id && run.isFetching ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Play className="h-3.5 w-3.5 mr-1" />} Run</Button>
+                <Button size="sm" variant="outline" className="border-[var(--border)]" onClick={() => onEdit(report)} aria-label={`Edit saved report ${report.name}`}><Pencil className="h-3.5 w-3.5 mr-1" /> Edit</Button>
+                <Button size="sm" variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => setPendingDelete(report)} aria-label={`Delete saved report ${report.name}`}><Trash2 className="h-3.5 w-3.5" /></Button>
               </div>
             </div>
           ))}
       </div>
 
-      {runningId !== null && (run.isFetching ? <div className="bg-white rounded-xl border border-[var(--border)] p-5"><Skeleton className="h-40" /></div>
-        : run.error ? <p className="text-sm text-red-600">{run.error.message}</p>
+      {runningId !== null && (run.isFetching ? <div className="bg-white rounded-xl border border-[var(--border)] p-5" role="status"><Skeleton className="h-40" /></div>
+        : run.error ? <div className="flex flex-wrap items-center gap-2 text-sm text-red-600" role="alert"><span>Could not run this report: {run.error.message}</span><Button size="sm" variant="outline" className="border-[var(--border)]" onClick={() => void run.refetch()}>Try again</Button></div>
           : run.data && <ResultView name={run.data.name} result={run.data} metric={run.data.metric as Metric} />)}
 
       <ConfirmDialog open={pendingDelete !== null} title="Delete this report?" description={`Delete "${pendingDelete?.name}"? Your underlying data is untouched — only the saved report definition is removed.`} confirmLabel="Delete report" variant="destructive" onOpenChange={open => { if (!open) setPendingDelete(null); }} onConfirm={() => pendingDelete && deleteReport.mutate({ id: pendingDelete.id })} />

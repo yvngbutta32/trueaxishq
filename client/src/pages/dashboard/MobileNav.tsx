@@ -83,6 +83,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
   const [showSheet, setShowSheet] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const wasSheetOpenRef = useRef(false);
   const [, navigate] = useLocation();
   const { user } = useAuth();
 
@@ -94,13 +95,32 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
   };
 
   useEffect(() => {
+    // Return focus to the More button only when the sheet closes, never on first mount.
     if (!showSheet) {
-      moreButtonRef.current?.focus();
+      if (wasSheetOpenRef.current) moreButtonRef.current?.focus();
+      wasSheetOpenRef.current = false;
       return;
     }
+    wasSheetOpenRef.current = true;
     sheetRef.current?.querySelector<HTMLElement>("button")?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowSheet(false);
+      if (event.key === "Escape") {
+        setShowSheet(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      // Keep keyboard focus inside the open sheet while the rest of the page is covered.
+      const focusable = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? []);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -123,6 +143,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
       {/* Full-feature sheet — absolutely positioned above the nav bar, no transforms */}
       <div
         ref={sheetRef}
+        id="mobile-all-features"
         className={`absolute left-0 right-0 z-50 bg-[#1B2D4F] rounded-t-3xl shadow-2xl overflow-y-auto ${
           showSheet ? "block" : "hidden"
         }`}
@@ -140,16 +161,20 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
         <div className="px-4 pb-6 pt-1 space-y-5">
           <p className="text-xs font-bold text-white/80 uppercase tracking-widest px-1">All Features</p>
 
-          {MOBILE_SHEET_GROUPS.map((section) => (
-            <div key={section.label}>
-              <p className="text-[10px] font-semibold text-amber-ink uppercase tracking-wider mb-2 px-1">{section.label}</p>
+          {MOBILE_SHEET_GROUPS.map((section) => {
+            const groupId = `mobile-sheet-group-${section.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+            return (
+            <div key={section.label} role="group" aria-labelledby={groupId}>
+              <p id={groupId} className="text-[10px] font-semibold text-amber-ink uppercase tracking-wider mb-2 px-1">{section.label}</p>
               <div className="grid grid-cols-4 gap-1.5">
                 {section.items.map((item) => (
                   <button
+                    type="button"
                     key={item.panel}
                     onClick={() => handleSheetNav(item.panel)}
                     aria-label={item.label}
-                    className={`relative flex flex-col items-center justify-center py-3.5 px-1 rounded-xl gap-1.5 transition-all active:scale-95 ${
+                    aria-current={active === item.panel ? "page" : undefined}
+                    className={`relative flex flex-col items-center justify-center py-3.5 px-1 rounded-xl gap-1.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${
                       active === item.panel
                         ? "bg-[#D4922A]/20 text-amber-ink"
                         : "bg-white/8 text-white/65 hover:bg-white/15 hover:text-white"
@@ -166,22 +191,25 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
                 ))}
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {/* Quick links row — escape hatches that are not panels */}
           <div className="border-t border-white/10 pt-4 flex gap-2">
             {(user as { isOwner?: boolean } | null)?.isOwner && (
               <button
+                type="button"
                 onClick={() => { navigate("/admin"); setShowSheet(false); }}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/8 text-white/65 hover:bg-white/15 hover:text-white transition-all text-xs font-medium"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/8 text-white/65 hover:bg-white/15 hover:text-white transition-all text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
               >
                 <Star className="w-4 h-4" />
                 Admin
               </button>
             )}
             <button
+              type="button"
               onClick={() => { navigate("/"); setShowSheet(false); }}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/8 text-white/65 hover:bg-white/15 hover:text-white transition-all text-xs font-medium"
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/8 text-white/65 hover:bg-white/15 hover:text-white transition-all text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
             >
               <Globe className="w-4 h-4" />
               Public Site
@@ -214,11 +242,12 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
             const isActive = active === tab.panel && !showSheet;
             return (
               <button
+                type="button"
                 key={tab.panel}
                 onClick={() => { setActive(tab.panel); setShowSheet(false); }}
                 aria-label={tab.label}
                 aria-current={isActive ? "page" : undefined}
-                className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative"
+                className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"
                 style={{ color: isActive ? "#D4922A" : "#6B7280" }}
               >
                 {isActive && (
@@ -232,11 +261,13 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
 
           {/* All Features button — opens the full sheet */}
           <button
+            type="button"
             ref={moreButtonRef}
             onClick={() => setShowSheet(v => !v)}
             aria-label="All features"
             aria-expanded={showSheet}
-            className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative"
+            aria-controls="mobile-all-features"
+            className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"
             style={{ color: isSheetPanelActive || showSheet ? "#D4922A" : "#6B7280" }}
           >
             {(isSheetPanelActive || showSheet) && (

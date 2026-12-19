@@ -126,8 +126,8 @@ export default function IntakeFormPage() {
       ? `${window.location.origin}/book/${formData.hostBookingUsername}`
       : null;
     return (
-      <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center p-4">
-        <div className="max-w-md w-full text-center">
+      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
+        <div role="status" className="max-w-md w-full text-center">
           <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
             <CheckCircle className="w-8 h-8 text-emerald-400" />
           </div>
@@ -163,7 +163,7 @@ export default function IntakeFormPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
         <div className="max-w-lg w-full space-y-4">
           <Skeleton className="h-8 w-48 mx-auto" />
           <Skeleton className="h-4 w-64 mx-auto" />
@@ -178,7 +178,7 @@ export default function IntakeFormPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
       <div className="max-w-lg w-full">
         {/* Header */}
         <div className="text-center mb-8">
@@ -193,42 +193,60 @@ export default function IntakeFormPage() {
 
         <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-[var(--border)] p-6 space-y-5">
           {fieldErrors._form && (
-            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-sm text-red-400">{fieldErrors._form}</div>
+            <div role="alert" className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-sm text-red-400">{fieldErrors._form}</div>
           )}
 
           {/* Respondent info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Your Name *</label>
+              <label htmlFor="intake-respondent-name" className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Your Name *</label>
               <input
+                id="intake-respondent-name"
                 value={respondentName}
                 onChange={e => setRespondentName(e.target.value)}
                 placeholder="Full name"
+                autoComplete="name"
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors._name)}
+                aria-describedby={fieldErrors._name ? "intake-respondent-name-error" : undefined}
                 className="form-input-light w-full"
               />
-              {fieldErrors._name && <p className="text-[10px] text-red-400 mt-1">{fieldErrors._name}</p>}
+              {fieldErrors._name && <p id="intake-respondent-name-error" role="alert" className="text-[11px] text-red-700 mt-1">{fieldErrors._name}</p>}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Email (optional)</label>
+              <label htmlFor="intake-respondent-email" className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">Email (optional)</label>
               <input
+                id="intake-respondent-email"
                 type="email"
                 value={respondentEmail}
                 onChange={e => setRespondentEmail(e.target.value)}
                 placeholder="your@email.com"
+                autoComplete="email"
                 className="form-input-light w-full"
               />
             </div>
           </div>
 
           {/* Dynamic fields */}
-          {parsedFields.map(field => (
+          {parsedFields.map(field => {
+            const inputId = `intake-field-${field.id}`;
+            const errorId = `${inputId}-error`;
+            const describedBy = fieldErrors[field.id] ? errorId : undefined;
+            const shared = {
+              id: inputId,
+              "aria-required": field.required || undefined,
+              "aria-invalid": Boolean(fieldErrors[field.id]),
+              "aria-describedby": describedBy,
+            } as const;
+            return (
             <div key={field.id}>
-              <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">
-                {field.label}{field.required && <span className="text-red-400 ml-0.5">*</span>}
+              <label htmlFor={inputId} className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5">
+                {field.label}{field.required && <span className="text-red-400 ml-0.5" aria-hidden="true">*</span>}
               </label>
               {field.type === "textarea" ? (
                 <textarea
-              maxLength={5000}
+                  {...shared}
+                  maxLength={5000}
                   value={answers[field.id] ?? ""}
                   onChange={e => setAnswers(prev => ({ ...prev, [field.id]: e.target.value }))}
                   placeholder={field.placeholder}
@@ -237,6 +255,7 @@ export default function IntakeFormPage() {
                 />
               ) : field.type === "select" ? (
                 <select
+                  {...shared}
                   value={answers[field.id] ?? ""}
                   onChange={e => setAnswers(prev => ({ ...prev, [field.id]: e.target.value }))}
                   className="form-input-light w-full"
@@ -245,8 +264,9 @@ export default function IntakeFormPage() {
                   {(field.options ?? []).map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               ) : field.type === "checkbox" ? (
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label htmlFor={inputId} className="flex items-center gap-2 cursor-pointer">
                   <input
+                    {...shared}
                     type="checkbox"
                     checked={answers[field.id] === "true"}
                     onChange={e => setAnswers(prev => ({ ...prev, [field.id]: e.target.checked ? "true" : "false" }))}
@@ -256,6 +276,7 @@ export default function IntakeFormPage() {
                 </label>
               ) : (
                 <input
+                  {...shared}
                   type={field.type}
                   value={answers[field.id] ?? ""}
                   onChange={e => setAnswers(prev => ({ ...prev, [field.id]: e.target.value }))}
@@ -263,9 +284,10 @@ export default function IntakeFormPage() {
                   className="form-input-light w-full"
                 />
               )}
-              {fieldErrors[field.id] && <p className="text-[10px] text-red-400 mt-1">{fieldErrors[field.id]}</p>}
+              {fieldErrors[field.id] && <p id={errorId} role="alert" className="text-[11px] text-red-700 mt-1">{fieldErrors[field.id]}</p>}
             </div>
-          ))}
+            );
+          })}
 
           {/* ─── Estimate Photo Upload ─────────────────────────────── */}
           <div className="border-t border-[var(--border)] pt-5">
@@ -312,6 +334,7 @@ export default function IntakeFormPage() {
             type="submit"
             className="w-full gradient-amber text-white border-0 hover:opacity-90"
             disabled={submitMutation.isPending || uploadingPhoto}
+            aria-busy={submitMutation.isPending}
           >
             {submitMutation.isPending ? "Submitting…" : "Submit"}
           </Button>

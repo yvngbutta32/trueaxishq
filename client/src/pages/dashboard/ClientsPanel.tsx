@@ -41,7 +41,7 @@ import {
   PieChart, Pie, Cell
 } from "recharts";
 
-import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, Modal, useFormField, LineItemRow } from "./shared";
+import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, PanelEmptyState, Modal, useFormField, LineItemRow } from "./shared";
 
 // ─── Clients Panel ────────────────────────────────────────────────────────────
 const PIPELINE_STAGES = [
@@ -324,9 +324,9 @@ function ClientsPanel() {
           <p className="text-sm text-[var(--muted-foreground)]">{clientList?.length || 0} clients in your roster</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <div className="flex rounded-lg border border-[var(--border)] overflow-hidden">
-            <button onClick={() => setViewMode("list")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "list" ? "bg-[#D4922A] text-white" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>List</button>
-            <button onClick={() => setViewMode("pipeline")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "pipeline" ? "bg-[#D4922A] text-white" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>Pipeline</button>
+          <div role="group" aria-label="Client view" className="flex rounded-lg border border-[var(--border)] overflow-hidden">
+            <button type="button" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "list" ? "bg-[#D4922A] text-white" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>List</button>
+            <button type="button" aria-pressed={viewMode === "pipeline"} onClick={() => setViewMode("pipeline")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "pipeline" ? "bg-[#D4922A] text-white" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>Pipeline</button>
           </div>
           <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={exportClientsCSV} title="Export clients as CSV">
             <Download className="w-3.5 h-3.5" />Export CSV
@@ -368,7 +368,7 @@ function ClientsPanel() {
                         {c.service && <div className="text-[10px] text-[var(--foreground-soft)] truncate mt-0.5">{c.service}</div>}
                         <div className="flex gap-1 mt-2 flex-wrap">
                           {PIPELINE_STAGES.filter(s => s.id !== stage.id).map(s => (
-                            <button key={s.id} onClick={e => { e.stopPropagation(); updateStage.mutate({ id: c.id, pipelineStage: s.id as PipelineStageId }); }} className="text-[9px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity" style={{ background: s.bg, color: s.color }} title={`Move to ${s.label}`}>→ {s.label}</button>
+                            <button key={s.id} type="button" onClick={e => { e.stopPropagation(); updateStage.mutate({ id: c.id, pipelineStage: s.id as PipelineStageId }); }} className="text-[9px] px-1.5 py-0.5 rounded opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity" style={{ background: s.bg, color: s.color }} title={`Move to ${s.label}`} aria-label={`Move ${c.name} to ${s.label}`}>→ {s.label}</button>
                           ))}
                         </div>
                       </div>
@@ -378,7 +378,7 @@ function ClientsPanel() {
               })}
             </div>
           )}
-          <p className="text-xs text-[var(--muted-foreground)] text-center">Hover a client card to see stage move buttons</p>
+          <p className="text-xs text-[var(--muted-foreground)] text-center">Use the move buttons on a client card to change its stage</p>
         </div>
       )}
       {/* Filters */}
@@ -420,15 +420,29 @@ function ClientsPanel() {
             {[...Array(4)].map((_, i) => <div key={i} className="px-5 py-4 border-t border-[var(--muted)]"><Skeleton className="h-10" /></div>)}
           </div>
         ) : !clientList || clientList.length === 0 ? (
-          <div className="text-center py-16 text-[var(--muted-foreground)]">
-            <Users className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm font-medium text-[var(--muted-foreground)]">No clients found</p>
-            <p className="text-xs mt-1">{search ? "Try adjusting your search." : "Add your first client to get started."}</p>
-          </div>
+          search || statusFilter !== "all" ? (
+            <PanelEmptyState
+              icon={<Search className="w-9 h-9" />}
+              title="No clients match these filters"
+              description="Try a different name, email, or service, or clear the filters to see everyone."
+              action={<Button type="button" size="sm" variant="outline" onClick={() => { setSearch(""); setStatusFilter("all"); }}>Clear filters</Button>}
+            />
+          ) : (
+            <PanelEmptyState
+              icon={<Users className="w-9 h-9" />}
+              title="No clients yet"
+              description="Add your first client to start building your roster, or import a list from another tool."
+              action={<Button type="button" size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}><Plus className="w-3.5 h-3.5" />Add your first client</Button>}
+            />
+          )
         ) : clientList.map(c => (
           <div
             key={c.id}
-            className="flex sm:grid sm:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors items-center cursor-pointer"
+            role="button"
+            tabIndex={0}
+            aria-label={`Open ${c.name} profile`}
+            onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelectedId(c.id); } }}
+            className="flex sm:grid sm:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] focus-visible:bg-[var(--background)] transition-colors items-center cursor-pointer"
             onClick={() => setSelectedId(c.id)}
           >
             <div className="col-span-2 flex items-center gap-3 min-w-0 flex-1 sm:flex-none">
@@ -490,8 +504,8 @@ function ClientsPanel() {
           <Field label="Service / Niche" value={form.service} onChange={setFormService} placeholder="Business Coaching, Web Design..." autoComplete="off" enterKeyHint="next" />
           <Field label="Default Hourly Rate ($)" value={form.defaultRate} onChange={setFormDefaultRate} placeholder="0.00" type="number" autoComplete="off" enterKeyHint="next" />
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Status</label>
-            <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value as typeof form.status }))} className="form-input-light">
+            <label htmlFor="client-add-status" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Status</label>
+            <select id="client-add-status" value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value as typeof form.status }))} className="form-input-light">
               <option value="active">Active</option>
               <option value="prospect">Prospect / Lead</option>
               <option value="inactive">Inactive</option>
@@ -512,9 +526,9 @@ function ClientsPanel() {
         {selectedClient && (
           <div className="space-y-4">
             {/* Profile Tab Bar */}
-            <div className="flex gap-1 bg-[var(--muted)] rounded-xl p-1">
+            <div role="tablist" aria-label="Client profile sections" className="flex gap-1 bg-[var(--muted)] rounded-xl p-1">
               {(["info", "tags", "messages"] as const).map(t => (
-                <button key={t} onClick={() => setProfileTab(t)}
+                <button key={t} type="button" role="tab" aria-selected={profileTab === t} onClick={() => setProfileTab(t)}
                   className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
                     profileTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[#2A2A2A]"
                   }`}>
@@ -553,7 +567,7 @@ function ClientsPanel() {
             {profileTab === "tags" && (
               <div className="space-y-3">
                 <div className="flex gap-2">
-                  <input value={newTag} onChange={e => setNewTag(e.target.value)}
+                  <input value={newTag} onChange={e => setNewTag(e.target.value)} aria-label="New client tag"
                     onKeyDown={e => { if (e.key === "Enter" && newTag.trim()) { addTag.mutate({ clientId: selectedClient.id, tag: newTag.trim() }); setNewTag(""); } }}
                     placeholder="Add tag (e.g. VIP, Referral, Hot Lead)" className="form-input-light flex-1 text-sm" />
                   <Button size="sm" onClick={() => { if (newTag.trim()) { addTag.mutate({ clientId: selectedClient.id, tag: newTag.trim() }); setNewTag(""); } }}
@@ -590,7 +604,7 @@ function ClientsPanel() {
                   ))}
                 </div>
                 <div className="flex gap-2">
-                  <input value={msgText} onChange={e => setMsgText(e.target.value)}
+                  <input value={msgText} onChange={e => setMsgText(e.target.value)} aria-label="Reply to client message"
                     onKeyDown={e => { if (e.key === "Enter" && msgText.trim()) { sendReply.mutate({ clientId: selectedClient.id, body: msgText }); } }}
                     placeholder="Reply to client..." className="form-input-light flex-1 text-sm" />
                   <Button size="sm" onClick={() => { if (msgText.trim()) sendReply.mutate({ clientId: selectedClient.id, body: msgText }); }}
@@ -654,7 +668,7 @@ function ClientsPanel() {
                           <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="flex-1 text-xs font-medium text-[var(--foreground)] truncate hover:underline">{doc.fileName}</a>
                           {doc.sizeBytes && <span className="text-[10px] text-[var(--muted-foreground)] flex-shrink-0">{(doc.sizeBytes / 1024).toFixed(0)} KB</span>}
                           <button type="button" onClick={() => setDocumentVisibility.mutate({ id: doc.id, clientVisible: !doc.clientVisible })} disabled={setDocumentVisibility.isPending} className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors disabled:opacity-60 ${doc.clientVisible ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`} aria-label={`${doc.clientVisible ? "Remove" : "Share"} ${doc.fileName} ${doc.clientVisible ? "from" : "in"} client portal`}>{doc.clientVisible ? "Shared" : "Private"}</button>
-                          <button onClick={() => deleteDoc.mutate({ id: doc.id })} className="p-2 rounded hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors flex-shrink-0" aria-label="Delete document">
+                          <button type="button" onClick={() => deleteDoc.mutate({ id: doc.id })} className="p-2 rounded hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors flex-shrink-0" aria-label={`Delete ${doc.fileName}`}>
                             <Trash2 className="w-3 h-3" />
                           </button>
                         </div>
@@ -663,13 +677,15 @@ function ClientsPanel() {
                   )}
                 </div>
                 <div className="flex gap-3 flex-wrap">
-                  <Button
-                    className="flex-1 gradient-amber text-white border-0 hover:opacity-90 gap-2"
-                    onClick={() => { updateClient.mutate({ id: selectedClient.id, status: "active" }); }}
-                    disabled={updateClient.isPending}
-                  >
-                    <CheckCircle className="w-4 h-4" />Mark Active
-                  </Button>
+                  {selectedClient.status !== "active" && (
+                    <Button
+                      className="flex-1 gradient-amber text-white border-0 hover:opacity-90 gap-2"
+                      onClick={() => { updateClient.mutate({ id: selectedClient.id, status: "active" }); }}
+                      disabled={updateClient.isPending}
+                    >
+                      <CheckCircle className="w-4 h-4" />Mark Active
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     className="flex-1 gap-2 border-[#1B2D4F]/20 text-[#1B2D4F] hover:bg-[#1B2D4F]/[0.06]"
@@ -762,8 +778,9 @@ function ClientsPanel() {
 
           {/* Or paste manually */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Or paste CSV content directly</label>
+            <label htmlFor="client-csv-paste" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Or paste CSV content directly</label>
             <textarea
+              id="client-csv-paste"
               value={csvText}
               onChange={e => { setCsvText(e.target.value); parseCsv(e.target.value); }}
               placeholder={`name,email,phone,service\nJane Smith,jane@example.com,+1555000,Coaching\nJohn Doe,john@example.com,,Web Design`}

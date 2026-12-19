@@ -225,14 +225,14 @@ This agreement is governed by the laws of [State/Country].`,
   const setContractClientEmail   = setContractFormField("clientEmail");
   const setContractProposalAmount = setContractFormField("proposalAmount");
   const setContractExpiresAt     = setContractFormField("expiresAt");
-  const { data: list = [], isLoading } = trpc.contracts.list.useQuery({ type: filterType }, { retry: 1 });
+  const { data: list = [], isLoading, isError, refetch } = trpc.contracts.list.useQuery({ type: filterType }, { retry: 1 });
   const { data: selected } = trpc.contracts.get.useQuery({ id: selectedId! }, { enabled: !!selectedId });
   const { data: clientList = [] } = trpc.clients.list.useQuery(undefined, { retry: 1 });
 
-  const createMut = trpc.contracts.create.useMutation({ onSuccess: () => { utils.contracts.list.invalidate(); setShowForm(false); setForm(emptyForm); toast.success("Created!"); } });
-  const updateMut = trpc.contracts.update.useMutation({ onSuccess: () => { utils.contracts.list.invalidate(); utils.contracts.get.invalidate(); setShowForm(false); setEditingId(null); toast.success("Saved!"); } });
-  const deleteMut = trpc.contracts.delete.useMutation({ onSuccess: () => { utils.contracts.list.invalidate(); setSelectedId(null); toast.success("Deleted."); } });
-  const convertMut = trpc.contracts.convertToInvoice.useMutation({ onSuccess: (data) => { utils.contracts.list.invalidate(); toast.success(`Converted to invoice #${data.invoiceId}!`); } });
+  const createMut = trpc.contracts.create.useMutation({ onSuccess: () => { utils.contracts.list.invalidate(); setShowForm(false); setForm(emptyForm); toast.success("Created!"); }, onError: e => toast.error(e.message) });
+  const updateMut = trpc.contracts.update.useMutation({ onSuccess: () => { utils.contracts.list.invalidate(); utils.contracts.get.invalidate(); setShowForm(false); setEditingId(null); toast.success("Saved!"); }, onError: e => toast.error(e.message) });
+  const deleteMut = trpc.contracts.delete.useMutation({ onSuccess: () => { utils.contracts.list.invalidate(); setSelectedId(null); toast.success("Deleted."); }, onError: e => toast.error(e.message) });
+  const convertMut = trpc.contracts.convertToInvoice.useMutation({ onSuccess: (data) => { utils.contracts.list.invalidate(); toast.success(`Converted to invoice #${data.invoiceId}!`); }, onError: e => toast.error(e.message) });
 
   const statusColors: Record<string, string> = {
     draft: "bg-[var(--muted)] text-[var(--muted-foreground)]",
@@ -272,15 +272,21 @@ This agreement is governed by the laws of [State/Country].`,
       </div>
 
       {/* Filter tabs */}
-      <div className="flex gap-2 mb-5">
+      <div className="flex gap-2 mb-5" role="group" aria-label="Filter by document type">
         {(["all", "contract", "proposal"] as const).map(t => (
-          <button key={t} onClick={() => setFilterType(t)} className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all capitalize ${ filterType === t ? "bg-[#D4922A] text-white" : "bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)] hover:border-[#D4922A]" }`}>{t === "all" ? "All" : t + "s"}</button>
+          <button key={t} type="button" aria-pressed={filterType === t} onClick={() => setFilterType(t)} className={`min-h-9 px-4 py-1.5 rounded-full text-sm font-medium transition-all capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 ${ filterType === t ? "bg-[#D4922A] text-white" : "bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)] hover:border-[#D4922A]" }`}>{t === "all" ? "All" : t + "s"}</button>
         ))}
       </div>
 
       {/* List */}
       {isLoading ? (
         <div className="space-y-3">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
+      ) : isError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
+          <p className="font-semibold text-[#A0301F]">Could not load contracts and proposals.</p>
+          <p className="mt-1 text-sm text-[#A0301F]/80">Check your connection and try again.</p>
+          <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>Try again</Button>
+        </div>
       ) : list.length === 0 ? (
         <div className="bg-white rounded-xl border border-[var(--border)] p-12 text-center">
           <FileSignature className="w-10 h-10 text-[var(--foreground-soft)] mx-auto mb-3" />
@@ -291,7 +297,7 @@ This agreement is governed by the laws of [State/Country].`,
       ) : (
         <div className="space-y-3">
           {list.map(c => (
-            <div key={c.id} className="bg-white rounded-xl border border-[var(--border)] p-4 hover:border-[#D4922A]/40 transition-colors cursor-pointer" onClick={() => setSelectedId(selectedId === c.id ? null : c.id)}>
+            <div key={c.id} role="button" tabIndex={0} aria-expanded={selectedId === c.id} aria-label={`${c.title} — ${c.type}, ${c.status}. Show details`} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(selectedId === c.id ? null : c.id); } }} className="bg-white rounded-xl border border-[var(--border)] p-4 hover:border-[#D4922A]/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2" onClick={() => setSelectedId(selectedId === c.id ? null : c.id)}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -303,22 +309,22 @@ This agreement is governed by the laws of [State/Country].`,
                   <p className="text-sm text-[var(--muted-foreground)]">{c.clientName}{c.clientEmail ? ` · ${c.clientEmail}` : ""}</p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
-                  <button onClick={e => { e.stopPropagation(); setPreviewContract(c); }} className="p-2 rounded-lg hover:bg-[#1B2D4F]/[0.06] transition-colors" aria-label="Preview" title="Preview"><Eye className="w-3.5 h-3.5 text-[#1B2D4F]" /></button>
-                  <button onClick={e => { e.stopPropagation(); openEdit(c); }} className="p-2 rounded-lg hover:bg-[var(--muted)] transition-colors" aria-label="Edit"><Edit2 className="w-3.5 h-3.5 text-[var(--muted-foreground)]" /></button>
+                  <button type="button" onClick={e => { e.stopPropagation(); setPreviewContract(c); }} className="p-2 rounded-lg hover:bg-[#1B2D4F]/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Preview ${c.title}`} title="Preview"><Eye className="w-3.5 h-3.5 text-[#1B2D4F]" /></button>
+                  <button type="button" onClick={e => { e.stopPropagation(); openEdit(c); }} className="p-2 rounded-lg hover:bg-[var(--muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Edit ${c.title}`} title="Edit"><Edit2 className="w-3.5 h-3.5 text-[var(--muted-foreground)]" /></button>
                   {c.type === "proposal" && c.status === "signed" && !c.linkedInvoiceId && (
-                    <button onClick={e => { e.stopPropagation(); convertMut.mutate({ id: c.id }); }} className="p-2 rounded-lg hover:bg-green-500/10 transition-colors" aria-label="Convert to invoice" title="Convert to Invoice"><ArrowUpRight className="w-3.5 h-3.5 text-green-600" /></button>
+                    <button type="button" disabled={convertMut.isPending} onClick={e => { e.stopPropagation(); convertMut.mutate({ id: c.id }); }} className="p-2 rounded-lg hover:bg-green-500/10 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Convert ${c.title} to invoice`} title="Convert to Invoice"><ArrowUpRight className="w-3.5 h-3.5 text-green-600" /></button>
                   )}
-                  <button onClick={e => { e.stopPropagation(); setConfirm({ open: true, title: "Delete?", description: `Delete "${c.title}"? This cannot be undone.`, onConfirm: () => deleteMut.mutate({ id: c.id }) }); }} className="p-2 rounded-lg hover:bg-red-500/100/10 transition-colors" aria-label="Delete"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
+                  <button type="button" onClick={e => { e.stopPropagation(); setConfirm({ open: true, title: "Delete?", description: `Delete "${c.title}"? This cannot be undone.`, onConfirm: () => deleteMut.mutate({ id: c.id }) }); }} className="p-2 rounded-lg hover:bg-red-500/100/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Delete ${c.title}`} title="Delete"><Trash2 className="w-3.5 h-3.5 text-red-400" /></button>
                 </div>
               </div>
               {/* Expanded detail */}
               {selectedId === c.id && selected && (
                 <div className="mt-4 pt-4 border-t border-[var(--border)]">
                   <div className="bg-[var(--background)] rounded-xl p-4 text-sm text-[#2A2A2A] whitespace-pre-wrap font-mono leading-relaxed max-h-64 overflow-y-auto">{selected.body}</div>
-                  <div className="flex items-center gap-3 mt-3">
-                    {c.status === "draft" && <button onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "sent" }); }} className="text-xs font-semibold text-[#1B2D4F] hover:underline flex items-center gap-1"><Send className="w-3 h-3" /> Mark as Sent</button>}
-                    {c.status === "sent" && <button onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "signed" }); }} className="text-xs font-semibold text-green-600 hover:underline flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Mark as Signed</button>}
-                    {c.status === "sent" && <button onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "declined" }); }} className="text-xs font-semibold text-red-500 hover:underline">Mark as Declined</button>}
+                  <div className="flex flex-wrap items-center gap-3 mt-3">
+                    {c.status === "draft" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "sent" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[#1B2D4F] hover:underline flex items-center gap-1 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"><Send className="w-3 h-3" /> Mark as Sent</button>}
+                    {c.status === "sent" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "signed" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-green-600 hover:underline flex items-center gap-1 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"><CheckCircle className="w-3 h-3" /> Mark as Signed</button>}
+                    {c.status === "sent" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "declined" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-red-500 hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]">Mark as Declined</button>}
                     {c.expiresAt && <span className="text-xs text-[var(--muted-foreground)] ml-auto">Expires {formatDate(c.expiresAt)}</span>}
                     {c.sentAt && <span className="text-xs text-[var(--muted-foreground)]">Sent {formatDate(c.sentAt)}</span>}
                     {c.signedAt && <span className="text-xs text-green-600 font-medium">Signed {formatDate(c.signedAt)}</span>}
@@ -333,17 +339,17 @@ This agreement is governed by the laws of [State/Country].`,
       {/* Create / Edit Modal */}
       <Modal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? "Edit" : "New Contract / Proposal"} wide>
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Type *</label>
-              <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value as "contract" | "proposal" }))} className="form-input-light">
+              <label htmlFor="contract-type" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Type *</label>
+              <select id="contract-type" value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value as "contract" | "proposal" }))} className="form-input-light">
                 <option value="contract">Contract</option>
                 <option value="proposal">Proposal</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client *</label>
-              <input list="contract-clients" value={form.clientName} onChange={e => { const c = clientList.find(c => c.name === e.target.value); setForm(p => ({ ...p, clientName: e.target.value, clientEmail: c?.email || p.clientEmail })); }} placeholder="Client name" className="form-input-light" />
+              <label htmlFor="contract-client" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Client *</label>
+              <input id="contract-client" list="contract-clients" value={form.clientName} onChange={e => { const c = clientList.find(c => c.name === e.target.value); setForm(p => ({ ...p, clientName: e.target.value, clientEmail: c?.email || p.clientEmail })); }} placeholder="Client name" className="form-input-light" />
               <datalist id="contract-clients">{clientList.map(c => <option key={c.id} value={c.name} />)}</datalist>
             </div>
           </div>
@@ -357,6 +363,7 @@ This agreement is governed by the laws of [State/Country].`,
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] text-[var(--foreground-soft)]">Start from template:</span>
                 <select
+                  aria-label="Start from template"
                   className="text-xs border border-[var(--border)] rounded-lg px-2 py-1 bg-[var(--background)] text-[#2A2A2A] hover:border-[#D4922A] focus:outline-none focus:ring-1 focus:ring-[#D4922A]"
                   defaultValue=""
                   onChange={e => {
@@ -372,7 +379,7 @@ This agreement is governed by the laws of [State/Country].`,
                 </select>
               </div>
             </div>
-            <textarea value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} rows={10} maxLength={50000} placeholder="Enter the contract terms, scope of work, deliverables, payment terms..." className="form-input-light resize-y" />
+            <textarea aria-label="Body or terms" value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} rows={10} maxLength={50000} placeholder="Enter the contract terms, scope of work, deliverables, payment terms..." className="form-input-light resize-y" />
             <p className="text-xs text-[var(--muted-foreground)] mt-1">Markdown supported. Use **bold**, # headings, - bullet lists.</p>
           </div>
           <div className="flex gap-3 pt-2">

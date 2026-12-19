@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   HardHat, Plus, Link2, Copy, RefreshCw, Ban, CheckCircle2, XCircle, Clock3, Send, UserRound,
 } from "lucide-react";
+import { PanelEmpty } from "@/components/PanelEmpty";
 import { Field, Modal, Skeleton } from "./shared";
 
 type SubRow = RouterOutputs["subcontractors"]["list"][number];
@@ -114,6 +115,7 @@ export default function SubcontractorsPanel() {
 
   const activeSubs = useMemo(() => (subs.data ?? []).filter(s => s.active), [subs.data]);
   const liveInvites = useMemo(() => (invitations.data ?? []).filter(i => i.active && !i.revokedAt && new Date(i.expiresAt).getTime() > Date.now()), [invitations.data]);
+  const optionsLoaded = !subs.isLoading && !jobs.isLoading;
 
   return (
     <FeatureLock feature="subcontractors" label="The subcontractor workflow">
@@ -131,11 +133,10 @@ export default function SubcontractorsPanel() {
         <div className="mt-4 overflow-hidden rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white">
           {subs.isLoading ? (
             <div className="p-5"><Skeleton /></div>
+          ) : subs.error ? (
+            <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load subcontractors: {subs.error.message}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => void utils.subcontractors.list.invalidate()}>Try again</Button></div>
           ) : activeSubs.length === 0 ? (
-            <div className="p-10 text-center">
-              <UserRound className="mx-auto h-8 w-8 text-[color-mix(in oklab, var(--foreground) 25%, transparent)]" />
-              <p className="mt-2 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">No subcontractors yet. Add your first sub to invite them to jobs.</p>
-            </div>
+            <PanelEmpty icon={UserRound} title="No subcontractors yet" description="Add your first sub to invite them to jobs. They never need an account." action={<Button size="sm" onClick={openAdd}><Plus className="mr-1 h-3.5 w-3.5" /> Add subcontractor</Button>} />
           ) : (
             <ul className="divide-y divide-[color-mix(in oklab, var(--foreground) 6%, transparent)]">
               {activeSubs.map(sub => (
@@ -166,14 +167,18 @@ export default function SubcontractorsPanel() {
             <Send className="mr-1.5 h-4 w-4" /> Invite to job
           </Button>
         </div>
+        {(activeSubs.length === 0 || (jobs.data ?? []).length === 0) && optionsLoaded && (
+          <p className="mt-2 text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">
+            {activeSubs.length === 0 ? "Add a subcontractor above to send a job invitation." : "Create an active job first, then invite a subcontractor to it."}
+          </p>
+        )}
         <div className="mt-4 overflow-hidden rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white">
           {invitations.isLoading ? (
             <div className="p-5"><Skeleton /></div>
+          ) : invitations.error ? (
+            <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load invitations: {invitations.error.message}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => void utils.subcontractors.listInvitations.invalidate()}>Try again</Button></div>
           ) : liveInvites.length === 0 ? (
-            <div className="p-10 text-center">
-              <Clock3 className="mx-auto h-8 w-8 text-[color-mix(in oklab, var(--foreground) 25%, transparent)]" />
-              <p className="mt-2 text-sm text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">No live invitations. Invite a sub to a job and they'll get a private link that works instantly.</p>
-            </div>
+            <PanelEmpty icon={Clock3} title="No live invitations" description="Invite a sub to a job and they'll get a private link that works instantly." action={activeSubs.length > 0 && (jobs.data ?? []).length > 0 ? <Button size="sm" onClick={() => setInviteModal(true)}><Send className="mr-1 h-3.5 w-3.5" /> Invite to job</Button> : undefined} />
           ) : (
             <ul className="divide-y divide-[color-mix(in oklab, var(--foreground) 6%, transparent)]">
               {liveInvites.map(inv => {
@@ -229,15 +234,15 @@ export default function SubcontractorsPanel() {
       <Modal open={inviteModal} title="Invite subcontractor to a job" onClose={() => setInviteModal(false)}>
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-semibold text-[var(--foreground)]">Subcontractor</label>
-            <select value={inviteForm.subId} onChange={e => setInviteForm(f => ({ ...f, subId: Number(e.target.value) }))} className="mt-1.5 w-full form-input-light">
+            <label htmlFor="sub-invite-sub" className="text-sm font-semibold text-[var(--foreground)]">Subcontractor</label>
+            <select id="sub-invite-sub" value={inviteForm.subId} onChange={e => setInviteForm(f => ({ ...f, subId: Number(e.target.value) }))} className="mt-1.5 w-full form-input-light">
               <option value={0}>Choose a sub…</option>
               {activeSubs.map(s => <option key={s.id} value={s.id}>{s.name}{s.trade ? ` — ${s.trade}` : ""}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-sm font-semibold text-[var(--foreground)]">Job</label>
-            <select value={inviteForm.jobId} onChange={e => setInviteForm(f => ({ ...f, jobId: Number(e.target.value) }))} className="mt-1.5 w-full form-input-light">
+            <label htmlFor="sub-invite-job" className="text-sm font-semibold text-[var(--foreground)]">Job</label>
+            <select id="sub-invite-job" value={inviteForm.jobId} onChange={e => setInviteForm(f => ({ ...f, jobId: Number(e.target.value) }))} className="mt-1.5 w-full form-input-light">
               <option value={0}>Choose a job…</option>
               {(jobs.data ?? []).map(j => <option key={j.id} value={j.id}>#{j.jobNumber} — {j.title}</option>)}
             </select>

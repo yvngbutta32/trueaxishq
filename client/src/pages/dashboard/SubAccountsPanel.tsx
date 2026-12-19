@@ -83,10 +83,19 @@ function SubAccountsInner() {
       </section>
 
       {actionError && (
-        <p className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm font-bold text-[#B42318]">{actionError}</p>
+        <p role="alert" className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm font-bold text-[#B42318]">{actionError}</p>
       )}
 
-      {subs.length === 0 ? (
+      {subsQuery.isLoading ? (
+        <section className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading client workspaces">
+          {[0, 1].map(i => <div key={i} className="h-44 animate-pulse rounded-lg bg-slate-100" />)}
+        </section>
+      ) : subsQuery.isError ? (
+        <section role="alert" className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 p-6 text-center">
+          <p className="text-sm font-bold text-[#B42318]">Could not load client workspaces.</p>
+          <button type="button" onClick={() => void subsQuery.refetch()} className="mt-3 rounded-xl border border-[#B42318]/40 px-3 py-1.5 text-xs font-bold text-[#B42318] hover:bg-[#B42318]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318]">Try again</button>
+        </section>
+      ) : subs.length === 0 ? (
         <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[#FAFAF8] p-6 text-center">
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">
             No workspaces yet. Create your first one below — the client business signs in and works in it independently.
@@ -130,21 +139,24 @@ function SubAccountsInner() {
                 <button
                   type="button"
                   disabled={busy}
+                  aria-label={sub.subSuspended ? `Reactivate ${sub.email}` : `Suspend ${sub.email}`}
                   onClick={() => setStatus.mutate({ id: sub.id, suspended: !sub.subSuspended })}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-60 ${
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318] focus-visible:ring-offset-2 ${
                     sub.subSuspended
                       ? "bg-[#175537] text-white hover:bg-[#13442d]"
                       : "border border-[#B42318]/40 text-[#B42318] hover:bg-[#B42318]/10"
                   }`}
                 >
-                  {sub.subSuspended ? <PlayCircle className="h-4 w-4" /> : <PauseCircle className="h-4 w-4" />}
+                  {sub.subSuspended ? <PlayCircle className="h-4 w-4" aria-hidden="true" /> : <PauseCircle className="h-4 w-4" aria-hidden="true" />}
                   {sub.subSuspended ? "Reactivate" : "Suspend"}
                 </button>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => { setResetFor(resetFor === sub.id ? null : sub.id); setActionError(null); }}
-                  className="rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[#F0EEE9] disabled:opacity-60"
+                  aria-expanded={resetFor === sub.id}
+                  aria-label={`Reset password for ${sub.email}`}
+                  onClick={() => { setResetFor(resetFor === sub.id ? null : sub.id); setNewPassword(""); setActionError(null); }}
+                  className="min-h-9 rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[#F0EEE9] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 >
                   Reset password
                 </button>
@@ -159,14 +171,14 @@ function SubAccountsInner() {
                       value={newPassword}
                       onChange={e => setNewPassword(e.target.value)}
                       placeholder="New strong password"
-                      className="flex-1 rounded-lg border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm"
+                      className="min-w-0 flex-1 rounded-lg border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
                       autoComplete="off"
                     />
                     <button
                       type="button"
                       disabled={busy || newPassword.length < 8}
                       onClick={() => resetPassword.mutate({ id: sub.id, password: newPassword })}
-                      className="rounded-lg bg-[#1B2D4F] px-3 py-2 text-xs font-bold text-white hover:bg-[#16233C] disabled:opacity-60"
+                      className="min-h-9 rounded-lg bg-[#1B2D4F] px-3 py-2 text-xs font-bold text-white hover:bg-[#16233C] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                     >
                       {resetPassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Set password"}
                     </button>
@@ -196,7 +208,7 @@ function SubAccountsInner() {
                 id="sub-biz" required maxLength={255} value={form.businessName}
                 onChange={e => setForm(f => ({ ...f, businessName: e.target.value }))}
                 placeholder="Riverside Lawn Crew"
-                className="mt-1 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
               />
             </div>
             <div>
@@ -205,7 +217,7 @@ function SubAccountsInner() {
                 id="sub-email" required type="email" maxLength={320} value={form.email}
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                 placeholder="crew@example.com"
-                className="mt-1 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
               />
             </div>
             <div>
@@ -214,7 +226,7 @@ function SubAccountsInner() {
                 id="sub-pass" required type="text" value={form.password} minLength={8}
                 onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                 placeholder="Strong password (8+ chars)"
-                className="mt-1 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
                 autoComplete="off"
               />
             </div>
@@ -223,7 +235,7 @@ function SubAccountsInner() {
               <button
                 type="submit"
                 disabled={busy || !form.businessName || !form.email || form.password.length < 8}
-                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#D4922A] px-4 py-2 text-sm font-bold text-white hover:bg-[#8a5e10] disabled:opacity-60"
+                className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#D4922A] px-4 py-2 text-sm font-bold text-white hover:bg-[#8a5e10] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
               >
                 {createSub.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Create workspace

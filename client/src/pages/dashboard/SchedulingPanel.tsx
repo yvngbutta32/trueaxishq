@@ -58,6 +58,8 @@ function SchedulingPanel() {
   const setSchedNotes       = setSchedFormField("notes");
   const [schedConfirm, setSchedConfirm] = useState<ConfirmState>(defaultConfirm);
   const [smartSuggestions, setSmartSuggestions] = useState<{ date: string; time: string; reason: string }[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | "scheduled" | "completed" | "cancelled" | "no_show">("all");
+  const [formError, setFormError] = useState("");
 
   const smartSchedule = trpc.ai.smartSchedule.useMutation({
     onSuccess: (data) => {
@@ -73,7 +75,7 @@ function SchedulingPanel() {
   const { data: capacityForecast, isLoading: forecastLoading } = trpc.dispatch.capacityForecast.useQuery({ days: 14 });
 
   const createBooking = trpc.bookings.create.useMutation({
-    onSuccess: () => { utils.bookings.list.invalidate(); toast.success("Booking confirmed!"); setShowAdd(false); setForm({ clientName: "", clientEmail: "", service: "", date: "", time: "", duration: 60, notes: "" }); },
+    onSuccess: () => { utils.bookings.list.invalidate(); toast.success("Booking confirmed!"); setShowAdd(false); setForm({ clientName: "", clientEmail: "", service: "", date: "", time: "", duration: 60, notes: "" }); setFormError(""); setSmartSuggestions([]); },
     onError: (e) => toast.error(e.message),
   });
   const updateStatus = trpc.bookings.updateStatus.useMutation({
@@ -92,6 +94,23 @@ function SchedulingPanel() {
     no_show: "bg-[var(--muted)] text-[var(--muted-foreground)]",
   };
 
+  const filteredBookings = useMemo(() => (bookingList ?? []).filter(b => statusFilter === "all" || b.status === statusFilter), [bookingList, statusFilter]);
+  const statusFilters: Array<{ value: typeof statusFilter; label: string }> = [
+    { value: "all", label: "All" },
+    { value: "scheduled", label: "Scheduled" },
+    { value: "completed", label: "Completed" },
+    { value: "cancelled", label: "Cancelled" },
+    { value: "no_show", label: "No-show" },
+  ];
+  const statusFilterCount = (value: typeof statusFilter) => value === "all" ? (bookingList?.length ?? 0) : (bookingList?.filter(b => b.status === value).length ?? 0);
+  const submitBooking = () => {
+    if (!form.clientName.trim()) { setFormError("Enter a client name before confirming the booking."); return; }
+    if (!form.date) { setFormError("Choose a booking date before confirming the booking."); return; }
+    if (!form.time) { setFormError("Choose a booking time before confirming the booking."); return; }
+    setFormError("");
+    createBooking.mutate(form);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -99,7 +118,7 @@ function SchedulingPanel() {
           <h2 className="text-xl font-extrabold text-[var(--foreground)]">Scheduling</h2>
           <p className="text-sm text-[var(--muted-foreground)]">{bookingList?.filter(b => b.status === "scheduled").length || 0} upcoming sessions</p>
         </div>
-        <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}>
+        <Button type="button" size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => { setFormError(""); setShowAdd(true); }}>
           <Plus className="w-3.5 h-3.5" />New Booking
         </Button>
       </div>
@@ -152,6 +171,10 @@ function SchedulingPanel() {
       </div>
       </FeatureLock>
 
+      {bookingList && bookingList.length > 0 && <div role="group" aria-label="Filter bookings by status" className="flex flex-wrap gap-1.5">
+        {statusFilters.map(filter => <button key={filter.value} type="button" aria-pressed={statusFilter === filter.value} onClick={() => setStatusFilter(filter.value)} className={`min-h-9 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]/50 ${statusFilter === filter.value ? "border-[#D4922A] bg-[#D4922A] text-white" : "border-[var(--border)] bg-white text-[var(--muted-foreground)] hover:bg-[var(--background)]"}`}>{filter.label} <span className="opacity-75">{statusFilterCount(filter.value)}</span></button>)}
+      </div>}
+
       <div className="bg-white rounded-xl border border-[var(--border)] overflow-hidden">
         <div className="hidden sm:grid grid-cols-5 gap-4 px-5 py-3 bg-[var(--background)] text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">
           <span className="col-span-2">Client / Service</span>
@@ -166,8 +189,15 @@ function SchedulingPanel() {
             <Calendar className="w-10 h-10 mx-auto mb-3 opacity-30" />
             <p className="text-sm font-medium text-[var(--muted-foreground)]">No bookings yet</p>
             <p className="text-xs mt-1">Create your first booking or share your booking page with clients.</p>
+            <Button type="button" size="sm" className="mt-4 gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => { setFormError(""); setShowAdd(true); }}><Plus className="w-3.5 h-3.5" />New Booking</Button>
           </div>
-        ) : bookingList.map(b => (
+        ) : filteredBookings.length === 0 ? (
+          <div className="text-center py-12 text-[var(--muted-foreground)]">
+            <p className="text-sm font-medium text-[var(--muted-foreground)]">No bookings match this status</p>
+            <p className="text-xs mt-1">Choose another status or show every booking.</p>
+            <Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => setStatusFilter("all")}>Show all bookings</Button>
+          </div>
+        ) : filteredBookings.map(b => (
           <div key={b.id} className="flex flex-col sm:grid sm:grid-cols-5 gap-2 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors">
             <div className="sm:col-span-2">
               <p className="text-sm font-semibold text-[var(--foreground)]">{b.clientName}</p>
@@ -194,14 +224,14 @@ function SchedulingPanel() {
                 value={b.status}
                 onChange={e => updateStatus.mutate({ id: b.id, status: e.target.value as any })}
                 className={`text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer ${statusColor[b.status] || "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}
-                aria-label="Update booking status"
+                aria-label={`Update booking status for ${b.clientName}`}
               >
                 <option value="scheduled">Scheduled</option>
                 <option value="completed">Completed</option>
                 <option value="cancelled">Cancelled</option>
                 <option value="no_show">No Show</option>
               </select>
-              <button onClick={() => setSchedConfirm({ open: true, title: "Remove Booking?", description: "Remove this booking? This cannot be undone.", onConfirm: () => deleteBooking.mutate({ id: b.id }) })} className="p-2 rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors ml-2" aria-label="Delete booking">
+              <button type="button" onClick={() => setSchedConfirm({ open: true, title: "Remove Booking?", description: "Remove this booking? This cannot be undone.", onConfirm: () => deleteBooking.mutate({ id: b.id }) })} className="ml-2 rounded-lg p-2 text-[var(--foreground-soft)] transition-colors hover:bg-red-500/100/10 hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" aria-label={`Delete booking for ${b.clientName}`}>
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -212,8 +242,9 @@ function SchedulingPanel() {
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="New Booking">
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Existing Client</label>
+            <label htmlFor="sched-existing-client" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Existing Client</label>
             <select
+              id="sched-existing-client"
               onChange={e => {
                 const parsed = parseInt(e.target.value, 10); const c = !isNaN(parsed) ? clientList?.find(c => c.id === parsed) : undefined;
                 if (c) setForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "", service: c.service || "" }));
@@ -232,8 +263,8 @@ function SchedulingPanel() {
             <Field label="Time *" value={form.time} onChange={setSchedTime} placeholder="14:00" type="time" required />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Duration (minutes)</label>
-            <select value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value, 10) || 60 }))} className="form-input-light">
+            <label htmlFor="sched-duration" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Duration (minutes)</label>
+            <select id="sched-duration" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value, 10) || 60 }))} className="form-input-light">
               {[15, 30, 45, 60, 90, 120].map(d => <option key={d} value={d}>{d} minutes</option>)}
             </select>
           </div>
@@ -243,7 +274,7 @@ function SchedulingPanel() {
           <div className="bg-amber-500/10 rounded-xl p-3 border border-amber-500/20">
             <div className="flex items-center justify-between mb-2">
               <p className="text-xs font-semibold text-amber-ink flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" />AI Time Suggestions</p>
-              <Button size="sm" variant="outline" className="h-6 text-xs px-2 border-amber-500/30 text-amber-ink hover:bg-amber-100" onClick={() => smartSchedule.mutate({ clientName: form.clientName || "client", service: form.service, notes: form.notes })} disabled={smartSchedule.isPending}>
+              <Button type="button" size="sm" variant="outline" className="h-6 text-xs px-2 border-amber-500/30 text-amber-ink hover:bg-amber-100" onClick={() => smartSchedule.mutate({ clientName: form.clientName || "client", service: form.service, notes: form.notes })} disabled={smartSchedule.isPending} aria-busy={smartSchedule.isPending}>
                 {smartSchedule.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Suggest Times"}
               </Button>
             </div>
@@ -261,9 +292,10 @@ function SchedulingPanel() {
             )}
           </div>
 
+          {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{formError}</p>}
           <div className="flex gap-3 pt-2">
-            <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createBooking.mutate(form)} disabled={createBooking.isPending}>
+            <Button type="button" variant="outline" className="flex-1" onClick={() => { setShowAdd(false); setFormError(""); }}>Cancel</Button>
+            <Button type="button" className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={submitBooking} disabled={createBooking.isPending} aria-busy={createBooking.isPending}>
               {createBooking.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirm Booking"}
             </Button>
           </div>

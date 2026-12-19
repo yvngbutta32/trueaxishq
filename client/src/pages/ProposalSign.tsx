@@ -48,6 +48,7 @@ export default function ProposalSign() {
   const [declineOpen, setDeclineOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
   const [declined, setDeclined] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const { data: proposal, isLoading, error } = trpc.proposals.getPublic.useQuery(
     { token },
@@ -75,17 +76,18 @@ export default function ProposalSign() {
 
   const handleSign = () => {
     if (!signatureName.trim()) {
-      toast.error("Please enter your full name to sign.");
+      setFormError("Please enter your full name to sign.");
       return;
     }
     if (!agreementChecked) {
-      toast.error("Please confirm you agree to the terms.");
+      setFormError("Please confirm you agree to the terms.");
       return;
     }
     if (proposalPackages.length && !effectiveSelectedPackageId) {
-      toast.error("Choose one proposal option before signing.");
+      setFormError("Choose one proposal option before signing.");
       return;
     }
+    setFormError("");
     signMutation.mutate({ token, signatureName: signatureName.trim(), selectedPackageId: effectiveSelectedPackageId ?? undefined });
   };
 
@@ -94,9 +96,9 @@ export default function ProposalSign() {
   // ── Loading ────────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center" role="status">
         <div className="text-center space-y-3">
-          <Loader2 className="w-10 h-10 text-amber-ink animate-spin mx-auto" />
+          <Loader2 className="w-10 h-10 text-amber-ink animate-spin mx-auto" aria-hidden="true" />
           <p className="text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] text-sm">Loading proposal…</p>
         </div>
       </div>
@@ -185,6 +187,8 @@ export default function ProposalSign() {
   const taxRate = parseFloat(String(proposal.taxRate || "0"));
   const total = parseFloat(String(proposal.total || "0"));
   const taxAmount = subtotal * (taxRate / 100);
+  const selectedPackage = proposalPackages.find(option => option.id === effectiveSelectedPackageId) ?? null;
+  const selectedPackageTotal = selectedPackage ? getProposalPackageSubtotal(selectedPackage) * (1 + taxRate / 100) : null;
 
   // ── Main view ──────────────────────────────────────────────────────────────
   return (
@@ -225,7 +229,7 @@ export default function ProposalSign() {
         {/* Meta row */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[
-            { icon: DollarSign, label: "Total Value", value: proposalPackages.length ? "Choose an option" : `${proposal.currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, color: "#8A5E10" },
+            { icon: DollarSign, label: "Total Value", value: proposalPackages.length ? (selectedPackageTotal !== null ? `${proposal.currency} ${selectedPackageTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "Choose an option") : `${proposal.currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, color: "#8A5E10" },
             { icon: Calendar, label: "Valid Until", value: proposal.validUntil ? new Date(proposal.validUntil + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Open", color: "#7290B8" },
             { icon: Clock, label: "Status", value: proposal.status.charAt(0).toUpperCase() + proposal.status.slice(1), color: "#1E6B45" },
           ].map(({ icon: Icon, label, value, color }) => (
@@ -305,7 +309,7 @@ export default function ProposalSign() {
         )}
 
         <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-5">
-          {!declineOpen ? <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-semibold text-[var(--foreground)]">Need to pass on this proposal?</h2><p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 58.0%, transparent)]">You can record a decline instead of signing. An optional note is shared only with the proposal owner.</p></div><Button type="button" variant="outline" onClick={() => setDeclineOpen(true)} className="border-slate-300 text-slate-700 hover:bg-slate-100">Decline proposal</Button></div> : <div><h2 className="text-sm font-semibold text-[var(--foreground)]">Confirm decline</h2><p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 58.0%, transparent)]">This records a final decline for this secure proposal link. You may include an optional note for the owner.</p><textarea value={declineReason} onChange={event => setDeclineReason(event.target.value)} maxLength={1000} rows={3} placeholder="Optional note" className="mt-3 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:ring-2 focus:ring-slate-300" /><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => { setDeclineOpen(false); setDeclineReason(""); }} disabled={declineMutation.isPending}>Keep reviewing</Button><Button type="button" onClick={handleDecline} disabled={declineMutation.isPending} className="bg-slate-700 text-white hover:bg-slate-800">{declineMutation.isPending ? "Recording…" : "Confirm decline"}</Button></div></div>}
+          {!declineOpen ? <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-semibold text-[var(--foreground)]">Need to pass on this proposal?</h2><p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 58.0%, transparent)]">You can record a decline instead of signing. An optional note is shared only with the proposal owner.</p></div><Button type="button" variant="outline" onClick={() => setDeclineOpen(true)} aria-expanded={declineOpen} aria-controls="proposal-decline-panel" className="border-slate-300 text-slate-700 hover:bg-slate-100">Decline proposal</Button></div> : <div id="proposal-decline-panel"><h2 className="text-sm font-semibold text-[var(--foreground)]">Confirm decline</h2><p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 58.0%, transparent)]">This records a final decline for this secure proposal link. You may include an optional note for the owner.</p><textarea aria-label="Optional note for the proposal owner" value={declineReason} onChange={event => setDeclineReason(event.target.value)} maxLength={1000} rows={3} placeholder="Optional note" className="mt-3 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:ring-2 focus:ring-slate-300" /><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => { setDeclineOpen(false); setDeclineReason(""); }} disabled={declineMutation.isPending}>Keep reviewing</Button><Button type="button" onClick={handleDecline} disabled={declineMutation.isPending} className="bg-slate-700 text-white hover:bg-slate-800">{declineMutation.isPending ? "Recording…" : "Confirm decline"}</Button></div></div>}
         </section>
 
         {/* Signature Section */}
@@ -321,13 +325,16 @@ export default function ProposalSign() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mb-2">Full Name *</label>
+            <label htmlFor="proposal-signature-name" className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mb-2">Full Name *</label>
             <input
+              id="proposal-signature-name"
               type="text"
               value={signatureName}
-              onChange={e => setSignatureName(e.target.value)}
+              onChange={e => { setSignatureName(e.target.value); if (formError) setFormError(""); }}
               placeholder="e.g. Jane Smith"
-              className="w-full px-4 py-3 rounded-xl bg-white/5 border border-[var(--border)] text-[var(--foreground)] placeholder-[color-mix(in oklab, var(--foreground) 25%, transparent)] text-sm focus:outline-none focus:border-[#D4922A]/60 focus:ring-1 focus:ring-[#D4922A]/30 transition-all"
+              autoComplete="name"
+              aria-required="true"
+              className="w-full px-4 py-3 rounded-xl bg-white border border-gray-300 text-[var(--foreground)] placeholder-gray-400 text-sm focus:outline-none focus:border-[#D4922A] focus:ring-2 focus:ring-[#D4922A]/30 transition-all"
               onKeyDown={e => { if (e.key === "Enter") handleSign(); }}
             />
             {signatureName.trim() && (
@@ -336,20 +343,28 @@ export default function ProposalSign() {
           </div>
 
           <label className="flex items-start gap-3 cursor-pointer group">
-            <div
-              onClick={() => setAgreementChecked(v => !v)}
-              className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+            <input
+              type="checkbox"
+              checked={agreementChecked}
+              onChange={e => { setAgreementChecked(e.target.checked); if (formError) setFormError(""); }}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 mt-0.5 transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-[#D4922A] peer-focus-visible:ring-offset-2 ${
                 agreementChecked
                   ? "bg-[#D4922A] border-[#D4922A]"
-                  : "border-white/20 bg-white/5 group-hover:border-[#D4922A]/50"
+                  : "border-gray-400 bg-white group-hover:border-[#D4922A]/70"
               }`}
             >
               {agreementChecked && <CheckCircle className="w-3 h-3 text-white" />}
-            </div>
+            </span>
             <span className="text-xs text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] leading-relaxed">
               I have reviewed the scope of work and pricing outlined in this proposal and want the sender to record my acceptance in TrueAxis HQ.
             </span>
           </label>
+
+          {formError && <p role="alert" className="text-xs font-semibold text-red-700">{formError}</p>}
 
           <Button
             onClick={handleSign}

@@ -62,9 +62,9 @@ function FollowUpsPanel() {
   const setRuleFormField = useFormFields(setRuleForm);
   const setRuleContext = setRuleFormField("context");
   const { data: rules = [], isLoading: rulesLoading } = trpc.followUpRules.list.useQuery(undefined, { retry: 1 });
-  const addRule = trpc.followUpRules.create.useMutation({ onSuccess: () => { utils.followUpRules.list.invalidate(); setShowAddRule(false); toast.success("Sequence rule created!"); } });
-  const deleteRule = trpc.followUpRules.delete.useMutation({ onSuccess: () => { utils.followUpRules.list.invalidate(); toast.success("Rule deleted."); } });
-  const toggleRule = trpc.followUpRules.update.useMutation({ onSuccess: () => utils.followUpRules.list.invalidate() });
+  const addRule = trpc.followUpRules.create.useMutation({ onSuccess: () => { utils.followUpRules.list.invalidate(); setShowAddRule(false); toast.success("Sequence rule created!"); }, onError: (e) => toast.error(e.message) });
+  const deleteRule = trpc.followUpRules.delete.useMutation({ onSuccess: () => { utils.followUpRules.list.invalidate(); toast.success("Rule deleted."); }, onError: (e) => toast.error(e.message) });
+  const toggleRule = trpc.followUpRules.update.useMutation({ onSuccess: () => utils.followUpRules.list.invalidate(), onError: (e) => toast.error(e.message) });
 
   const { data: followUpList, isLoading } = trpc.followUps.list.useQuery(undefined, { retry: 1 });
   const { data: clientList } = trpc.clients.list.useQuery({ search: "", status: "all" });
@@ -114,10 +114,10 @@ function FollowUpsPanel() {
         )}
       </div>
       {/* Tab Bar */}
-      <div className="flex gap-1 bg-[var(--muted)] rounded-xl p-1">
+      <div className="flex gap-1 bg-[var(--muted)] rounded-xl p-1" role="tablist" aria-label="Follow-up type">
         {(["emails", "sequences"] as const).map(t => (
-          <button key={t} onClick={() => setFuTab(t)}
-            className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+          <button key={t} type="button" role="tab" aria-selected={fuTab === t} onClick={() => setFuTab(t)}
+            className={`flex-1 min-h-9 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${
               fuTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[#2A2A2A]"
             }`}>
             {t === "sequences" ? "Auto-Sequences" : "AI Emails"}
@@ -135,7 +135,7 @@ function FollowUpsPanel() {
               <div>
                 <h3 className="font-bold text-[var(--foreground)] text-sm">Automated Follow-Up Rules</h3>
                 <p className="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
-                  Set a rule once and the system automatically generates and queues a follow-up email when a client hasn't booked in X days. Rules run daily — passive revenue recovery while you sleep.
+                  Active rules are checked with the hourly maintenance jobs. When a client has no booking in the chosen number of days, a follow-up draft is created and an email is attempted. The draft is marked sent only after configured SMTP accepts it; otherwise it stays in your list as a draft you can copy or send yourself.
                 </p>
               </div>
             </div>
@@ -156,11 +156,11 @@ function FollowUpsPanel() {
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Triggers after <span className="font-semibold text-amber-ink">{r.triggerDays} days</span> of no booking · {r.emailSubject}</p>
               </div>
               <div className="flex gap-1.5 flex-shrink-0">
-                <button onClick={() => toggleRule.mutate({ id: r.id, active: !r.active })} className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${r.active ? "bg-green-500/15 text-green-600 hover:bg-green-500/25" : "bg-[var(--muted)] text-[var(--foreground-soft)] hover:bg-white/12"}`}>
+                <button type="button" disabled={toggleRule.isPending} aria-pressed={r.active} aria-label={`${r.active ? "Pause" : "Activate"} rule ${r.name}`} onClick={() => toggleRule.mutate({ id: r.id, active: !r.active })} className={`min-h-9 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${r.active ? "bg-green-500/15 text-green-600 hover:bg-green-500/25" : "bg-[var(--muted)] text-[var(--foreground-soft)] hover:bg-white/12"}`}>
                   {r.active ? "Active" : "Paused"}
                 </button>
-                <button onClick={() => deleteRule.mutate({ id: r.id })} className="p-2 rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors" aria-label="Delete rule">
-                  <Trash2 className="w-4 h-4" />
+                <button type="button" disabled={deleteRule.isPending} onClick={() => deleteRule.mutate({ id: r.id })} className="min-h-9 min-w-9 flex items-center justify-center rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Delete rule ${r.name}`}>
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -170,9 +170,9 @@ function FollowUpsPanel() {
             <div className="space-y-4">
               <Field label="Rule Name *" value={ruleForm.context} onChange={setRuleContext} placeholder="e.g. 30-Day Re-engagement" required />
               <div>
-                <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Trigger: No booking in</label>
+                <label htmlFor="rule-trigger-days" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Trigger: No booking in</label>
                 <div className="flex items-center gap-2">
-                  <input type="number" min={1} max={365} value={ruleForm.triggerDays} onChange={e => setRuleForm(p => ({ ...p, triggerDays: parseInt(e.target.value) || 30 }))}
+                  <input id="rule-trigger-days" type="number" min={1} max={365} value={ruleForm.triggerDays} onChange={e => setRuleForm(p => ({ ...p, triggerDays: parseInt(e.target.value) || 30 }))}
                     className="form-input-light w-24 text-center" />
                   <span className="text-sm text-[var(--muted-foreground)]">days</span>
                 </div>
@@ -181,8 +181,8 @@ function FollowUpsPanel() {
                 <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Email Tone</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["professional", "friendly", "motivational"] as const).map(t => (
-                    <button key={t} onClick={() => setRuleForm(p => ({ ...p, tone: t }))}
-                      className={`py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize ${ruleForm.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}>
+                    <button key={t} type="button" aria-pressed={ruleForm.tone === t} onClick={() => setRuleForm(p => ({ ...p, tone: t }))}
+                      className={`min-h-9 py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${ruleForm.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}>
                       {t}
                     </button>
                   ))}
@@ -190,7 +190,7 @@ function FollowUpsPanel() {
               </div>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1" onClick={() => setShowAddRule(false)}>Cancel</Button>
-                <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => addRule.mutate({ name: ruleForm.context || `${ruleForm.triggerDays}-Day Rule`, triggerDays: ruleForm.triggerDays, emailSubject: `Checking in — let's reconnect`, emailBody: `Hi {{clientName}}, I noticed it's been a while since we last connected. I'd love to catch up and see how things are going. Would you like to schedule a session?` })} disabled={addRule.isPending}>
+                <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => addRule.mutate({ name: ruleForm.context || `${ruleForm.triggerDays}-Day Rule`, triggerDays: ruleForm.triggerDays, emailSubject: `Checking in — let's reconnect`, emailBody: `Hi {clientName}, I noticed it's been a while since we last connected. I'd love to catch up and see how things are going. Would you like to schedule a session?` })} disabled={addRule.isPending}>
                   {addRule.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Rule"}
                 </Button>
               </div>
@@ -208,7 +208,7 @@ function FollowUpsPanel() {
           <div>
             <h3 className="font-bold text-[var(--foreground)] text-sm">How AI Follow-Ups Work</h3>
             <p className="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
-              Select a client, choose a tone, and our AI writes a personalized follow-up email in seconds. The email checks in on their progress, encourages rebooking, and sounds like it came directly from you. Copy the email and send it from your preferred email client.
+              Select a client, choose a tone, and our AI writes a personalized follow-up email draft in seconds. Review it, then copy it or use Send Email. Email sends only when SMTP is configured and accepts it; otherwise the draft stays in your list.
             </p>
           </div>
         </div>
@@ -238,19 +238,19 @@ function FollowUpsPanel() {
                 <p className="text-xs text-[var(--muted-foreground)] mt-1 line-clamp-2">{f.body}</p>
               </div>
               <div className="flex gap-1.5 flex-shrink-0">
-                <button onClick={() => copyToClipboard(f.body)} className="p-2 rounded-lg hover:bg-[#D4922A]/10 text-[var(--muted-foreground)] hover:text-amber-ink transition-colors" aria-label="Copy email body to clipboard" title="Copy email body">
-                  <Copy className="w-4 h-4" />
+                <button type="button" onClick={() => copyToClipboard(f.body)} className="min-h-9 min-w-9 flex items-center justify-center rounded-lg hover:bg-[#D4922A]/10 text-[var(--muted-foreground)] hover:text-amber-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Copy email body for ${f.clientName}`} title="Copy email body">
+                  <Copy className="w-4 h-4" aria-hidden="true" />
                 </button>
-                <button onClick={() => setPreviewFollowUp(f)} className="p-2 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--muted-foreground)] transition-colors" aria-label="Preview email">
-                  <Eye className="w-4 h-4" />
+                <button type="button" onClick={() => setPreviewFollowUp(f)} className="min-h-9 min-w-9 flex items-center justify-center rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--muted-foreground)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Preview email for ${f.clientName}`}>
+                  <Eye className="w-4 h-4" aria-hidden="true" />
                 </button>
                 {f.status === "draft" && (
-                  <button onClick={() => markSent.mutate({ id: f.id })} className="p-2 rounded-lg hover:bg-green-500/10 text-[var(--muted-foreground)] hover:text-green-600 transition-colors" aria-label="Mark as sent">
-                    <Send className="w-4 h-4" />
+                  <button type="button" disabled={markSent.isPending} onClick={() => markSent.mutate({ id: f.id })} className="min-h-9 min-w-9 flex items-center justify-center rounded-lg hover:bg-green-500/10 text-[var(--muted-foreground)] hover:text-green-600 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Mark follow-up for ${f.clientName} as sent`}>
+                    <Send className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
-                <button onClick={() => setFuConfirm({ open: true, title: "Delete Follow-Up?", description: "Delete this follow-up email? This cannot be undone.", onConfirm: () => deleteFollowUp.mutate({ id: f.id }) })} className="p-2 rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors" aria-label="Delete follow-up">
-                  <Trash2 className="w-4 h-4" />
+                <button type="button" onClick={() => setFuConfirm({ open: true, title: "Delete Follow-Up?", description: "Delete this follow-up email? This cannot be undone.", onConfirm: () => deleteFollowUp.mutate({ id: f.id }) })} className="min-h-9 min-w-9 flex items-center justify-center rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Delete follow-up for ${f.clientName}`}>
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -262,8 +262,8 @@ function FollowUpsPanel() {
       <Modal open={showGenerate} onClose={() => setShowGenerate(false)} title="Generate AI Follow-Up Email">
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
-            <select onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "", service: c.service || "" })); }} className="form-input-light">
+            <label htmlFor="followup-client" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
+            <select id="followup-client" onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "", service: c.service || "" })); }} className="form-input-light">
               <option value="">— Or enter manually below —</option>
               {clientList?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -278,8 +278,10 @@ function FollowUpsPanel() {
               {(["professional", "friendly", "motivational"] as const).map(t => (
                 <button
                   key={t}
+                  type="button"
+                  aria-pressed={form.tone === t}
                   onClick={() => setForm(p => ({ ...p, tone: t }))}
-                  className={`py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize ${form.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}
+                  className={`min-h-9 py-2 px-3 text-xs font-semibold rounded-xl border-2 transition-all capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${form.tone === t ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink" : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--border-strong)]"}`}
                 >
                   {t}
                 </button>
@@ -303,7 +305,7 @@ function FollowUpsPanel() {
             <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl mb-4 overflow-hidden">
               <div className="px-4 py-2 border-b border-[var(--border)] flex items-center gap-2">
                 <span className="text-[11px] font-bold text-[var(--foreground-soft)] uppercase tracking-wide w-14">From</span>
-                <span className="text-sm text-[#2A2A2A]">TrueAxis HQ &lt;noreply@trueaxishq.com&gt;</span>
+                <span className="text-sm text-[#2A2A2A]">Your business via TrueAxis HQ</span>
               </div>
               <div className="px-4 py-2 border-b border-[var(--border)] flex items-center gap-2">
                 <span className="text-[11px] font-bold text-[var(--foreground-soft)] uppercase tracking-wide w-14">To</span>
@@ -340,7 +342,7 @@ function FollowUpsPanel() {
                 </div>
                 {/* Footer */}
                 <div className="px-5 py-3 bg-[var(--background)] border-t border-[var(--border)]">
-                  <p className="text-[10px] text-[var(--foreground-soft)] text-center">&copy; {new Date().getFullYear()} TrueAxis HQ &mdash; <span className="text-amber-ink">Unsubscribe</span></p>
+                  <p className="text-[10px] text-[var(--foreground-soft)] text-center">&copy; {new Date().getFullYear()} TrueAxis HQ &mdash; sent by your business</p>
                 </div>
               </div>
             </div>

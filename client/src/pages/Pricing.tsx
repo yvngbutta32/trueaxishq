@@ -108,7 +108,7 @@ export default function Pricing() {
 
           {/* Billing toggle */}
           <div className="flex items-center justify-center gap-4" role="group" aria-label="Billing period">
-            <span className="text-sm font-medium" style={{ color: !annual ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>Monthly</span>
+            <span className="text-sm font-medium" style={{ color: !annual ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 70%, transparent)" }}>Monthly</span>
             <button
               onClick={() => setAnnual(!annual)}
               role="switch"
@@ -119,10 +119,32 @@ export default function Pricing() {
             >
               <div className="absolute top-0.5 w-5 h-5 rounded-full shadow transition-transform" style={{ background: "var(--card)", transform: annual ? "translateX(1.5rem)" : "translateX(0.125rem)" }} />
             </button>
-            <span className="text-sm font-medium flex items-center gap-2" style={{ color: annual ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>
+            <span className="text-sm font-medium flex items-center gap-2" style={{ color: annual ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 70%, transparent)" }}>
               Annual
               <span className="tag tag-amber" style={{ fontSize: "0.65rem" }}>Annual option</span>
             </span>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const table = document.getElementById("compare-table");
+                const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                table?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+              }}
+              className="rounded-lg px-3 py-2 text-sm font-semibold underline decoration-[#D4922A]/40 underline-offset-4 hover:decoration-[#D4922A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+              style={{ color: "var(--foreground)" }}
+            >
+              Compare every feature
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/compare")}
+              className="rounded-lg px-3 py-2 text-sm font-semibold underline decoration-[#D4922A]/40 underline-offset-4 hover:decoration-[#D4922A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+              style={{ color: "var(--color-amber-ink)" }}
+            >
+              Compare with Jobber, Housecall Pro &amp; ServiceTitan
+            </button>
           </div>
         </div>
       </section>
@@ -136,12 +158,14 @@ export default function Pricing() {
       </div>
 
       {/* Plans */}
-      <section className="pt-12 sm:pt-14 pb-20 px-4">
+      <section id="plans" className="pt-12 sm:pt-14 pb-20 px-4 scroll-mt-4" aria-labelledby="pricing-plans-heading">
         <div className="container">
+          <h2 id="pricing-plans-heading" className="sr-only">Plan options</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
             {plans.map((plan) => (
-              <div
+              <article
                 key={plan.name}
+                aria-labelledby={`plan-${plan.name.toLowerCase()}`}
                 className={`relative rounded-xl p-6 flex flex-col ${plan.popular ? "lg:scale-[1.02]" : ""}`}
                 style={{
                   background: plan.popular ? "rgba(212,146,42,0.04)" : "var(--card)",
@@ -162,17 +186,18 @@ export default function Pricing() {
                   <div className="w-10 h-10 rounded flex items-center justify-center mb-3" style={{ background: `${plan.accentColor}18`, border: `1px solid ${plan.accentColor}30` }}>
                     {plan.name === "Pro" ? <Brain className="w-5 h-5" style={{ color: plan.accentColor }} /> : <Zap className="w-5 h-5" style={{ color: plan.accentColor }} />}
                   </div>
-                  <h3 style={{ fontWeight: 700, fontSize: "1.25rem", color: "var(--foreground)" }}>{plan.name}</h3>
+                  <h3 id={`plan-${plan.name.toLowerCase()}`} style={{ fontWeight: 700, fontSize: "1.25rem", color: "var(--foreground)" }}>{plan.name}</h3>
                   <p className="text-sm mt-1" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>{plan.description}</p>
                 </div>
 
-                <div className="mb-6">
+                <div className="mb-6" aria-live="polite">
                   <div className="flex items-end gap-1">
                     <span style={{ fontWeight: 800, fontSize: "2.5rem", color: "var(--foreground)", lineHeight: 1 }}>
                       ${annual ? plan.price.annual : plan.price.monthly}
                     </span>
                     <span className="mb-1 text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>/mo</span>
                   </div>
+                  <span className="sr-only">per month, billed {annual ? "annually" : "monthly"}</span>
                   {annual && (
                     <p className="text-xs mt-1" style={{ color: "var(--color-amber-ink)" }}>
                       Billed annually — save ${(plan.price.monthly - plan.price.annual) * 12}/yr
@@ -190,7 +215,7 @@ export default function Pricing() {
                       navigate("/register");
                     }
                   }}
-                  className={plan.popular ? "btn-amber w-full mb-6" : "btn-ghost w-full mb-6"}
+                  className={(plan.popular ? "btn-amber w-full mb-6" : "btn-ghost w-full mb-6") + " min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"}
                   style={{ fontSize: "0.875rem" }}
                 >
                   {plan.cta}
@@ -210,18 +235,18 @@ export default function Pricing() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
       {/* Feature Comparison Table */}
-      <section className="py-20" style={{ background: "var(--background)" }}>
+      <section id="compare-table" className="py-20 scroll-mt-4" style={{ background: "var(--background)", borderTop: "1px solid rgba(212,146,42,0.08)" }} aria-labelledby="compare-heading">
         <div className="container max-w-4xl mx-auto px-4">
           <div className="text-center mb-12">
             <div className="section-label mb-3">Full Comparison</div>
-            <h2 style={{ fontWeight: 800, fontSize: "clamp(1.6rem, 3vw, 2.25rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
+            <h2 id="compare-heading" style={{ fontWeight: 800, fontSize: "clamp(1.6rem, 3vw, 2.25rem)", color: "var(--foreground)", letterSpacing: "-0.025em" }}>
               What's included in each plan
             </h2>
           </div>
@@ -306,7 +331,7 @@ export default function Pricing() {
               <div key={i} className="rounded-xl overflow-hidden" style={{ border: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}>
                 <button
                   id={`faq-trigger-${i}`}
-                  className="w-full text-left px-5 py-4 flex items-center justify-between text-sm font-semibold"
+                  className="w-full text-left px-5 py-4 flex items-center justify-between gap-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset min-h-11"
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
                   aria-expanded={openFaq === i}
                   aria-controls={`faq-panel-${i}`}

@@ -46,7 +46,7 @@ const EMPTY_FORM: ProposalForm = {
 export default function Proposals() {
   const priceBookAllowed = useFeatureAllowed("priceBook");
   const utils = trpc.useUtils();
-  const { data: proposalList = [], isLoading } = trpc.proposals.list.useQuery();
+  const { data: proposalList = [], isLoading, isError, refetch } = trpc.proposals.list.useQuery();
   const [priceBookOpen, setPriceBookOpen] = useState(false);
   const [priceBookSearch, setPriceBookSearch] = useState("");
   const [newPriceItem, setNewPriceItem] = useState<{ name: string; category: string; unit: PriceBookUnit; unitPrice: string }>({ name: "", category: "service", unit: "job", unitPrice: "" });
@@ -233,12 +233,12 @@ export default function Proposals() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[color-mix(in oklab, var(--foreground) 95%, transparent)]">Proposals</h1>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mt-0.5">Send professional proposals — clients sign online and you convert to invoice in one click</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => { setForm(EMPTY_FORM); setAiOpen(true); setOpen(true); }}
             variant="outline"
@@ -253,7 +253,7 @@ export default function Proposals() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {[
           { label: "Total", value: stats.total, color: "#2a3e63" },
           { label: "Drafts", value: stats.draft, color: "color-mix(in oklab, var(--foreground) 40%, transparent)" },
@@ -270,6 +270,12 @@ export default function Proposals() {
       {/* List */}
       {isLoading ? (
         <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-20 rounded-xl bg-white animate-pulse" />)}</div>
+      ) : isError ? (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-8 text-center">
+          <p className="font-semibold text-rose-900">Could not load proposals.</p>
+          <p className="mt-1 text-sm text-rose-900/75">Check your connection and try again.</p>
+          <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>Try again</Button>
+        </div>
       ) : proposalList.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="w-16 h-16 rounded-lg bg-[rgba(59,130,246,0.12)] flex items-center justify-center mb-4">
@@ -314,7 +320,7 @@ export default function Proposals() {
                   <p className="font-bold text-[color-mix(in oklab, var(--foreground) 90%, transparent)]">${(parseFloat(String(p.total)) || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</p>
                   {p.validUntil && <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)]">Valid until {p.validUntil}</p>}
                 </div>
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex flex-wrap justify-end gap-1 transition-opacity sm:opacity-60 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                   <button type="button" aria-label={`Preview proposal ${p.title}`} onClick={() => setPreviewId(p.id)} title="Preview" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors"><Eye className="w-4 h-4" /></button>
                   {p.status === "draft" && (
                     <button type="button" aria-label={`Send proposal ${p.title}`} onClick={() => sendMut.mutate({ id: p.id, origin: window.location.origin })} title="Send" className="p-2 rounded-lg hover:bg-[rgba(59,130,246,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2a3e63] transition-colors"><Send className="w-4 h-4" /></button>
@@ -435,31 +441,32 @@ export default function Proposals() {
             <div className="flex items-center justify-between">
               <DialogTitle>{editingId !== null ? "Edit Proposal Draft" : "New Proposal"}</DialogTitle>
               <button
+                type="button"
                 onClick={() => setAiOpen(true)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-amber-ink hover:text-[#e1c07e] bg-[rgba(212,146,42,0.1)] hover:bg-[rgba(212,146,42,0.18)] border border-[rgba(212,146,42,0.25)] rounded-lg px-3 py-1.5 transition-all"
+                className="flex items-center gap-1.5 text-xs font-semibold text-amber-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] rounded-lg hover:text-[#e1c07e] bg-[rgba(212,146,42,0.1)] hover:bg-[rgba(212,146,42,0.18)] border border-[rgba(212,146,42,0.25)] rounded-lg px-3 py-1.5 transition-all"
               >
                 <Sparkles className="w-3.5 h-3.5" /> Generate with AI
               </button>
             </div>
           </DialogHeader>
           <div className="space-y-5 py-2">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Client Name *</label>
-                <Input value={form.clientName} onChange={e => setForm(p => ({...p, clientName: e.target.value}))} placeholder="Jane Smith" className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
+                <label htmlFor="proposal-client-name" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Client Name *</label>
+                <Input id="proposal-client-name" value={form.clientName} onChange={e => setForm(p => ({...p, clientName: e.target.value}))} placeholder="Jane Smith" className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
               </div>
               <div>
-                <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Client Email</label>
-                <Input value={form.clientEmail} onChange={e => setForm(p => ({...p, clientEmail: e.target.value}))} placeholder="jane@example.com" type="email" className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
+                <label htmlFor="proposal-client-email" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Client Email</label>
+                <Input id="proposal-client-email" value={form.clientEmail} onChange={e => setForm(p => ({...p, clientEmail: e.target.value}))} placeholder="jane@example.com" type="email" className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
               </div>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Proposal Title *</label>
-              <Input value={form.title} onChange={e => setForm(p => ({...p, title: e.target.value}))} placeholder="e.g. Brand Strategy Package — Q3 2025" className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
+              <label htmlFor="proposal-title" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Proposal Title *</label>
+              <Input id="proposal-title" value={form.title} onChange={e => setForm(p => ({...p, title: e.target.value}))} placeholder="e.g. Brand Strategy Package — Q3 2025" className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Scope of Work</label>
-              <Textarea value={form.scope} onChange={e => setForm(p => ({...p, scope: e.target.value}))} placeholder="Describe what's included, deliverables, timeline..." rows={4} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)] resize-none" />
+              <label htmlFor="proposal-scope" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Scope of Work</label>
+              <Textarea id="proposal-scope" value={form.scope} onChange={e => setForm(p => ({...p, scope: e.target.value}))} placeholder="Describe what's included, deliverables, timeline..." rows={4} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)] resize-none" />
             </div>
 
             {/* Line Items */}
@@ -467,7 +474,7 @@ export default function Proposals() {
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Line Items</label>
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setForm(p => ({...p, lineItems: [...p.lineItems, newLineItem()]}))} className="text-xs text-[#2a3e63] hover:text-[#7290B8] flex items-center gap-1 transition-colors">
+                  <button type="button" onClick={() => setForm(p => ({...p, lineItems: [...p.lineItems, newLineItem()]}))} className="text-xs text-[#2a3e63] hover:text-[#7290B8] flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] rounded">
                     <Plus className="w-3 h-3" /> Add Line
                   </button>
                   <button type="button" onClick={() => priceBookAllowed === false ? toast.info(featureLockToast("priceBook")) : setPriceBookOpen(true)} title={priceBookAllowed === false ? "Price book is a Pro-plan feature" : "Insert from your price book"} className={`text-xs flex items-center gap-1 transition-colors ${priceBookAllowed === false ? "text-[#9A9A9A]" : "text-[#2a3e63] hover:text-[#7290B8]"}`}>
@@ -493,7 +500,7 @@ export default function Proposals() {
                     <div className="col-span-1 text-right text-sm font-semibold text-[color-mix(in oklab, var(--foreground) 70%, transparent)]">${li.total.toFixed(0)}</div>
                     <div className="col-span-1 flex justify-end">
                       {form.lineItems.length > 1 && (
-                        <button onClick={() => setForm(p => ({...p, lineItems: p.lineItems.filter(l => l.id !== li.id)}))} aria-label={`Remove line item ${idx + 1}: ${li.name || "unnamed"}`} className="p-1 rounded hover:bg-[rgba(255,80,80,0.12)] text-[color-mix(in oklab, var(--foreground) 30%, transparent)] hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => setForm(p => ({...p, lineItems: p.lineItems.filter(l => l.id !== li.id)}))} aria-label={`Remove line item ${idx + 1}: ${li.name || "unnamed"}`} className="p-1 rounded hover:bg-[rgba(255,80,80,0.12)] text-[color-mix(in oklab, var(--foreground) 30%, transparent)] hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                       )}
                     </div>
                   </div>
@@ -546,22 +553,22 @@ export default function Proposals() {
               </div>}
             </section>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Valid Until</label>
-                <Input type="date" value={form.validUntil} onChange={e => setForm(p => ({...p, validUntil: e.target.value}))} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
+                <label htmlFor="proposal-valid-until" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Valid Until</label>
+                <Input id="proposal-valid-until" type="date" value={form.validUntil} onChange={e => setForm(p => ({...p, validUntil: e.target.value}))} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
                 <p className="mt-1 text-[11px] leading-4 text-[color-mix(in oklab, var(--foreground) 45%, transparent)]">Optional. When set, the secure proposal link is available through the end of this UTC date.</p>
               </div>
               <div>
-                <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Currency</label>
-                <select value={form.currency} onChange={e => setForm(p => ({...p, currency: e.target.value}))} className="w-full bg-[rgba(255,255,255,0.05)] border border-[color-mix(in oklab, var(--foreground) 12%, transparent)] rounded-md px-3 py-2 text-sm text-[color-mix(in oklab, var(--foreground) 90%, transparent)]">
+                <label htmlFor="proposal-currency" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Currency</label>
+                <select id="proposal-currency" value={form.currency} onChange={e => setForm(p => ({...p, currency: e.target.value}))} className="w-full bg-[rgba(255,255,255,0.05)] border border-[color-mix(in oklab, var(--foreground) 12%, transparent)] rounded-md px-3 py-2 text-sm text-[color-mix(in oklab, var(--foreground) 90%, transparent)]">
                   {["USD","EUR","GBP","CAD","AUD"].map(c => <option key={c} value={c} className="bg-white">{c}</option>)}
                 </select>
               </div>
             </div>
             <div>
-              <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Notes / Payment Terms</label>
-              <Textarea value={form.notes} onChange={e => setForm(p => ({...p, notes: e.target.value}))} placeholder="Payment terms, additional notes..." rows={2} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)] resize-none" />
+              <label htmlFor="proposal-notes" className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 block">Notes / Payment Terms</label>
+              <Textarea id="proposal-notes" value={form.notes} onChange={e => setForm(p => ({...p, notes: e.target.value}))} placeholder="Payment terms, additional notes..." rows={2} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)] resize-none" />
             </div>
           </div>
           <DialogFooter>

@@ -256,9 +256,9 @@ export default function ClientPortal() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center" role="status">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-[#D4922A] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-10 h-10 border-4 border-[#D4922A] border-t-transparent rounded-full animate-spin mx-auto mb-4" aria-hidden="true" />
           <p className="text-gray-600 text-sm">Loading your portal...</p>
         </div>
       </div>
@@ -292,6 +292,7 @@ export default function ClientPortal() {
   const unpaidInvoices = invoices.filter(inv => inv.status === "sent" || inv.status === "overdue");
   const totalOutstanding = unpaidInvoices.reduce((sum, inv) => sum + parseFloat(String(inv.amount)), 0);
   const nextStep = getClientNextStep({ unpaidInvoices, bookings, jobs: jobData?.jobs ?? [] });
+  const nextStepHref = nextStep.action === "Review invoice" ? "#portal-invoices" : nextStep.action.includes("progress") ? ((jobData?.jobs.length ?? 0) > 0 ? "#portal-jobs" : null) : nextStep.action === "View appointment" ? "#portal-bookings" : null;
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] fade-in-up">
@@ -326,7 +327,7 @@ export default function ClientPortal() {
               <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${nextStep.tone === "urgent" ? "bg-rose-100 text-rose-700" : nextStep.tone === "attention" ? "bg-amber-100 text-amber-700" : nextStep.tone === "progress" ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"}`}><ClipboardCheck className="h-4 w-4" /></div>
               <div><h2 id="portal-next-step" className="text-sm font-bold text-gray-900">{nextStep.title}</h2><p className="mt-1 text-sm leading-relaxed text-gray-700">{nextStep.detail}</p></div>
             </div>
-            <ArrowRight className="hidden h-5 w-5 shrink-0 text-gray-500 sm:block" aria-hidden="true" />
+            {nextStepHref ? <a href={nextStepHref} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#D4922A]/40 bg-white px-3 py-2 text-xs font-bold text-[#8A5E10] transition-colors hover:bg-[#fff8ea] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">{nextStep.action}<ArrowRight className="h-4 w-4" aria-hidden="true" /></a> : <ArrowRight className="hidden h-5 w-5 shrink-0 text-gray-500 sm:block" aria-hidden="true" />}
           </div>
         </section>
 
@@ -386,10 +387,10 @@ export default function ClientPortal() {
         </div>
 
         {/* Invoices */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <section id="portal-invoices" aria-labelledby="portal-invoices-heading" className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
             <FileText className="w-4 h-4 text-amber-ink" />
-            <h2 className="font-semibold text-gray-900">Invoices</h2>
+            <h2 id="portal-invoices-heading" className="font-semibold text-gray-900">Invoices</h2>
             <span className="ml-auto text-xs text-gray-600">{invoices.length} total</span>
           </div>
           {invoices.length === 0 ? (
@@ -397,7 +398,7 @@ export default function ClientPortal() {
           ) : (
             <div className="divide-y divide-gray-100">
               {invoices.map((inv) => (
-                <div key={inv.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                <div key={inv.id} className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="font-medium text-gray-900 text-sm">{inv.invoiceNumber}</span>
@@ -410,10 +411,11 @@ export default function ClientPortal() {
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
                     <span className="font-bold text-gray-900">${parseFloat(String(inv.amount)).toFixed(2)}</span>
                     {(inv.status === "sent" || inv.status === "overdue") && (
                       <button
+                        type="button"
                         onClick={() => {
                           setPayingId(inv.id);
                           payInvoice.mutate({
@@ -423,10 +425,12 @@ export default function ClientPortal() {
                           });
                         }}
                         disabled={payInvoice.isPending && payingId === inv.id}
-                        className="flex items-center gap-1.5 bg-[#D4922A] hover:bg-[#d4911c] text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60"
+                        aria-busy={payInvoice.isPending && payingId === inv.id}
+                        aria-label={`Pay invoice ${inv.invoiceNumber}`}
+                        className="flex min-h-9 items-center gap-1.5 bg-[#D4922A] hover:bg-[#d4911c] text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                       >
-                        <CreditCard className="w-3 h-3" />
-                        {payInvoice.isPending && payingId === inv.id ? "..." : "Pay Now"}
+                        <CreditCard className="w-3 h-3" aria-hidden="true" />
+                        {payInvoice.isPending && payingId === inv.id ? "Opening checkout…" : "Pay Now"}
                       </button>
                     )}
                     {inv.status === "paid" && (
@@ -440,13 +444,13 @@ export default function ClientPortal() {
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Bookings */}
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <section id="portal-bookings" aria-labelledby="portal-bookings-heading" className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-amber-ink" />
-            <h2 className="font-semibold text-gray-900">Appointments</h2>
+            <h2 id="portal-bookings-heading" className="font-semibold text-gray-900">Appointments</h2>
             <span className="ml-auto text-xs text-gray-600">{bookings.length} total</span>
           </div>
           {bookings.length === 0 ? (
@@ -455,7 +459,7 @@ export default function ClientPortal() {
             <div className="divide-y divide-gray-100">
               {bookings.map((b) => (
                 <div key={b.id} className="px-6 py-4">
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className="font-medium text-gray-900 text-sm">{b.service || "Appointment"}</span>
@@ -472,15 +476,17 @@ export default function ClientPortal() {
                     {b.status === "scheduled" && (
                       <button
                         type="button"
+                        aria-expanded={manageBookingId === b.id}
+                        aria-controls={`manage-booking-${b.id}`}
                         onClick={() => { setManageBookingId(b.id); void refetchBookingAvailability(); }}
-                        className="shrink-0 rounded-lg border border-[#D4922A]/35 px-3 py-1.5 text-xs font-semibold text-[#8A5E10] transition-colors hover:bg-[#fff8ea] focus:outline-none focus:ring-2 focus:ring-[#D4922A] focus:ring-offset-2"
+                        className="min-h-9 shrink-0 self-start rounded-lg border border-[#D4922A]/35 px-3 py-1.5 text-xs font-semibold text-[#8A5E10] transition-colors hover:bg-[#fff8ea] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                       >
                         Manage
                       </button>
                     )}
                   </div>
                   {manageBookingId === b.id && (
-                    <div className="mt-4 rounded-xl border border-[#D4922A]/25 bg-[#fffaf0] p-4" role="region" aria-label="Manage appointment">
+                    <div id={`manage-booking-${b.id}`} className="mt-4 rounded-xl border border-[#D4922A]/25 bg-[#fffaf0] p-4" role="region" aria-label="Manage appointment">
                       <div className="flex items-start justify-between gap-3">
                         <div><p className="text-sm font-semibold text-gray-900">Manage your appointment</p><p className="mt-0.5 text-xs text-gray-600">Choose another available time or cancel this appointment.</p></div>
                         <button type="button" onClick={() => setManageBookingId(null)} className="rounded p-1 text-gray-500 hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#D4922A]" aria-label="Close appointment management"> <X className="h-4 w-4" /> </button>
@@ -510,7 +516,7 @@ export default function ClientPortal() {
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         {(portalDocuments?.documents.length ?? 0) > 0 && (
           <section className="overflow-hidden rounded-xl border border-sky-100 bg-white" aria-labelledby="shared-documents-heading">
@@ -522,7 +528,7 @@ export default function ClientPortal() {
 
         {/* Job Progress Center */}
         {(jobData?.jobs.length ?? 0) > 0 && (
-          <section className="bg-white rounded-xl border border-gray-200 overflow-hidden" aria-labelledby="job-progress-heading">
+          <section id="portal-jobs" className="bg-white rounded-xl border border-gray-200 overflow-hidden" aria-labelledby="job-progress-heading">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
               <BriefcaseBusiness className="w-4 h-4 text-amber-ink" />
               <div>
@@ -611,7 +617,8 @@ export default function ClientPortal() {
                   type="button"
                   onClick={() => portalPhotoInputRef.current?.click()}
                   disabled={portalPhotoUploading}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4922A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#8A5E10] disabled:cursor-not-allowed disabled:opacity-60"
+                  aria-busy={portalPhotoUploading}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#D4922A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#8A5E10] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 >
                   {portalPhotoUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                   {portalPhotoUploading ? "Uploading" : "Share a photo"}
@@ -619,14 +626,18 @@ export default function ClientPortal() {
               </div>
 
               {/* Tabs */}
-              <div className="flex border-b border-gray-100">
+              <div className="flex border-b border-gray-100" role="tablist" aria-label="Job photo categories">
                 {tabs.map(tab => {
                   const count = allPhotos.filter(p => p.photoType === tab.key).length;
                   return (
                     <button
                       key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={photoTab === tab.key}
+                      aria-controls="portal-photo-panel"
                       onClick={() => setPhotoTab(tab.key)}
-                      className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-medium transition-colors relative ${
+                      className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-3 text-xs font-medium transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A] ${
                         photoTab === tab.key
                           ? "text-amber-ink border-b-2 border-[#D4922A] -mb-px"
                           : "text-gray-500 hover:text-gray-700"
@@ -645,7 +656,7 @@ export default function ClientPortal() {
               </div>
 
               {/* Grid */}
-              <div className="p-4">
+              <div id="portal-photo-panel" role="tabpanel" className="p-4">
                 {tabPhotos.length === 0 ? (
                   <div className="py-10 flex flex-col items-center gap-2 text-gray-500">
                     <ImageOff className="w-8 h-8" />
@@ -686,20 +697,25 @@ export default function ClientPortal() {
               {/* Lightbox */}
               {lightboxIndex !== null && lightboxPhotos.length > 0 && (
                 <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Photo viewer"
                   className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
                   onClick={() => setLightboxIndex(null)}
                 >
                   <button
+                    type="button"
                     aria-label="Close photo viewer"
-                    className="absolute top-4 right-4 text-white/80 hover:text-white"
+                    className="absolute top-4 right-4 rounded-full p-1 text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     onClick={() => setLightboxIndex(null)}
                   >
                     <X className="w-7 h-7" />
                   </button>
                   {lightboxIndex > 0 && (
                     <button
+                      type="button"
                       aria-label="Previous photo"
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-white/80 hover:text-white"
+                      className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       onClick={(e) => { e.stopPropagation(); setLightboxIndex(i => (i ?? 1) - 1); }}
                     >
                       <ChevronLeft className="w-9 h-9" />
@@ -707,8 +723,9 @@ export default function ClientPortal() {
                   )}
                   {lightboxIndex < lightboxPhotos.length - 1 && (
                     <button
+                      type="button"
                       aria-label="Next photo"
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-white/80 hover:text-white"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       onClick={(e) => { e.stopPropagation(); setLightboxIndex(i => (i ?? 0) + 1); }}
                     >
                       <ChevronRight className="w-9 h-9" />
@@ -785,9 +802,11 @@ export default function ClientPortal() {
               <button
                 type="submit"
                 disabled={!messageDraft.trim() || sendPortalMessage.isPending}
-                className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#D4922A] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#8A5E10] disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Send message"
+                aria-busy={sendPortalMessage.isPending}
+                className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#D4922A] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#8A5E10] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
               >
-                {sendPortalMessage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {sendPortalMessage.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
                 <span className="hidden sm:inline">Send</span>
               </button>
             </div>

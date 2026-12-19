@@ -87,18 +87,25 @@ import { useIdlePanelPrefetch } from "./dashboard/panelPrefetch";
 
 const IDLE_PREFETCH_PANELS: ActivePanel[] = ["jobs", "billing", "field", "insights", "deals", "dispatch", "team", "inventory"];
 
+// Panels accepted by ?panel= deep links: live panels plus legacy aliases that redirect.
+const DEEP_LINK_PANELS: ActivePanel[] = ["overview","clients","scheduling","jobs","team","dispatch","integrations","webhooks","billing","outreach","deals","insights","settings","ai","photos","inventory","reports","import","subs","agency","executive","launch","field",
+  "invoices","followups","analytics","pulse","contracts","time","inbox","testimonials","services","expenses","proposals","automations"];
+
+function readPanelFromLocation(): ActivePanel {
+  if (typeof window === "undefined") return "overview";
+  const param = new URLSearchParams(window.location.search).get("panel");
+  return param && (DEEP_LINK_PANELS as string[]).includes(param) ? (param as ActivePanel) : "overview";
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export default function Dashboard() {
   // Read ?panel= from URL on first render for deep-linking (e.g. /dashboard?panel=invoices)
-  const [active, setActive] = useState<ActivePanel>(() => {
-    if (typeof window !== "undefined") {
-      const param = new URLSearchParams(window.location.search).get("panel");
-      const valid: ActivePanel[] = ["overview","clients","scheduling","jobs","team","dispatch","integrations","webhooks","billing","outreach","deals","insights","settings","ai","photos","inventory","reports","import","subs","agency",
-        // Legacy sub-panel deep links — will auto-redirect to parent
-        "invoices","followups","analytics","pulse","contracts","time","inbox","testimonials","services","expenses","proposals","automations"];
-      if (param && valid.includes(param as ActivePanel)) return param as ActivePanel;
-    }
-    return "overview";
-  });
+  const [active, setActive] = useState<ActivePanel>(readPanelFromLocation);
+  const activeRef = useRef<ActivePanel>(active);
+  const notifRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem("trueaxis_sidebar_collapsed") === "1"; } catch { return false; }
   });
@@ -128,24 +135,56 @@ export default function Dashboard() {
   const dismissNotifMutation = trpc.notifications.dismiss.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
   const unreadCount = unreadData?.count ?? 0;
 
-  // Scroll to top of main content when switching panels
-  const setActiveWithScroll = (panel: ActivePanel) => {
+  // Switch panels, keep ?panel= in sync, and let browser Back/Forward walk panel history.
+  const setActiveWithScroll = (panel: ActivePanel, historyMode: "push" | "replace" = "push") => {
+    const changed = activeRef.current !== panel;
+    activeRef.current = panel;
     setActive(panel);
-    // Keep ?panel= in sync so refresh keeps your place and links are shareable.
     try {
       const url = panel === "overview" ? "/dashboard" : `/dashboard?panel=${encodeURIComponent(panel)}`;
-      window.history.replaceState(null, "", url);
+      if (changed && historyMode === "push") window.history.pushState({ panel }, "", url);
+      else window.history.replaceState({ panel }, "", url);
     } catch { /* history is unavailable (e.g. sandboxed iframe) — panel still switches */ }
-    // AI panel is now embedded — no need to show floating widget when navigating there
+    // AI panel is now embedded — no need to show floating widget when navigating there.
+    // Respect reduced-motion preferences: jump instead of animating the scroll.
+    const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
     requestAnimationFrame(() => {
-      mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      mainRef.current?.scrollTo({ top: 0, behavior });
     });
   };
 
+  // Browser Back/Forward between panels: follow the URL without adding history entries.
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readPanelFromLocation();
+      activeRef.current = next;
+      setActive(next);
+      requestAnimationFrame(() => {
+        mainRef.current?.scrollTo({ top: 0, behavior: "auto" });
+      });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Close the notifications popover on Escape or a click outside it.
+  useEffect(() => {
+    if (!showNotifications) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowNotifications(false); };
+    const onPointer = (e: PointerEvent) => { if (notifRef.current && !notifRef.current.contains(e.target as Node)) setShowNotifications(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [showNotifications]);
+
   // Preserve legacy deep links without scheduling a state update during render.
+  // Replace history so Back never returns to the alias and redirects again.
   useEffect(() => {
     const targetPanel = LEGACY_PANEL_REDIRECTS[active];
-    if (targetPanel) setActiveWithScroll(targetPanel);
+    if (targetPanel) setActiveWithScroll(targetPanel, "replace");
   // setActiveWithScroll intentionally performs a scroll after the state transition.
    
   }, [active]);
@@ -204,6 +243,8 @@ export default function Dashboard() {
         setGlobalSearchOpen(v => !v);
         return;
       }
+      // Never steal plain keys or Alt+digits while the owner is typing in a field.
+      if (inInput) return;
       // Alt+1..9 — panel navigation
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const idx = parseInt(e.key, 10) - 1;
@@ -440,15 +481,19 @@ export default function Dashboard() {
         style={{ minHeight: 0 } as React.CSSProperties}
         tabIndex={-1}
       >
+        {/* Announce the active panel to screen readers when it changes */}
+        <div aria-live="polite" className="sr-only">{panelTitles[active]}</div>
         {/* Header */}
         <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[var(--border)] px-4 md:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {/* Mobile logo + panel title */}
             <div className="flex items-center gap-2 md:hidden">
               <button
+                type="button"
                 onClick={() => setActiveWithScroll("overview")}
                 aria-label="Go to Overview"
                 title="Overview"
+                className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 style={{ background: "none", border: "none", minHeight: "auto", minWidth: "auto", padding: 0 }}
               >
                 <img
@@ -470,8 +515,9 @@ export default function Dashboard() {
           <div className="flex items-center gap-2">
             {/* Home button */}
             <button
+              type="button"
               onClick={() => navigate("/")}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] transition-all"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
               aria-label="Home"
               title="Homepage"
             >
@@ -480,9 +526,12 @@ export default function Dashboard() {
             </button>
             {/* Global Search Trigger — Cmd+K */}
             <button
+              type="button"
               onClick={() => setGlobalSearchOpen(true)}
-              className="hidden md:flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-white hover:bg-[var(--background)] hover:border-[var(--border-strong)] transition-all group"
+              className="hidden md:flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-white hover:bg-[var(--background)] hover:border-[var(--border-strong)] transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
               title="Search (Cmd+K)"
+              aria-label="Search everything (Ctrl or Cmd + K)"
+              aria-keyshortcuts="Control+K Meta+K"
             >
               <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] transition-colors" aria-hidden="true" />
               <span className="text-sm text-[var(--muted-foreground)] group-hover:text-[var(--foreground)] transition-colors w-32 text-left">Search everything…</span>
@@ -492,9 +541,10 @@ export default function Dashboard() {
             </button>
             {/* Mobile search icon */}
             <button
+              type="button"
               onClick={() => setGlobalSearchOpen(true)}
-              className="md:hidden p-2 rounded-xl hover:bg-[var(--muted)] transition-colors"
-              aria-label="Search (Cmd+K)"
+              className="md:hidden p-2 rounded-xl hover:bg-[var(--muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+              aria-label="Search everything"
             >
               <Search className="w-4 h-4 text-[var(--muted-foreground)]" />
             </button>
@@ -502,12 +552,14 @@ export default function Dashboard() {
             {/* Health Monitor */}
             <HealthMonitor />
             {/* Notifications */}
-            <div className="relative">
+            <div className="relative" ref={notifRef}>
               <button
+                type="button"
                 onClick={() => { setShowNotifications(!showNotifications); if (!showNotifications && unreadCount > 0) markAllReadMutation.mutate(); }}
-                className="relative p-2 rounded-xl hover:bg-[var(--muted)] transition-colors"
+                className="relative p-2 rounded-xl hover:bg-[var(--muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
                 aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
                 aria-expanded={showNotifications}
+                aria-controls="notifications-menu"
               >
                 <Bell className="w-4 h-4 text-[var(--muted-foreground)]" />
                 {unreadCount > 0 && (
@@ -515,7 +567,7 @@ export default function Dashboard() {
                 )}
               </button>
               {showNotifications && (
-                <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-2xl border border-[var(--border)] z-50 overflow-hidden">
+                <div id="notifications-menu" className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-2xl border border-[var(--border)] z-50 overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
                     <p className="text-sm font-bold text-[var(--foreground)]">Notifications</p>
                     {(notifList?.length ?? 0) > 0 && (

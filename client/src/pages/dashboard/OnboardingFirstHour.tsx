@@ -17,13 +17,15 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
   const { data, isLoading, isFetching } = trpc.settings.firstHourProgress.useQuery(undefined, { retry: 1, refetchOnMount: "always" });
   const [userDismissed, setUserDismissed] = useState(true); // assume hidden until localStorage is read
 
-  // Read dismissal in an effect, not render, to avoid SSR/localStorage ordering hazards.
+  // Dismissal is per browser visit: sessionStorage clears when the tab closes, so
+  // the checklist really does reappear on the owner's next visit until complete.
+  // Read it in an effect, not render, to avoid SSR/storage ordering hazards.
   useEffect(() => {
-    try { setUserDismissed(localStorage.getItem(DISMISS_KEY) === "1"); } catch { setUserDismissed(false); }
+    try { setUserDismissed(sessionStorage.getItem(DISMISS_KEY) === "1"); } catch { setUserDismissed(false); }
   }, []);
 
   const hideForSession = () => {
-    try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode: still dismiss for this visit */ }
+    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode: still dismiss for this visit */ }
     setUserDismissed(true);
   };
 
@@ -49,7 +51,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
           </div>
           <div className="flex items-center gap-2">
             {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-ink" aria-label="Updating progress" />}
-            <button onClick={hideForSession} className="tap-target rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[#F0EEE9]" aria-label="Hide the first-hour checklist (reappears on your next visit until complete)"> <X className="h-5 w-5" /> </button>
+            <button type="button" onClick={hideForSession} className="tap-target rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A]" aria-label="Hide the first-hour checklist (reappears on your next visit until complete)"> <X className="h-5 w-5" aria-hidden="true" /> </button>
           </div>
         </div>
 
@@ -72,8 +74,9 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
               </div>
               {!step.done && (
                 <button
+                  type="button"
                   onClick={() => setActivePanel(step.panel as ActivePanel)}
-                  className="shrink-0 rounded-lg border border-[#D4922A]/40 px-3 py-1.5 text-xs font-bold text-[#8a5e10] hover:bg-[#D4922A]/10"
+                  className="shrink-0 rounded-lg border border-[#D4922A]/40 px-3 py-2 text-xs font-bold text-[#8a5e10] hover:bg-[#D4922A]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A]"
                 >
                   Do it <span aria-hidden="true">→</span><span className="sr-only">{step.label}</span>
                 </button>

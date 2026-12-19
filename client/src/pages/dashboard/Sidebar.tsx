@@ -27,8 +27,9 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
       {/* Logo — click navigates to dashboard */}
       <div className="flex items-center justify-center px-3 py-4 border-b border-[#243A5E]">
         <button
+          type="button"
           onClick={() => navigate("/dashboard")}
-          className="flex items-center justify-center"
+          className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1B2D4F]"
           aria-label="Go to dashboard"
           title="Dashboard"
           style={{ background: "none", border: "none", minHeight: "auto", minWidth: "auto", padding: 0 }}
@@ -63,12 +64,15 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
             <div className="space-y-0.5">
               {group.items.map((item) => (
                 <button
+                  type="button"
                   key={item.panel}
                   onClick={() => setActive(item.panel)}
                   onMouseEnter={() => prefetchPanel(item.panel)}
                   onFocus={() => prefetchPanel(item.panel)}
                   aria-current={active === item.panel ? "page" : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all relative ${
+                  aria-label={item.label}
+                  title={collapsed ? item.label : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset ${
                     active === item.panel
                       ? "bg-[#D4922A]/20 text-white border-l-2 border-[#D4922A] pl-[10px] font-semibold"
                       : "text-white/65 hover:bg-white/10 hover:text-white border-l-2 border-transparent pl-[10px]"
@@ -91,8 +95,8 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
       <div className="p-3 border-t border-[#243A5E] space-y-1">
 
         {(user as { isOwner?: boolean } | null)?.isOwner && (
-          <button onClick={() => navigate("/admin")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/65 hover:bg-white/10 hover:text-white transition-all" aria-label="Admin panel">
-            <Star className="w-4 h-4 flex-shrink-0" />
+          <button type="button" onClick={() => navigate("/admin")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/65 hover:bg-white/10 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset" aria-label="Admin panel" title={collapsed ? "Admin Panel" : undefined}>
+            <Star className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
             {!collapsed && <span>Admin Panel</span>}
           </button>
         )}
@@ -102,7 +106,7 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
             <p className="text-[9px] font-bold uppercase tracking-widest text-white/40 mb-1.5">Shortcuts</p>
             <div className="space-y-1">
               {[
-                { keys: ["⌘", "K"], label: "Search" },
+                { keys: ["Ctrl/⌘", "K"], label: "Search" },
                 { keys: ["N"],       label: "Billing" },
                 { keys: ["C"],       label: "Clients" },
                 { keys: ["B"],       label: "Schedule" },
@@ -129,8 +133,9 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
         </div>
         {/* Collapse / Expand toggle */}
         <button
+          type="button"
           onClick={() => setCollapsed(v => !v)}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/50 hover:bg-white/10 hover:text-white transition-all"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/50 hover:bg-white/10 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand" : "Collapse"}
         >

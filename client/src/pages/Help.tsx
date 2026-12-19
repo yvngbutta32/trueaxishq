@@ -1,8 +1,8 @@
 import { TRUEAXIS_LOGO_URL } from "@shared/const";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { ArrowLeft, Zap, Search, ChevronDown, ChevronRight, Mail, MessageCircle, BookOpen, Zap as ZapIcon } from "lucide-react";
+import { ArrowLeft, Search, ChevronDown, ChevronRight, Mail, MessageCircle, BookOpen, Zap as ZapIcon, X } from "lucide-react";
 
 const categories = [
   {
@@ -112,14 +112,15 @@ const categories = [
 function ArticleAccordion({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border border-[var(--border)] rounded-xl overflow-hidden">
+    <div className="border border-[var(--border)] rounded-xl overflow-hidden bg-white">
       <button
+        type="button"
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] focus:ring-inset"
+        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-white/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset min-h-11"
         aria-expanded={open}
       >
         <span className="text-sm font-medium text-[var(--foreground)]">{q}</span>
-        <ChevronDown className={`w-4 h-4 text-[var(--muted-foreground)] flex-shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`w-4 h-4 text-[var(--muted-foreground)] flex-shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {open && (
         <div className="px-5 pb-5 text-sm text-[var(--foreground-soft)] leading-relaxed border-t border-[var(--border)] pt-4">
@@ -135,65 +136,99 @@ export default function Help() {
   const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => { document.title = "Help Center — TrueAxis HQ"; }, []);
 
-  const filtered = categories.map(cat => ({
+  // Press "/" anywhere to jump to search; Escape clears it.
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (event.key === "/" && !typing) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filtered = useMemo(() => categories.map(cat => ({
     ...cat,
     articles: cat.articles.filter(
-      a => !search || a.q.toLowerCase().includes(search.toLowerCase()) || a.a.toLowerCase().includes(search.toLowerCase())
+      a => !normalizedSearch || a.q.toLowerCase().includes(normalizedSearch) || a.a.toLowerCase().includes(normalizedSearch)
     ),
-  })).filter(cat => cat.articles.length > 0);
+  })).filter(cat => cat.articles.length > 0), [normalizedSearch]);
+
+  const visibleCategories = filtered.filter(cat => !activeCategory || cat.title === activeCategory);
+  const visibleCount = filtered.reduce((sum, cat) => sum + cat.articles.length, 0);
+  const totalArticles = categories.reduce((sum, cat) => sum + cat.articles.length, 0);
 
   return (
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
-      <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
-        <button onClick={() => navigate("/")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
-          <ArrowLeft className="w-4 h-4" />
+      <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between" aria-label="Help page navigation">
+        <button type="button" onClick={() => navigate("/")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] rounded px-2 py-1 min-h-11">
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
-        <div className="flex items-center">
-          <img
-            src={TRUEAXIS_LOGO_URL}
-            alt="TrueAxis HQ"
-            className="h-8 w-auto object-contain"
-          />
-        </div>
+        <img
+          src={TRUEAXIS_LOGO_URL}
+          alt="TrueAxis HQ"
+          className="h-8 w-auto object-contain"
+        />
       </nav>
 
       {/* Hero */}
-      <section className="py-10 sm:py-14 px-4 text-center" style={{ background: "linear-gradient(135deg, #1B2D4F 0%, #0D1117 100%)" }}>
-        <h1 className="text-4xl sm:text-5xl font-extrabold mb-4 text-white">Help Center</h1>
-        <p className="text-white/70 mb-8 max-w-lg mx-auto">Find answers to common questions, or send a message through the in-app contact form.</p>
+      <section className="py-10 sm:py-14 px-4 text-center" style={{ background: "linear-gradient(135deg, #1B2D4F 0%, #0D1117 100%)" }} aria-labelledby="help-heading">
+        <h1 id="help-heading" className="text-4xl sm:text-5xl font-extrabold mb-4 text-white">Help Center</h1>
+        <p className="text-white/80 mb-8 max-w-lg mx-auto">Find answers to common questions, or send a message through the in-app contact form.</p>
         <div className="relative max-w-lg mx-auto">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" aria-hidden="true" />
           <input
+            ref={searchRef}
             type="search"
             value={search}
             onChange={e => setSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === "Escape" && search) { e.preventDefault(); setSearch(""); } }}
             placeholder="Search for answers..."
             aria-label="Search Help Center articles"
+            aria-describedby="help-search-hint"
             autoComplete="off"
-            className="w-full pl-10 pr-4 py-3.5 bg-white border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[#9B9B9B] text-sm focus:outline-none focus:ring-2 focus:ring-[#D4922A] transition-colors"
+            className="w-full pl-10 pr-12 py-3.5 bg-white border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[#767676] text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] transition-colors"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => { setSearch(""); searchRef.current?.focus(); }}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[#F2F0EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
+        <p id="help-search-hint" className="sr-only">Press slash to focus search. Press Escape to clear it.</p>
       </section>
 
       {/* Category pills */}
-      {!search && (
-        <div className="px-4 py-4 flex flex-wrap gap-2 justify-center border-b border-[var(--border)]">
+      {!normalizedSearch && (
+        <div className="px-4 py-4 flex flex-wrap gap-2 justify-center border-b border-[var(--border)]" role="group" aria-label="Filter articles by topic">
           <button
+            type="button"
             onClick={() => setActiveCategory(null)}
             aria-pressed={!activeCategory}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] ${!activeCategory ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${!activeCategory ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
           >
             All Topics
           </button>
           {categories.map(cat => (
             <button
+              type="button"
               key={cat.title}
               onClick={() => setActiveCategory(activeCategory === cat.title ? null : cat.title)}
               aria-pressed={activeCategory === cat.title}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] ${activeCategory === cat.title ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${activeCategory === cat.title ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
             >
               {cat.title}
             </button>
@@ -202,26 +237,41 @@ export default function Help() {
       )}
 
       {/* Articles */}
-      <div className="max-w-3xl mx-auto px-4 py-8 space-y-10">
-        {filtered
-          .filter(cat => !activeCategory || cat.title === activeCategory)
-          .map(cat => (
-            <section key={cat.title}>
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center">
-                  <cat.icon className="w-4 h-4 text-amber-ink" />
-                </div>
-                <h2 className="text-lg font-bold">{cat.title}</h2>
-              </div>
-              <div className="space-y-2">
-                {cat.articles.map(a => <ArticleAccordion key={a.q} {...a} />)}
-              </div>
-            </section>
-          ))}
+      <main className="max-w-3xl mx-auto px-4 py-8 space-y-10">
+        <p role="status" aria-live="polite" className="sr-only">
+          {normalizedSearch
+            ? `${visibleCount} of ${totalArticles} articles match your search.`
+            : activeCategory
+              ? `Showing ${visibleCount} articles in ${activeCategory}.`
+              : `${totalArticles} articles available.`}
+        </p>
 
-        {filtered.length === 0 && (
-          <div className="text-center py-16">
-            <p className="text-gray-500 text-sm">No results found for "{search}". Try a different search term.</p>
+        {visibleCategories.map(cat => (
+          <section key={cat.title} aria-labelledby={`help-cat-${cat.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}>
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-9 h-9 rounded-xl bg-[#D4922A]/15 flex items-center justify-center">
+                <cat.icon className="w-4 h-4 text-amber-ink" aria-hidden="true" />
+              </div>
+              <h2 id={`help-cat-${cat.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`} className="text-lg font-bold">{cat.title}</h2>
+            </div>
+            <div className="space-y-2">
+              {cat.articles.map(a => <ArticleAccordion key={a.q} {...a} />)}
+            </div>
+          </section>
+        ))}
+
+        {visibleCategories.length === 0 && (
+          <div className="text-center py-16 bg-white border border-[var(--border)] rounded-xl px-6">
+            <p className="text-[var(--foreground-soft)] text-sm">
+              {normalizedSearch ? <>No results found for &quot;{search.trim()}&quot;. Try a different search term.</> : "No articles in this topic yet."}
+            </p>
+            <button
+              type="button"
+              onClick={() => { setSearch(""); setActiveCategory(null); searchRef.current?.focus(); }}
+              className="mt-4 inline-flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 min-h-11"
+            >
+              Show all articles
+            </button>
           </div>
         )}
 
@@ -233,22 +283,23 @@ export default function Help() {
             <button
               type="button"
               onClick={() => navigate("/contact")}
-              className="flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] focus:ring-offset-2 focus:ring-offset-[#F2F0EC] min-h-[48px]"
+              className="flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-white min-h-[48px]"
             >
-              <Mail className="w-4 h-4" />
+              <Mail className="w-4 h-4" aria-hidden="true" />
               Open Contact Form
             </button>
             <button
+              type="button"
               onClick={() => navigate(isAuthenticated ? "/dashboard" : "/login")}
-              className="flex items-center justify-center gap-2 bg-[var(--muted)] hover:bg-[#E5E3DF] text-[var(--foreground)] px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#D4922A] min-h-[48px]"
+              className="flex items-center justify-center gap-2 bg-[var(--muted)] hover:bg-[#E5E3DF] text-[var(--foreground)] px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-[48px]"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
               {isAuthenticated ? "Open Dashboard" : "Sign In"}
             </button>
           </div>
           <p className="text-xs text-gray-600 mt-4">Messages are saved in TrueAxis HQ for review.</p>
         </section>
-      </div>
+      </main>
 
       <footer className="border-t border-[var(--border)] py-8 px-4 text-center text-xs text-[var(--muted-foreground)]">
         <p>© {new Date().getFullYear()} TrueAxis HQ. All rights reserved.</p>

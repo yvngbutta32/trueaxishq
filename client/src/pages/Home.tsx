@@ -281,6 +281,13 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 // ─── Nav ──────────────────────────────────────────────────────────────────────
+function scrollToId(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  const reduceMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+}
+
 function Nav({ onCTA }: { onCTA: () => void }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -302,11 +309,18 @@ function Nav({ onCTA }: { onCTA: () => void }) {
   const handleLink = (href: string) => {
     setMobileOpen(false);
     if (href.startsWith("#")) {
-      document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
+      scrollToId(href.slice(1));
     } else {
       navigate(href);
     }
   };
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
   return (
     <nav
@@ -324,8 +338,9 @@ function Nav({ onCTA }: { onCTA: () => void }) {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <button
+            type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
             aria-label="TrueAxis HQ — home"
             style={{ background: "none", border: "none", minHeight: "auto", minWidth: "auto" }}
           >
@@ -340,9 +355,10 @@ function Nav({ onCTA }: { onCTA: () => void }) {
           <div className="hidden md:flex items-center gap-6">
             {links.map(l => (
               <button
+                type="button"
                 key={l.label}
                 onClick={() => handleLink(l.href)}
-                className="animated-underline text-sm font-medium"
+                className="animated-underline text-sm font-medium rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 style={{ color: scrolled ? "rgba(255,255,255,0.80)" : "color-mix(in oklab, var(--foreground) 65%, transparent)", background: "none", border: "none", minHeight: "auto", minWidth: "auto", padding: "0.625rem 0.25rem" }}
               >
                 {l.label}
@@ -367,10 +383,12 @@ function Nav({ onCTA }: { onCTA: () => void }) {
 
           {/* Mobile toggle */}
           <button
-            className="md:hidden p-2 rounded"
+            type="button"
+            className="md:hidden p-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
             onClick={() => setMobileOpen(o => !o)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-menu"
             style={{ color: "var(--foreground)", background: "none", border: "none" }}
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -380,6 +398,7 @@ function Nav({ onCTA }: { onCTA: () => void }) {
 
       {/* Mobile menu — animated slide-down */}
       <div
+        id="mobile-nav-menu"
         style={{
           background: "rgba(247,246,243,0.98)",
           borderTop: mobileOpen ? "1px solid rgba(212,146,42,0.12)" : "none",
@@ -392,9 +411,10 @@ function Nav({ onCTA }: { onCTA: () => void }) {
         <div className="container py-4 flex flex-col gap-1">
           {links.map(l => (
             <button
+              type="button"
               key={l.label}
               onClick={() => handleLink(l.href)}
-              className="text-left py-3 px-2 text-sm font-medium rounded"
+              className="text-left py-3 px-2 text-sm font-medium rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset"
               style={{ color: "color-mix(in oklab, var(--foreground) 70%, transparent)", background: "none", border: "none", minHeight: "auto" }}
             >
               {l.label}
@@ -480,13 +500,14 @@ function Hero({ onCTA }: { onCTA: () => void }) {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3 mb-10">
-              <button onClick={onCTA} className="btn-amber">
+              <button type="button" onClick={onCTA} className="btn-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                 Build your workspace
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
-                onClick={() => document.querySelector("#how-it-works")?.scrollIntoView({ behavior: "smooth" })}
-                className="btn-ghost"
+                type="button"
+                onClick={() => scrollToId("how-it-works")}
+                className="btn-ghost focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
               >
                 See the workflow
               </button>
@@ -1238,17 +1259,20 @@ function FAQSection() {
           {HOME_FAQS.map((faq, i) => (
             <div key={i} className="rounded-xl border overflow-hidden" style={{ borderColor: open === i ? "rgba(212,146,42,0.4)" : "color-mix(in oklab, var(--border) 80%, transparent)", background: open === i ? "rgba(212,146,42,0.04)" : "var(--card)" }}>
               <button
-                className="w-full flex items-center justify-between px-5 py-4 text-left"
+                type="button"
+                className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset min-h-11"
                 onClick={() => setOpen(open === i ? null : i)}
                 aria-expanded={open === i}
+                aria-controls={`home-faq-panel-${i}`}
+                id={`home-faq-trigger-${i}`}
               >
                 <span className="text-sm font-semibold text-[var(--foreground)] pr-4">{faq.q}</span>
-                <span className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: open === i ? "#D4922A" : "color-mix(in oklab, var(--foreground) 10%, transparent)" }}>
+                <span className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: open === i ? "#D4922A" : "color-mix(in oklab, var(--foreground) 10%, transparent)" }} aria-hidden="true">
                   <span className="text-xs font-bold" style={{ color: open === i ? "#FFFFFF" : "var(--foreground)" }}>{open === i ? "−" : "+"}</span>
                 </span>
               </button>
               {open === i && (
-                <div className="px-5 pb-4">
+                <div id={`home-faq-panel-${i}`} role="region" aria-labelledby={`home-faq-trigger-${i}`} className="px-5 pb-4">
                   <p className="text-sm text-[var(--foreground-soft)] leading-relaxed">{faq.a}</p>
                 </div>
               )}
@@ -1270,7 +1294,7 @@ function Footer() {
     {
       title: "Product",
       links: [
-        { label: "Features", action: () => document.querySelector("#features")?.scrollIntoView({ behavior: "smooth" }) },
+        { label: "Features", action: () => scrollToId("features") },
         { label: "Pricing", action: () => navigate("/pricing") },
         { label: "Compare", action: () => navigate("/compare") },
         { label: "Sign In", action: () => navigate("/login") },
@@ -1300,7 +1324,7 @@ function Footer() {
   return (
     <footer style={{ background: "var(--background)", borderTop: "1px solid rgba(212,146,42,0.12)" }}>
       <div className="container pt-16 pb-10 page-bottom">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10 mb-12">
+        <nav aria-label="Footer" className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10 mb-12">
           {/* Brand */}
           <div>
             <div className="flex items-center mb-4">
@@ -1326,8 +1350,9 @@ function Footer() {
                 {sec.links.map(l => (
                   <li key={l.label}>
                     <button
+                      type="button"
                       onClick={l.action}
-                      className="text-sm animated-underline py-1.5"
+                      className="text-sm animated-underline py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                       style={{ color: "color-mix(in oklab, var(--foreground) 75%, transparent)", background: "none", border: "none", minHeight: "auto", minWidth: "auto" }}
                     >
                       {l.label}
@@ -1337,7 +1362,7 @@ function Footer() {
               </ul>
             </div>
           ))}
-        </div>
+        </nav>
 
         <div className="amber-line mb-6" />
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
@@ -1390,16 +1415,24 @@ export default function Home() {
 
   return (
     <div style={{ background: "var(--background)", minHeight: "100vh", overflowX: "hidden" }}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[#1C2333] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-[#D4922A]"
+      >
+        Skip to main content
+      </a>
       <Nav onCTA={() => setModalOpen(true)} />
-      <Hero onCTA={() => setModalOpen(true)} />
-      <TickerBar />
-      <StatsBar />
-      <FeaturesSection />
-      <HowItWorksSection />
-      <ClientPulseShowcase />
-      <ProductPrinciplesSection />
-      <EmailCapture onCTA={() => setModalOpen(true)} />
-      <FAQSection />
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <Hero onCTA={() => setModalOpen(true)} />
+        <TickerBar />
+        <StatsBar />
+        <FeaturesSection />
+        <HowItWorksSection />
+        <ClientPulseShowcase />
+        <ProductPrinciplesSection />
+        <EmailCapture onCTA={() => setModalOpen(true)} />
+        <FAQSection />
+      </main>
       <Footer />
       <OnboardingModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleAlert, Download, FileUp, HardDriveDownload, Loader2, RefreshCw, Sparkles, Trash2, Users, Wrench } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 
@@ -144,6 +144,7 @@ export default function ImportPanel() {
   };
 
   const fields = target === "clients" ? CLIENT_FIELDS : SERVICE_FIELDS;
+  const csvLineCount = useMemo(() => csvText.split(/\r?\n/).filter(line => line.trim().length > 0).length, [csvText]);
   const duplicateOptions: [DuplicateMode, string][] = target === "clients"
     ? [["skip", "Skip them (keep my existing client)"], ["update", "Fill in missing details on my existing client"], ["create", "Import phone-only matches as new clients"]]
     : [["skip", "Skip them (keep my existing service)"], ["update", "Update price and details on my existing service"], ["create", "Import everything as new services"]];
@@ -166,7 +167,7 @@ export default function ImportPanel() {
           const reached = i <= stepIndex;
           const active = step === id;
           return (
-            <li key={id} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-white" : reached ? "bg-[#EDE9E1] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
+            <li key={id} aria-current={active ? "step" : undefined} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-white" : reached ? "bg-[#EDE9E1] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
               <span className={active ? "" : reached ? "text-amber-ink" : ""}>{i + 1}.</span> {label}
             </li>
           );
@@ -182,14 +183,14 @@ export default function ImportPanel() {
       {step === "target" && (
         <section className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <button onClick={() => { setTarget("clients"); setStep("paste"); }}
-              className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5 text-left transition hover:border-[#D4922A]/50">
+            <button type="button" onClick={() => { setTarget("clients"); setStep("paste"); }}
+              className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5 text-left transition hover:border-[#D4922A]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
               <Users className="h-6 w-6 text-amber-ink" />
               <h2 className="mt-3 font-bold text-[var(--foreground)]">Client list</h2>
               <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Names, emails, phones, service types, and notes. Duplicates against your existing clients are detected before anything is saved.</p>
             </button>
-            <button onClick={() => { setTarget("services"); setStep("paste"); }}
-              className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5 text-left transition hover:border-[#D4922A]/50">
+            <button type="button" onClick={() => { setTarget("services"); setStep("paste"); }}
+              className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5 text-left transition hover:border-[#D4922A]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
               <Wrench className="h-6 w-6 text-amber-ink" />
               <h2 className="mt-3 font-bold text-[var(--foreground)]">Price book services</h2>
               <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Service names, prices, units, and categories — ready for proposals and invoices.</p>
@@ -211,14 +212,14 @@ export default function ImportPanel() {
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-[var(--foreground)]">{target === "clients" ? "Client list" : "Price book"} CSV</h2>
-              <button onClick={() => downloadTemplate(target)} className="inline-flex items-center gap-1.5 rounded-lg border border-[color-mix(in oklab, var(--foreground) 14.0%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[#F0EEE9]">
+              <button type="button" onClick={() => downloadTemplate(target)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[color-mix(in oklab, var(--foreground) 14.0%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                 <Download className="h-3.5 w-3.5" /> Download a blank template
               </button>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr]">
               <div>
                 <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f); }} />
-                <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in oklab, var(--foreground) 20%, transparent)] px-5 py-4 text-sm font-bold text-[var(--foreground)] hover:border-[#D4922A]/60 hover:bg-[#fffaf0]">
+                <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in oklab, var(--foreground) 20%, transparent)] px-5 py-4 text-sm font-bold text-[var(--foreground)] hover:border-[#D4922A]/60 hover:bg-[#fffaf0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                   <FileUp className="h-5 w-5 text-amber-ink" /> Choose CSV file
                 </button>
               </div>
@@ -232,16 +233,19 @@ export default function ImportPanel() {
                   className="mt-2 w-full rounded-xl border border-[color-mix(in oklab, var(--foreground) 14.0%, transparent)] p-3 font-mono text-xs"
                   aria-label="CSV text"
                 />
+                <p className="mt-1.5 text-[11px] text-[color-mix(in oklab, var(--foreground) 60%, transparent)]" aria-live="polite">
+                  {csvLineCount === 0 ? "No rows yet." : csvLineCount === 1 ? "1 row detected — add at least one data row under the header row." : `${csvLineCount - 1} data row${csvLineCount - 1 === 1 ? "" : "s"} detected. The first row is treated as column headers.`}
+                </p>
               </div>
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setStep("target")} className="rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9]">Back</button>
+              <button type="button" onClick={() => setStep("target")} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Back</button>
               <button
                 disabled={csvText.trim().length < 10 || previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target })}
-                className="gradient-amber inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50">
+                className="gradient-amber inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                 {previewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                Preview the import
+                {previewMutation.isPending ? "Checking…" : "Preview the import"}
               </button>
             </div>
           </div>
@@ -283,7 +287,7 @@ export default function ImportPanel() {
               ))}
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => setStep("paste")} className="rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9]">Back</button>
+              <button type="button" onClick={() => setStep("paste")} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Back</button>
               <button
                 disabled={previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target, mapping })}
@@ -347,13 +351,13 @@ export default function ImportPanel() {
           )}
 
           <div className="flex justify-end gap-2">
-            <button onClick={reset} className="rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9]">Start over</button>
+                          <button type="button" onClick={reset} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Start over</button>
             <button
               disabled={preview.validRows === 0 || commitMutation.isPending}
               onClick={() => commitMutation.mutate({ csv: csvText, target, mapping, duplicateMode })}
-              className="gradient-amber inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50">
+              className="gradient-amber inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
               {commitMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              Import {preview.validRows} row{preview.validRows === 1 ? "" : "s"}
+              {commitMutation.isPending ? "Importing…" : `Import ${preview.validRows} row${preview.validRows === 1 ? "" : "s"}`}
             </button>
           </div>
         </section>
