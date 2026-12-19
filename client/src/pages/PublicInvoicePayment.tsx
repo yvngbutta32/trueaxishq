@@ -58,13 +58,13 @@ export default function PublicInvoicePayment() {
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
   };
 
-  if (payment.isLoading) return <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--background)] p-5" role="status" aria-label="Loading invoice"><div className="text-center"><Loader2 className="mx-auto h-9 w-9 animate-spin text-[#175537]" aria-hidden="true" /><p className="mt-3 text-sm text-[#525252]">Loading invoice…</p></div></main>;
+  if (payment.isLoading) return <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--background)] p-5" role="status" aria-label="Loading invoice"><div className="text-center"><Loader2 className="mx-auto h-9 w-9 animate-spin text-[#175537]" aria-hidden="true" /><p className="mt-3 text-sm text-[#525252]">Loading invoice…</p></div></div>;
   if (payment.isError || !payment.data) return <PublicRecoveryState eyebrow="TrueAxis HQ payment" title="This payment link is unavailable" description="It may be expired, replaced, or copied incorrectly. Contact the sender for a current secure invoice link." privacyNote="For privacy, unavailable payment links cannot be restored from this page." />;
 
   const { invoice, alreadyPaid } = payment.data;
   const balance = balanceCents / 100;
   const hasPriorPayments = typeof invoice.paidCents === "number" && invoice.paidCents > 0;
-  return <main className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[var(--background)] px-5 py-10" aria-labelledby="invoice-payment-heading">
+  return <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[var(--background)] px-5 py-10" aria-labelledby="invoice-payment-heading">
     <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "radial-gradient(circle at 88% 12%, rgba(30,107,69,0.14), transparent 31%), radial-gradient(circle at 8% 88%, rgba(255,107,107,0.09), transparent 28%)" }} />
     <section className="relative w-full max-w-lg overflow-hidden rounded-[1.5rem] border border-[rgba(27,45,79,0.12)] bg-white shadow-[0_24px_70px_rgba(27,45,79,0.14)]">
       <div className="h-1.5 bg-[linear-gradient(90deg,#1E6B45,#C0392B,#1B2D4F)]" />
@@ -92,5 +92,5 @@ export default function PublicInvoicePayment() {
         <button type="button" onClick={() => navigate("/")} className="mt-6 text-xs font-semibold text-[#175537] underline underline-offset-4">Return to TrueAxis HQ</button>
       </div>
     </section>
-  </main>;
+  </div>;
 }

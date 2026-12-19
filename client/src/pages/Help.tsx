@@ -237,7 +237,7 @@ export default function Help() {
       )}
 
       {/* Articles */}
-      <main className="max-w-3xl mx-auto px-4 py-8 space-y-10">
+      <div className="max-w-3xl mx-auto px-4 py-8 space-y-10">
         <p role="status" aria-live="polite" className="sr-only">
           {normalizedSearch
             ? `${visibleCount} of ${totalArticles} articles match your search.`
@@ -299,7 +299,7 @@ export default function Help() {
           </div>
           <p className="text-xs text-gray-600 mt-4">Messages are saved in TrueAxis HQ for review.</p>
         </section>
-      </main>
+      </div>
 
       <footer className="border-t border-[var(--border)] py-8 px-4 text-center text-xs text-[var(--muted-foreground)]">
         <p>© {new Date().getFullYear()} TrueAxis HQ. All rights reserved.</p>

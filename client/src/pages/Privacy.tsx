@@ -2,6 +2,7 @@ import { TRUEAXIS_LOGO_URL } from "@shared/const";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { ArrowLeft, Zap, Shield } from "lucide-react";
+import { LegalPolicyBody } from "@/components/LegalPolicyBody";
 
 const REVIEW_STATUS = "Draft reviewed: August 28, 2026";
 
@@ -118,13 +119,7 @@ export default function Privacy() {
             <section key={title}>
               <h2 className="text-xl font-bold mb-4 text-[var(--foreground)]">{title}</h2>
               <div className="text-[color-mix(in oklab, var(--foreground) 75%, transparent)] text-sm leading-relaxed space-y-3">
-                {content.split("\n\n").map((para, i) => (
-                  <p key={i} dangerouslySetInnerHTML={{
-                    __html: para
-                      .replace(/\*\*(.+?)\*\*/g, "<strong class='text-[var(--foreground)]'>$1</strong>")
-                      .replace(/^- (.+)$/gm, "<li class='ml-4 list-disc'>$1</li>")
-                  }} />
-                ))}
+                <LegalPolicyBody content={content} />
               </div>
             </section>
           ))}

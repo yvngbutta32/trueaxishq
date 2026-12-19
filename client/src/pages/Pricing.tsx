@@ -114,7 +114,7 @@ export default function Pricing() {
               role="switch"
               aria-checked={annual}
               aria-label="Annual billing"
-              className="relative w-12 h-6 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8A5E10] focus-visible:ring-offset-2"
+              className="relative w-12 h-6 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5210] focus-visible:ring-offset-2"
               style={{ background: annual ? "#D4922A" : "color-mix(in oklab, var(--foreground) 12%, transparent)", border: "1px solid color-mix(in oklab, var(--foreground) 12%, transparent)" }}
             >
               <div className="absolute top-0.5 w-5 h-5 rounded-full shadow transition-transform" style={{ background: "var(--card)", transform: annual ? "translateX(1.5rem)" : "translateX(0.125rem)" }} />
@@ -224,14 +224,14 @@ export default function Pricing() {
                 <ul className="space-y-2.5 flex-1">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm">
-                      <CheckCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: plan.popular ? "#8A5E10" : "#1E6B45" }} />
+                      <CheckCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: plan.popular ? "#7A5210" : "#1E6B45" }} />
                       <span style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }}>{feature}</span>
                     </li>
                   ))}
                   {plan.notIncluded.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5 text-sm opacity-50">
-                      <X className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }} />
-                      <span style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)", textDecoration: "line-through" }}>{feature}</span>
+                    <li key={feature} className="flex items-start gap-2.5 text-sm">
+                      <X className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: "color-mix(in oklab, var(--foreground) 65%, transparent)" }} />
+                      <span style={{ color: "color-mix(in oklab, var(--foreground) 72%, transparent)", textDecoration: "line-through" }}>{feature}</span>
                     </li>
                   ))}
                 </ul>
@@ -252,13 +252,13 @@ export default function Pricing() {
           </div>
 
           <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(212,146,42,0.10)" }}>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Plan comparison table">
             {/* Header */}
             <div className="grid grid-cols-4 min-w-[480px] px-5 py-3" style={{ background: "var(--muted)", borderBottom: "1px solid rgba(212,146,42,0.10)" }}>
               <div className="text-xs font-bold uppercase tracking-widest" style={{ color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>Feature</div>
               {["Starter", "Pro", "Agency"].map((p, i) => (
                 <div key={p} className="text-center">
-                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: i === 1 ? "#8A5E10" : "color-mix(in oklab, var(--foreground) 70%, transparent)" }}>{p}</span>
+                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: i === 1 ? "#7A5210" : "color-mix(in oklab, var(--foreground) 70%, transparent)" }}>{p}</span>
                 </div>
               ))}
             </div>
@@ -272,8 +272,8 @@ export default function Pricing() {
               >
                 <div className="text-sm" style={{ color: "color-mix(in oklab, var(--foreground) 85%, transparent)" }}>{row.feature}</div>
                 {[row.starter, row.pro, row.agency].map((val, j) => (
-                  <div key={j} className="text-center text-sm" style={{ color: val === "—" ? "color-mix(in oklab, var(--foreground) 35%, transparent)" : j === 1 ? "#8A5E10" : "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
-                    {val === "✓" ? <CheckCircle className="w-4 h-4 mx-auto" style={{ color: j === 1 ? "#8A5E10" : "#1E6B45" }} /> : val}
+                  <div key={j} className="text-center text-sm" style={{ color: val === "—" ? "color-mix(in oklab, var(--foreground) 35%, transparent)" : j === 1 ? "#7A5210" : "color-mix(in oklab, var(--foreground) 80%, transparent)" }}>
+                    {val === "✓" ? <CheckCircle className="w-4 h-4 mx-auto" style={{ color: j === 1 ? "#7A5210" : "#1E6B45" }} /> : val}
                   </div>
                 ))}
               </div>

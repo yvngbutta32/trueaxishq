@@ -73,7 +73,7 @@ export default function LaunchReadiness({ onNavigate }: Props) {
               <span className="font-semibold text-white">Next step: {nextStep.label}.</span>{" "}
               {nextStep.detail}
             </p>
-            <Button type="button" onClick={() => onNavigate(nextStep.panel)} className="shrink-0 gap-1.5 bg-[#D4922A] text-white hover:bg-[#8a5e10]">
+            <Button type="button" onClick={() => onNavigate(nextStep.panel)} className="shrink-0 gap-1.5 bg-[#D4922A] text-white hover:bg-[#7a5210]">
               {nextStep.action} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
@@ -135,7 +135,7 @@ export default function LaunchReadiness({ onNavigate }: Props) {
                   <div className="min-w-0">
                     <h3 className="text-sm font-bold text-[var(--foreground)]">{check.label}<span className="sr-only"> — {check.state === "ready" ? "ready" : check.state === "attention" ? "needs review" : "needs action"}</span></h3>
                     <p className="mt-1 text-xs leading-relaxed text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">{check.detail}</p>
-                    <p className="mt-2 text-xs font-semibold text-[#8A5E10]">Next: {check.nextAction}</p>
+                    <p className="mt-2 text-xs font-semibold text-[#7A5210]">Next: {check.nextAction}</p>
                   </div>
                 </div>
               </article>
@@ -150,7 +150,7 @@ export default function LaunchReadiness({ onNavigate }: Props) {
           <div>
             <h2 className="font-bold text-[var(--foreground)]">Before you announce the product</h2>
             <p className="mt-1 text-sm leading-relaxed text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">Complete a real booking, client-portal, invoice, payment, and password-reset journey with a test client. Configure SMTP before relying on automated email notifications, then refresh this checklist to confirm the sending setup.</p>
-            <Button type="button" variant="outline" onClick={() => { void refetch(); if (preflightError) void refetchPreflight(); }} disabled={isFetching} className="mt-4 border-[#D4922A]/35 text-[#8A5E10]">
+            <Button type="button" variant="outline" onClick={() => { void refetch(); if (preflightError) void refetchPreflight(); }} disabled={isFetching} className="mt-4 border-[#D4922A]/35 text-[#7A5210]">
               {isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />}
               {isFetching ? "Refreshing…" : "Refresh readiness"}
             </Button>

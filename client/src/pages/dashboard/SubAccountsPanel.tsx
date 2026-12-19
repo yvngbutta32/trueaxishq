@@ -73,7 +73,7 @@ function SubAccountsInner() {
           Each workspace signs in with its own email, sees only its own clients and jobs, and carries the full Pro feature set under your Agency plan.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span className="rounded-full bg-[#D4922A]/10 px-3 py-1 font-bold text-[#8a5e10]">
+          <span className="rounded-full bg-[#D4922A]/10 px-3 py-1 font-bold text-[#7a5210]">
             {subs.length} of {limit} workspaces in use
           </span>
           <span className="flex items-center gap-1 text-xs text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">
@@ -235,7 +235,7 @@ function SubAccountsInner() {
               <button
                 type="submit"
                 disabled={busy || !form.businessName || !form.email || form.password.length < 8}
-                className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#D4922A] px-4 py-2 text-sm font-bold text-white hover:bg-[#8a5e10] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+                className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#D4922A] px-4 py-2 text-sm font-bold text-white hover:bg-[#7a5210] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
               >
                 {createSub.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Create workspace

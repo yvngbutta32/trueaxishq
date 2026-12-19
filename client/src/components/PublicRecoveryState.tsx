@@ -20,7 +20,7 @@ export function PublicRecoveryState({
 }: PublicRecoveryStateProps) {
   const accent = tone === "alert" ? "#C0392B" : "#1E6B45";
   return (
-    <main className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[var(--background)] px-5 py-10" aria-labelledby="public-recovery-title">
+    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[var(--background)] px-5 py-10" aria-labelledby="public-recovery-title">
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle at 82% 14%, rgba(30,107,69,0.13), transparent 31%), radial-gradient(circle at 12% 86%, rgba(255,107,107,0.10), transparent 28%)" }} />
       <section className="relative w-full max-w-md overflow-hidden rounded-[1.5rem] border border-[rgba(27,45,79,0.11)] bg-white p-7 text-center shadow-[0_24px_70px_rgba(27,45,79,0.14)] sm:p-9">
         <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: `linear-gradient(90deg, #1E6B45, ${accent}, #1B2D4F)` }} />
@@ -39,6 +39,6 @@ export function PublicRecoveryState({
         </a>
         {privacyNote && <p className="mt-5 flex items-start justify-center gap-2 text-xs leading-5 text-[#666]" role="note"><LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#175537]" aria-hidden="true" />{privacyNote}</p>}
       </section>
-    </main>
+    </div>
   );
 }

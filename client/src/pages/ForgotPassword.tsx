@@ -57,12 +57,13 @@ export default function ForgotPassword() {
               className="mb-3"
               style={{ fontWeight: 700, fontSize: "1.5rem", color: "var(--foreground)" }}
             >
-              Reset link sent
+              Check your email
             </h1>
             <p className="mb-8 leading-relaxed" style={{ fontSize: "0.9rem", color: "color-mix(in oklab, var(--foreground) 55.0%, transparent)" }}>
               If an account exists for{" "}
               <strong style={{ color: "var(--color-amber-ink)" }}>{email}</strong>, a password reset link has been
-              delivered to the account owner's notification inbox. The link expires in 1 hour.
+              sent to that address. Check your inbox and spam folder. The link expires in 1 hour.
+              If no email arrives, email delivery may not be set up yet — ask the workspace owner to reset your password.
             </p>
             <button
               onClick={() => navigate("/login")}

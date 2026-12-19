@@ -76,7 +76,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
                 <button
                   type="button"
                   onClick={() => setActivePanel(step.panel as ActivePanel)}
-                  className="shrink-0 rounded-lg border border-[#D4922A]/40 px-3 py-2 text-xs font-bold text-[#8a5e10] hover:bg-[#D4922A]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A]"
+                  className="shrink-0 rounded-lg border border-[#D4922A]/40 px-3 py-2 text-xs font-bold text-[#7a5210] hover:bg-[#D4922A]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A]"
                 >
                   Do it <span aria-hidden="true">→</span><span className="sr-only">{step.label}</span>
                 </button>

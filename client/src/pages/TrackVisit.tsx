@@ -70,7 +70,7 @@ export default function TrackVisit() {
     : null;
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-4 py-8">
+    <div className="min-h-screen bg-[var(--background)] px-4 py-8">
       <div className="mx-auto max-w-lg space-y-4">
         {loading && !data ? (
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-10 text-center">
@@ -144,6 +144,6 @@ export default function TrackVisit() {
           <ShieldCheck className="h-3.5 w-3.5" /> Consent-based sharing — powered by TrueAxis
         </p>
       </div>
-    </main>
+    </div>
   );
 }

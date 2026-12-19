@@ -61,7 +61,7 @@ export default function CheckoutSuccess() {
             We couldn’t verify your checkout session. If you completed payment, your subscription may still be activating — check your billing page or contact support.
           </p>
           <div className="space-y-3">
-            <Button className="w-full bg-[#D4922A] hover:bg-[#8A5E10] text-white h-11 gap-2" onClick={() => navigate("/billing")}>
+            <Button className="w-full bg-[#D4922A] hover:bg-[#7A5210] text-white h-11 gap-2" onClick={() => navigate("/billing")}>
               <Zap className="w-4 h-4" /> View Billing
             </Button>
             <Button variant="ghost" className="w-full text-gray-600" onClick={() => navigate("/dashboard")}>
@@ -79,7 +79,6 @@ export default function CheckoutSuccess() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0D1117] via-[#13442d] to-[#0D1117] flex items-center justify-center p-4">
-      <a href="#main-content" className="skip-link">Skip to main content</a>
 
       {/* Animated background blobs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
@@ -87,8 +86,7 @@ export default function CheckoutSuccess() {
         <div className="absolute bottom-1/3 left-1/4 w-64 h-64 rounded-full bg-[#C0392B] opacity-8 blur-3xl" />
       </div>
 
-      <main
-        id="main-content"
+      <div
         className="relative z-10 bg-white rounded-xl shadow-2xl w-full max-w-md p-8 text-center"
         aria-labelledby="success-heading"
       >
@@ -165,7 +163,7 @@ export default function CheckoutSuccess() {
             Use the contact form
           </button>
         </p>
-      </main>
+      </div>
     </div>
   );
 }

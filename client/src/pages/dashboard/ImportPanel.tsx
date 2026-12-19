@@ -291,7 +291,7 @@ export default function ImportPanel() {
               <button
                 disabled={previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target, mapping })}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[#8a5e10] hover:bg-[#D4922A]/10">
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[#7a5210] hover:bg-[#D4922A]/10">
                 <RefreshCw className={`h-4 w-4 ${previewMutation.isPending ? "animate-spin" : ""}`} /> Re-check with this mapping
               </button>
             </div>
@@ -392,7 +392,7 @@ export default function ImportPanel() {
             </div>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={reset} className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[#8a5e10] hover:bg-[#D4922A]/10"><RefreshCw className="h-4 w-4" /> Import another file</button>
+            <button onClick={reset} className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[#7a5210] hover:bg-[#D4922A]/10"><RefreshCw className="h-4 w-4" /> Import another file</button>
           </div>
         </section>
       )}

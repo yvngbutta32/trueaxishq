@@ -74,7 +74,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
   );
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Paid invoices, all time", icon: DollarSign, color: "#8A5E10" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Paid invoices, all time", icon: DollarSign, color: "#7A5210" },
     { label: "Active Clients", value: String(analytics?.activeClients || 0), change: `${analytics?.totalClients || 0} total`, icon: Users, color: "#1B2D4F" },
     { label: "Sessions Completed", value: String(analytics?.completedSessions || 0), change: `${analytics?.upcomingSessions || 0} upcoming`, icon: CheckCircle, color: "#1E6B45" },
     { label: "Outstanding", value: formatCurrency(analytics?.outstanding || 0), change: "Awaiting payment", icon: Clock, color: "#C0392B" },
@@ -281,7 +281,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="text-center p-3 bg-[var(--background)] rounded-xl">
-                <p className="text-2xl font-extrabold" style={{ color: avgScore !== null ? (avgScore >= 70 ? "#1E6B45" : avgScore >= 40 ? "#8A5E10" : "#C0392B") : "#9CA3AF" }}>{avgScore ?? "—"}</p>
+                <p className="text-2xl font-extrabold" style={{ color: avgScore !== null ? (avgScore >= 70 ? "#1E6B45" : avgScore >= 40 ? "#7A5210" : "#C0392B") : "#9CA3AF" }}>{avgScore ?? "—"}</p>
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Avg Health</p>
               </div>
               <div className="text-center p-3 bg-red-500/10 rounded-xl">

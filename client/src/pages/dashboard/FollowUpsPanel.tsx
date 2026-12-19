@@ -74,7 +74,8 @@ function FollowUpsPanel() {
       utils.followUps.list.invalidate();
       setPreviewFollowUp(data);
       setShowGenerate(false);
-      toast.success("AI follow-up email generated!");
+      if (data.generatedBy === "ai") toast.success("AI follow-up email generated!");
+      else toast.info("AI is not configured — a standard follow-up template was created.");
     },
     onError: (e) => toast.error(e.message),
   });
@@ -335,7 +336,6 @@ function FollowUpsPanel() {
                 {/* Body */}
                 <div className="px-5 py-5">
                   <h2 className="text-base font-bold text-[var(--foreground)] mb-2">{previewFollowUp.subject}</h2>
-                  <p className="text-sm text-[var(--foreground-soft)] mb-3">Hi {previewFollowUp.clientName},</p>
                   {previewFollowUp.body.split("\n").filter((l: string) => l.trim()).map((line: string, i: number) => (
                     <p key={i} className="text-sm text-[var(--muted-foreground)] leading-relaxed mb-2">{line}</p>
                   ))}

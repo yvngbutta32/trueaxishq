@@ -332,7 +332,7 @@ function InvoicesPanel() {
               <Button size="sm" variant="outline" className="gap-1.5 text-[var(--muted-foreground)] border-[var(--border)]" onClick={exportInvoicesCSV} title="Export all invoices as CSV">
                 <Download className="w-3.5 h-3.5" />Export CSV
               </Button>
-              <Button size="sm" variant="outline" className="gap-1.5 text-[#8a5e10] border-[#D4922A]/40 hover:bg-[#D4922A]/10" onClick={() => setShowAccountingExport(true)} title="Accountant-ready export: QuickBooks invoices, payments, monthly summary">
+              <Button size="sm" variant="outline" className="gap-1.5 text-[#7a5210] border-[#D4922A]/40 hover:bg-[#D4922A]/10" onClick={() => setShowAccountingExport(true)} title="Accountant-ready export: QuickBooks invoices, payments, monthly summary">
                 <BookOpen className="w-3.5 h-3.5" />Accounting export
               </Button>
               <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}>
@@ -546,10 +546,10 @@ function InvoicesPanel() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: "Total Paid", value: formatCurrency(invoiceStats?.totalRevenue || 0), color: "#8A5E10", bg: "bg-[#D4922A]/10" },
+          { label: "Total Paid", value: formatCurrency(invoiceStats?.totalRevenue || 0), color: "#7A5210", bg: "bg-[#D4922A]/10" },
           { label: "Outstanding", value: formatCurrency(invoiceStats?.outstanding || 0), color: "#1B2D4F", bg: "bg-[#1B2D4F]/[0.06]" },
           { label: "Overdue", value: String(invoiceStats?.overdue || 0), color: "#C0392B", bg: "bg-red-500/10" },
-          { label: "Total Invoices", value: String(invoiceStats?.total || 0), color: "#8A5E10", bg: "bg-yellow-50" },
+          { label: "Total Invoices", value: String(invoiceStats?.total || 0), color: "#7A5210", bg: "bg-yellow-50" },
         ].map(s => (
           <div key={s.label} className={`${s.bg} rounded-xl p-3 sm:p-4`}>
             <p className="text-[11px] sm:text-xs font-semibold mb-1" style={{ color: s.color }}>{s.label}</p>

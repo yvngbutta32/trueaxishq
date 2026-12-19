@@ -21,7 +21,7 @@ function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; color: string; bg: string }> = {
     draft:    { label: "Draft",    color: "#94a3b8", bg: "rgba(148,163,184,0.1)" },
     sent:     { label: "Sent",     color: "#7290B8", bg: "rgba(114,144,184,0.1)"  },
-    viewed:   { label: "Viewed",   color: "#8A5E10", bg: "rgba(212,146,42,0.1)"  },
+    viewed:   { label: "Viewed",   color: "#7A5210", bg: "rgba(212,146,42,0.1)"  },
     signed:   { label: "Signed",   color: "#1E6B45", bg: "rgba(30,107,69,0.1)"   },
     declined: { label: "Declined", color: "#C0392B", bg: "rgba(192,57,43,0.1)"   },
   };
@@ -229,7 +229,7 @@ export default function ProposalSign() {
         {/* Meta row */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[
-            { icon: DollarSign, label: "Total Value", value: proposalPackages.length ? (selectedPackageTotal !== null ? `${proposal.currency} ${selectedPackageTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "Choose an option") : `${proposal.currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, color: "#8A5E10" },
+            { icon: DollarSign, label: "Total Value", value: proposalPackages.length ? (selectedPackageTotal !== null ? `${proposal.currency} ${selectedPackageTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "Choose an option") : `${proposal.currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, color: "#7A5210" },
             { icon: Calendar, label: "Valid Until", value: proposal.validUntil ? new Date(proposal.validUntil + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Open", color: "#7290B8" },
             { icon: Clock, label: "Status", value: proposal.status.charAt(0).toUpperCase() + proposal.status.slice(1), color: "#1E6B45" },
           ].map(({ icon: Icon, label, value, color }) => (

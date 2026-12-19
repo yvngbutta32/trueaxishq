@@ -46,7 +46,7 @@ import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LA
 // ─── Clients Panel ────────────────────────────────────────────────────────────
 const PIPELINE_STAGES = [
   { id: "inquiry" as const, label: "Inquiry", color: "#6B7280", bg: "rgba(107,114,128,0.15)", desc: "New leads" },
-  { id: "proposal_sent" as const, label: "Proposal Sent", color: "#8A5E10", bg: "rgba(212,146,42,0.15)", desc: "Awaiting decision" },
+  { id: "proposal_sent" as const, label: "Proposal Sent", color: "#7A5210", bg: "rgba(212,146,42,0.15)", desc: "Awaiting decision" },
   { id: "active" as const, label: "Active", color: "#1E6B45", bg: "rgba(30,107,69,0.15)", desc: "Current clients" },
   { id: "completed" as const, label: "Completed", color: "#2a3e63", bg: "rgba(59,130,246,0.15)", desc: "Finished projects" },
   { id: "lost" as const, label: "Lost", color: "#C0392B", bg: "rgba(192,57,43,0.12)", desc: "Didn't convert" },
@@ -438,13 +438,14 @@ function ClientsPanel() {
         ) : clientList.map(c => (
           <div
             key={c.id}
-            role="button"
-            tabIndex={0}
-            aria-label={`Open ${c.name} profile`}
-            onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelectedId(c.id); } }}
-            className="flex sm:grid sm:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] focus-visible:bg-[var(--background)] transition-colors items-center cursor-pointer"
-            onClick={() => setSelectedId(c.id)}
+            className="relative flex sm:grid sm:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4 border-t border-[var(--muted)] hover:bg-[var(--background)] focus-within:bg-[var(--background)] transition-colors items-center"
           >
+            <button
+              type="button"
+              aria-label={`Open ${c.name} profile`}
+              onClick={() => setSelectedId(c.id)}
+              className="absolute inset-0 w-full h-full cursor-pointer rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"
+            />
             <div className="col-span-2 flex items-center gap-3 min-w-0 flex-1 sm:flex-none">
               <div className="relative flex-shrink-0">
                 <div className="w-9 h-9 rounded-full gradient-amber flex items-center justify-center text-white text-xs font-bold">
@@ -456,7 +457,7 @@ function ClientsPanel() {
                   const score = p.healthScore;
                   const isGood = score >= 70;
                   const isMid = score >= 40;
-                  const bg = isGood ? "#1E6B45" : isMid ? "#8A5E10" : "#C0392B";
+                  const bg = isGood ? "#1E6B45" : isMid ? "#7A5210" : "#C0392B";
                   const label = isGood ? "Healthy" : isMid ? "Needs attention" : "At risk";
                   return (
                     <span
@@ -480,11 +481,12 @@ function ClientsPanel() {
               </div>
             </div>
             <p className="hidden sm:block text-sm text-[var(--muted-foreground)] truncate">{c.service || "—"}</p>
-            <div className="flex items-center justify-between ml-auto sm:ml-0 flex-shrink-0 gap-2">
+            <div className="relative z-10 flex items-center justify-between ml-auto sm:ml-0 flex-shrink-0 gap-2">
               <Badge className={`text-xs border-0 ${c.status === "active" ? "bg-green-500/10 text-green-600" : c.status === "prospect" ? "bg-yellow-50 text-yellow-600" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>
                 {c.status}
               </Badge>
               <button
+                type="button"
                 onClick={e => { e.stopPropagation(); setClientConfirm({ open: true, title: "Remove Client?", description: `Remove ${c.name} from your clients? This cannot be undone.`, onConfirm: () => deleteClient.mutate({ id: c.id }) }); }}
                 className="p-2 rounded-lg hover:bg-red-500/100/10 text-[var(--foreground-soft)] hover:text-red-500 transition-colors"
                 aria-label={`Delete ${c.name}`}

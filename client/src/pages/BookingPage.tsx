@@ -357,7 +357,7 @@ export default function BookingPage() {
                 <button
                   type="button"
                   onClick={() => { window.location.assign(depositCheckoutUrl); }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4922A] hover:bg-[#8A5E10] transition-colors text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4922A] hover:bg-[#7A5210] transition-colors text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 >
                   <CreditCard className="w-4 h-4" />
                   Pay booking deposit{deposit ? ` ($${(deposit / 100).toFixed(deposit % 100 === 0 ? 0 : 2)})` : ""}
@@ -438,7 +438,6 @@ export default function BookingPage() {
 
   return (
     <div className="min-h-screen bg-card fade-in-up">
-      <a href="#main-content" className="skip-link">Skip to main content</a>
 
       {/* Header */}
       <header className="bg-[var(--background)] border-b border-[var(--border)] px-4 py-3.5" role="banner">
@@ -482,7 +481,7 @@ export default function BookingPage() {
       </p>
 
       {/* Main */}
-      <main id="main-content" className="max-w-xl mx-auto px-4 pt-8 pb-10 page-bottom">
+      <div className="max-w-xl mx-auto px-4 pt-8 pb-10 page-bottom">
 
         {/* Step 1: Details */}
         {step === "details" && (
@@ -855,7 +854,7 @@ export default function BookingPage() {
             </p>
           </section>
         )}
-      </main>
+      </div>
     </div>
   );
 }

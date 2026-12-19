@@ -11,7 +11,7 @@
    Palette:
      Backgrounds: #EFEEE9 (page) · #FAF9F6 (card, replaces pure white) · #E8E6E1 (muted)
      Text:        #1A1A1A (near-black) · #3D3D3D (body) · #63625E (muted)
-     Accent:      #D4922A (amber gold) · #8A5E10 (amber dark) · #E8A840 (amber light)
+     Accent:      #D4922A (amber gold) · #7A5210 (amber dark) · #E8A840 (amber light)
      Secondary:   #1B2D4F (navy) · #1E6B45 (teal)
      Danger:      #C0392B (red)
      Success:     #1E6B45 (green)
@@ -112,8 +112,8 @@
   --color-amber-300: #E1C07E;
   --color-amber-400: #DAA854;
   --color-amber-500: #D4922A;
-  --color-amber-600: #8A5E10;
-  --color-amber-700: #8A5E10;
+  --color-amber-600: #7A5210;
+  --color-amber-700: #7A5210;
   --color-amber-800: #6E4A0C;
   --color-amber-900: #523608;
   --color-yellow-50: #FBF6EB;
@@ -122,8 +122,8 @@
   --color-yellow-300: #E1C07E;
   --color-yellow-400: #DAA854;
   --color-yellow-500: #D4922A;
-  --color-yellow-600: #8A5E10;
-  --color-yellow-700: #8A5E10;
+  --color-yellow-600: #7A5210;
+  --color-yellow-700: #7A5210;
   --color-yellow-800: #6E4A0C;
   --color-yellow-900: #523608;
   --color-orange-50: #FBF6EB;
@@ -132,8 +132,8 @@
   --color-orange-300: #E1C07E;
   --color-orange-400: #DAA854;
   --color-orange-500: #D4922A;
-  --color-orange-600: #8A5E10;
-  --color-orange-700: #8A5E10;
+  --color-orange-600: #7A5210;
+  --color-orange-700: #7A5210;
   --color-orange-800: #6E4A0C;
   --color-orange-900: #523608;
   --color-blue-50: #F0F3F7;
@@ -263,13 +263,13 @@
      amber-ink  5.0:1+ on paper/white  → amber TEXT on light surfaces
      amber-soft 6.0:1+ on navy         → amber TEXT on dark surfaces
      ink-muted  5.2:1  on paper        → muted body/meta text */
-  --color-amber-ink:   #8A5E10;
+  --color-amber-ink:   #7A5210;
   --color-amber-soft:  #E8A840;
   --color-ink-muted:   #6B6B6B;
   --input-placeholder: #7A7771;
   --brand-amber:       #D4922A;
   --brand-amber-light: #E8A840;
-  --brand-amber-dark:  #8A5E10;
+  --brand-amber-dark:  #7A5210;
   --brand-teal:        #1E6B45;
   --brand-teal-dark:   #175537;
   --brand-red:         #C0392B;
@@ -561,10 +561,10 @@
   /* ── Brand Color Utilities ─────────────────────────────────────────────── */
   .text-navy        { color: #1B2D4F; }
   .text-brand-red   { color: #C0392B; }
-  .text-yellow      { color: #8A5E10; }
+  .text-yellow      { color: #7A5210; }
   .text-brand-green { color: #1E6B45; }
   .text-ink         { color: var(--foreground); }
-  .text-amber       { color: #8A5E10; }
+  .text-amber       { color: #7A5210; }
   .text-teal        { color: #1E6B45; }
   .text-coral       { color: #C0392B; }
   .text-cream       { color: #F5EFE3; }
@@ -615,7 +615,7 @@
   /* ── Color Block Sections ──────────────────────────────────────────────── */
   .section-navy   { background-color: #1B2D4F; color: #FFFFFF; }
   .section-red    { background-color: #C0392B; color: #FFFFFF; }
-  .section-yellow { background-color: #8A5E10; color: #FFFFFF; }
+  .section-yellow { background-color: #7A5210; color: #FFFFFF; }
   .section-green  { background-color: #1E6B45; color: #FFFFFF; }
   .section-paper  { background-color: var(--background); color: var(--foreground); }
   .section-white  { background-color: var(--card); color: var(--foreground); }
@@ -688,8 +688,8 @@
     text-decoration: none;
   }
   .btn-yellow:hover {
-    background: #8A5E10;
-    border-color: #8A5E10;
+    background: #7A5210;
+    border-color: #7A5210;
     box-shadow: 0 2px 8px rgba(212,146,42,0.28);
   }
 
@@ -699,14 +699,14 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 0.625rem 1.5rem;
-    background: #8A5E10;
+    background: #7A5210;
     color: #FFFFFF;
     font-family: 'Instrument Sans', 'Inter', sans-serif;
     font-weight: 600;
     font-size: 0.875rem;
     letter-spacing: -0.01em;
     border-radius: 0.375rem;
-    border: 1px solid #8A5E10;
+    border: 1px solid #7A5210;
     cursor: pointer;
     transition: background 0.15s ease, box-shadow 0.15s ease;
     text-decoration: none;
@@ -725,7 +725,7 @@
     gap: 0.5rem;
     padding: 0.625rem 1.5rem;
     background: transparent;
-    color: #8A5E10;
+    color: #7A5210;
     font-family: 'Instrument Sans', 'Inter', sans-serif;
     font-weight: 600;
     font-size: 0.875rem;
@@ -861,7 +861,7 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #8A5E10;
+    color: #7A5210;
     display: block;
   }
   /* Same label on a navy/dark panel needs the light amber (6:1 on #1B2D4F). */
@@ -888,14 +888,14 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     background: rgba(212,146,42,0.08);
-    color: #8A5E10;
+    color: #7A5210;
     border: 1px solid rgba(212,146,42,0.28);
   }
   .pill-navy   { background: rgba(27,45,79,0.08);   color: #1B2D4F; border: 1px solid rgba(27,45,79,0.18); }
   .pill-red    { background: rgba(192,57,43,0.08);  color: #A0301F; border: 1px solid rgba(192,57,43,0.18); }
-  .pill-yellow { background: rgba(212,146,42,0.10); color: #8A5E10; border: 1px solid rgba(212,146,42,0.22); }
+  .pill-yellow { background: rgba(212,146,42,0.10); color: #7A5210; border: 1px solid rgba(212,146,42,0.22); }
   .pill-green  { background: rgba(30,107,69,0.08);  color: #1E6B45; border: 1px solid rgba(30,107,69,0.18); }
-  .pill-amber  { background: rgba(212,146,42,0.10); color: #8A5E10; border: 1px solid rgba(212,146,42,0.22); }
+  .pill-amber  { background: rgba(212,146,42,0.10); color: #7A5210; border: 1px solid rgba(212,146,42,0.22); }
   .pill-teal   { background: rgba(30,107,69,0.08);  color: #175537; border: 1px solid rgba(30,107,69,0.18); }
 
   /* ── Animated Underline ─────────────────────────────────────────────────── */
@@ -929,9 +929,9 @@
   }
   .tag-navy   { background: rgba(27,45,79,0.08);   color: #1B2D4F; border: 1px solid rgba(27,45,79,0.18); }
   .tag-red    { background: rgba(192,57,43,0.08);  color: #A0301F; border: 1px solid rgba(192,57,43,0.18); }
-  .tag-yellow { background: rgba(212,146,42,0.10); color: #8A5E10; border: 1px solid rgba(212,146,42,0.22); }
+  .tag-yellow { background: rgba(212,146,42,0.10); color: #7A5210; border: 1px solid rgba(212,146,42,0.22); }
   .tag-green  { background: rgba(30,107,69,0.08);  color: #1E6B45; border: 1px solid rgba(30,107,69,0.18); }
-  .tag-amber  { background: rgba(212,146,42,0.10); color: #8A5E10; border: 1px solid rgba(212,146,42,0.22); }
+  .tag-amber  { background: rgba(212,146,42,0.10); color: #7A5210; border: 1px solid rgba(212,146,42,0.22); }
   .tag-sage   { background: rgba(30,107,69,0.08);  color: #1E6B45; border: 1px solid rgba(30,107,69,0.18); }
   .tag-rust   { background: rgba(192,57,43,0.08);  color: #A0301F; border: 1px solid rgba(192,57,43,0.18); }
   .tag-cream  { background: rgba(27,45,79,0.06);   color: var(--foreground-soft); border: 1px solid rgba(27,45,79,0.12); }

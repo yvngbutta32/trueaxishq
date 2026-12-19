@@ -49,8 +49,8 @@ const buttonVariants = cva(
 
         // ── Amber: brand gold, near-black text — high-energy CTA ──────────
         yellow:
-          "bg-[#D4922A] text-[#221205] border border-[#8A5E10] font-semibold " +
-          "hover:bg-[#8A5E10] hover:border-[#96651B] hover:text-white " +
+          "bg-[#D4922A] text-[#221205] border border-[#7A5210] font-semibold " +
+          "hover:bg-[#7A5210] hover:border-[#96651B] hover:text-white " +
           "active:translate-y-px active:shadow-none",
 
         // ── Danger: stamped red — destructive actions ──────────────────────

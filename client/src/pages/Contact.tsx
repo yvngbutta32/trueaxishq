@@ -121,7 +121,7 @@ export default function Contact() {
         />
       </nav>
 
-      <main className="max-w-5xl mx-auto px-4 py-10 sm:py-14">
+      <div className="max-w-5xl mx-auto px-4 py-10 sm:py-14">
         <div className="grid md:grid-cols-2 gap-12 items-start">
           {/* Left */}
           <div>
@@ -190,7 +190,7 @@ export default function Contact() {
             )}
           </div>
         </div>
-      </main>
+      </div>
 
       <footer className="border-t border-[var(--border)] py-8 px-4 text-center text-xs text-gray-600">
         <p>© {new Date().getFullYear()} TrueAxis HQ. All rights reserved.</p>

@@ -19,7 +19,7 @@ function SourceLink({ url, label }: { url: string; label: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-xs text-[#8a5e10] hover:underline mt-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+      className="inline-flex items-center gap-1 text-xs text-[#7a5210] hover:underline mt-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
     >
       <ExternalLink className="w-3 h-3" aria-hidden="true" /> {label}
     </a>
@@ -49,7 +49,7 @@ export default function Compare() {
       >
         Skip to comparison
       </a>
-      <main id="compare-content" className="container max-w-3xl mx-auto px-4 py-8">
+      <div id="compare-content" className="container max-w-3xl mx-auto px-4 py-8">
         <nav className="flex items-center justify-between mb-8 gap-3" aria-label="Compare page navigation">
           <button
             type="button"
@@ -107,7 +107,7 @@ export default function Compare() {
               <h2 id={`${sectionId(row.feature, index)}-title`} className="text-sm font-bold">{row.feature}</h2>
 
               <div className="mt-3 rounded-lg border border-[#D4922A]/30 bg-[#D4922A]/5 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8a5e10] flex items-center gap-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7a5210] flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> TrueAxis HQ
                 </p>
                 <p className="text-sm text-[#4A4A4A] mt-1 leading-6">{row.us}</p>
@@ -162,7 +162,7 @@ export default function Compare() {
             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> Back to top
           </button>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

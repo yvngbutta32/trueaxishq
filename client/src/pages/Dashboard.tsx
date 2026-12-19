@@ -94,7 +94,9 @@ const DEEP_LINK_PANELS: ActivePanel[] = ["overview","clients","scheduling","jobs
 function readPanelFromLocation(): ActivePanel {
   if (typeof window === "undefined") return "overview";
   const param = new URLSearchParams(window.location.search).get("panel");
-  return param && (DEEP_LINK_PANELS as string[]).includes(param) ? (param as ActivePanel) : "overview";
+  // Accept the older "schedule" spelling from stored notification links.
+  const normalized = param === "schedule" ? "scheduling" : param;
+  return normalized && (DEEP_LINK_PANELS as string[]).includes(normalized) ? (normalized as ActivePanel) : "overview";
 }
 
 function prefersReducedMotion(): boolean {
@@ -124,7 +126,7 @@ export default function Dashboard() {
   const [confirm, setConfirm] = useState<ConfirmState>(defaultConfirm);
   const { user, isAuthenticated, loading } = useAuth();
   const [, navigate] = useLocation();
-  const mainRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
   // Notifications — real-time bell
   const { data: notifList } = trpc.notifications.list.useQuery(undefined, { refetchInterval: 30_000, enabled: isAuthenticated });
@@ -463,19 +465,13 @@ export default function Dashboard() {
 
   return (
     <div className="bg-[var(--background)] flex flex-col md:flex-row overflow-x-hidden w-full" style={{ height: '100dvh' }}>
-      {/* Skip link */}
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-xl focus:shadow-lg focus:text-amber-ink focus:font-semibold">
-        Skip to main content
-      </a>
-
       {/* Desktop Sidebar */}
       <div className="hidden md:block">
         <Sidebar active={active} setActive={setActiveWithScroll} collapsed={collapsed} setCollapsed={handleSetCollapsed} />
       </div>
 
       {/* Main Content */}
-      <main
-        id="main-content"
+      <div
         ref={mainRef}
         className={`flex-1 min-w-0 transition-all duration-300 ${collapsed ? "md:ml-16" : "md:ml-60"} md:pb-8 overflow-y-auto overflow-x-hidden`}
         style={{ minHeight: 0 } as React.CSSProperties}
@@ -584,11 +580,21 @@ export default function Dashboard() {
                       notifList.map(n => (
                         <div key={n.id} className={`flex items-start gap-3 px-4 py-3 border-b border-[var(--muted)] hover:bg-[var(--background)] transition-colors ${!n.read ? 'bg-amber-50' : ''}`}>
                           <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${n.type === 'success' ? 'bg-green-400' : n.type === 'error' ? 'bg-red-400' : 'bg-blue-400'}`} />
-                          <div className="flex-1 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowNotifications(false);
+                              const targetPanel = n.link?.match(/[?&]panel=([^&]+)/)?.[1];
+                              if (targetPanel) setActiveWithScroll(decodeURIComponent(targetPanel) as ActivePanel);
+                              else if (n.link) navigate(n.link);
+                            }}
+                            className="flex-1 min-w-0 text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+                            aria-label={`Open notification: ${n.title}`}
+                          >
                             <p className="text-xs font-semibold text-[var(--foreground)] truncate">{n.title}</p>
                             <p className="text-xs text-[var(--muted-foreground)] mt-0.5 line-clamp-2">{n.body}</p>
                             <p className="text-[10px] text-[var(--muted-foreground)] mt-1">{new Date(n.createdAt).toLocaleString()}</p>
-                          </div>
+                          </button>
                           <button onClick={() => dismissNotifMutation.mutate({ id: n.id })} className="p-2 rounded hover:bg-white/12 transition-colors flex-shrink-0" aria-label="Dismiss">
                             <X className="w-3 h-3 text-[var(--muted-foreground)]" />
                           </button>
@@ -611,14 +617,14 @@ export default function Dashboard() {
             <button
               type="button"
               className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
-              aria-label={`Logged in as ${user?.name || "User"}`}
+              aria-label={`Logged in as ${user?.name || "User"}${!((user as { avatarUrl?: string } | null)?.avatarUrl) ? ` ${user?.name?.slice(0, 2).toUpperCase() || "U"}` : ""}`}
               onClick={() => setActiveWithScroll("settings")}
               title="Go to Settings"
             >
               {(user as { avatarUrl?: string } | null)?.avatarUrl ? (
-                <img src={(user as { avatarUrl?: string }).avatarUrl} alt="Profile" className="w-full h-full object-cover" />
+                <img src={(user as { avatarUrl?: string }).avatarUrl} alt="" aria-hidden="true" className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full gradient-amber flex items-center justify-center text-white text-xs font-bold">
+                <div aria-hidden="true" className="w-full h-full gradient-amber flex items-center justify-center text-white text-xs font-bold">
                   {user?.name?.slice(0, 2).toUpperCase() || "U"}
                 </div>
               )}
@@ -632,7 +638,7 @@ export default function Dashboard() {
             <div key={active} className="panel-in">{activePanel}</div>
           </Suspense>
         </div>
-      </main>
+      </div>
 
       {/* Mobile Quick-Stats Strip — always visible above bottom nav */}
       <MobileQuickStats />

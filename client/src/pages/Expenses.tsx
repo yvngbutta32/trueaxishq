@@ -125,7 +125,7 @@ export default function Expenses() {
                 { label: "Total Revenue", value: `$${pnl.totalRevenue.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingUp, color: "#1E6B45", sub: "Paid invoices" },
                 { label: "Total Expenses", value: `$${pnl.totalExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingDown, color: "#C0392B", sub: `${expenseList.length} entries` },
                 { label: "Net Profit", value: `$${pnl.netProfit.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: pnl.netProfit >= 0 ? ArrowUpRight : ArrowDownRight, color: pnl.netProfit >= 0 ? "#5C9275" : "#C0392B", sub: `${pnl.profitMargin}% margin` },
-                { label: "Tax Deductible", value: `$${pnl.taxDeductibleExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: CheckCircle, color: "#8A5E10", sub: "Deductible expenses" },
+                { label: "Tax Deductible", value: `$${pnl.taxDeductibleExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: CheckCircle, color: "#7A5210", sub: "Deductible expenses" },
               ].map(kpi => (
                 <div key={kpi.label} className="bg-white border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">

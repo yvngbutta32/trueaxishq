@@ -66,7 +66,7 @@ function AnalyticsPanel() {
   const totalClients = analytics?.totalClients || 0;
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), icon: DollarSign, color: "#8A5E10" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), icon: DollarSign, color: "#7A5210" },
     { label: "Active Clients", value: String(activeClients), icon: Users, color: "#1B2D4F" },
     { label: "Sessions Booked", value: String(analytics?.completedSessions || 0), icon: Calendar, color: "#1E6B45" },
     { label: "Active Client Share", value: totalClients ? `${Math.round((activeClients / totalClients) * 100)}%` : "0%", icon: TrendingUp, color: "#C0392B" },
@@ -75,7 +75,7 @@ function AnalyticsPanel() {
   // Only two client counts are returned by the overview query, so the breakdown
   // shows Active versus every other client (prospect or inactive) — no duplicate slice.
   const pieData = [
-    { name: "Active clients", value: activeClients, color: "#8A5E10" },
+    { name: "Active clients", value: activeClients, color: "#7A5210" },
     { name: "Prospects and inactive", value: Math.max(totalClients - activeClients, 0), color: "#1B2D4F" },
   ].filter(d => d.value > 0);
 
@@ -261,7 +261,7 @@ function AnalyticsPanel() {
               {analytics.referralSources.slice(0, 6).map((s: { source: string; count: number }, i: number) => {
                 const total = analytics.referralSources.reduce((sum: number, r: { count: number }) => sum + r.count, 0);
                 const pct = total > 0 ? Math.round((s.count / total) * 100) : 0;
-                const colors = ["#D4922A", "#1B2D4F", "#1E6B45", "#C0392B", "#8A5E10", "#6B7280"];
+                const colors = ["#D4922A", "#1B2D4F", "#1E6B45", "#C0392B", "#7A5210", "#6B7280"];
                 return (
                   <div key={s.source} className="flex items-center gap-3">
                     <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: colors[i % colors.length] }} aria-hidden="true" />

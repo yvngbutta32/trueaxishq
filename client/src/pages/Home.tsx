@@ -451,13 +451,13 @@ function Hero({ onCTA }: { onCTA: () => void }) {
       icon: Timer,
       title: "Get moving in your first hour",
       detail: "A short checklist takes you from signup to your first invoice — no consultants or long setup project required.",
-      accent: "#8a5e10",
+      accent: "#7a5210",
     },
     {
       icon: ArrowRightLeft,
       title: "Bringing your work over from another tool?",
       detail: "Import your client list and price book from a CSV, review the preview, and choose what to save. No password for your old system.",
-      accent: "#8a5e10",
+      accent: "#7a5210",
     },
   ];
 
@@ -1415,14 +1415,8 @@ export default function Home() {
 
   return (
     <div style={{ background: "var(--background)", minHeight: "100vh", overflowX: "hidden" }}>
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[#1C2333] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-[#D4922A]"
-      >
-        Skip to main content
-      </a>
       <Nav onCTA={() => setModalOpen(true)} />
-      <main id="main-content" tabIndex={-1} className="outline-none">
+      <div tabIndex={-1} className="outline-none">
         <Hero onCTA={() => setModalOpen(true)} />
         <TickerBar />
         <StatsBar />
@@ -1432,7 +1426,7 @@ export default function Home() {
         <ProductPrinciplesSection />
         <EmailCapture onCTA={() => setModalOpen(true)} />
         <FAQSection />
-      </main>
+      </div>
       <Footer />
       <OnboardingModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </div>

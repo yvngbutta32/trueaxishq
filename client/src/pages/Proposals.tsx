@@ -378,7 +378,7 @@ export default function Proposals() {
             <Button
               onClick={handleAiGenerate}
               disabled={aiGenerateMut.isPending || aiBrief.trim().length < 10}
-              className="bg-[#D4922A] hover:bg-[#8a5e10] text-white font-semibold gap-2 min-w-[140px]"
+              className="bg-[#D4922A] hover:bg-[#7a5210] text-white font-semibold gap-2 min-w-[140px]"
             >
               {aiGenerateMut.isPending ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</>

@@ -3120,6 +3120,7 @@ export const appRouter = router({
         const businessName = userRecord[0]?.businessName || "TrueAxis HQ";
 
         let subject = `Checking in — ${input.clientName}`;
+        let generatedBy: "ai" | "template" = "template";
         let body = `Hi ${input.clientName},\n\nI wanted to reach out and see how you've been doing since our last session together. I hope you've been making great progress on your goals!\n\nI'd love to hear how things are going and discuss what we can work on next. Feel free to reply to this email or book your next session whenever you're ready.\n\nLooking forward to connecting soon!\n\nWarm regards,\n${userName}\n${businessName}`;
 
         try {
@@ -3157,8 +3158,9 @@ export const appRouter = router({
             const parsed = JSON.parse(contentStr);
             subject = parsed.subject || subject;
             body = parsed.body || body;
+            generatedBy = "ai";
           }
-        } catch (_) { /* fallback to default template */ }
+        } catch (_) { /* fallback to the standard template; reported to the client */ }
 
         const [result] = await db.insert(followUps).values({
           userId: ctx.user.id,
@@ -3169,7 +3171,16 @@ export const appRouter = router({
           body,
           status: "draft",
         });
-        return { id: Number((result as any).insertId), subject, body, success: true };
+        return {
+          id: Number((result as any).insertId),
+          subject,
+          body,
+          clientName: input.clientName,
+          clientEmail: input.clientEmail || null,
+          status: "draft",
+          generatedBy,
+          success: true,
+        };
       }),
 
     markSent: protectedProcedure
@@ -6438,7 +6449,7 @@ Only include actions when you have actually generated a complete draft. For gene
             id: `booking-${b.id}`, type: "booking",
             title: b.status === "scheduled" ? `New Booking — ${b.clientName}` : `Booking ${b.status} — ${b.clientName}`,
             body: `${b.service ?? "Session"} on ${b.date} at ${b.time}`,
-            link: "/dashboard?panel=schedule", createdAt: b.createdAt, read: false,
+            link: "/dashboard?panel=scheduling", createdAt: b.createdAt, read: false,
             meta: { bookingId: b.id, status: b.status },
           });
         }
@@ -7364,7 +7375,7 @@ Only include actions when you have actually generated a complete draft. For gene
           title: `Booking Rescheduled — ${booking.clientName}`,
           body: `${booking.clientName} moved ${booking.service ?? "their session"} from ${booking.date} at ${booking.time} to ${input.date} at ${input.time}.`,
           type: "info",
-          link: "/dashboard?panel=schedule",
+          link: "/dashboard?panel=scheduling",
         });
         if (booking.clientEmail) {
           sendEmail({
@@ -7419,7 +7430,7 @@ Only include actions when you have actually generated a complete draft. For gene
           userId: tokenRow.userId,
           title: `Booking Cancelled — ${booking.clientName}`,
           body: `${booking.clientName} cancelled their ${booking.service} on ${booking.date}.`,
-          type: "warning", link: "/dashboard?panel=schedule",
+          type: "warning", link: "/dashboard?panel=scheduling",
         });
         // Send confirmation email to client
         const [host] = await db.select({ bookingUsername: users.bookingUsername }).from(users).where(eq(users.id, tokenRow.userId)).limit(1);

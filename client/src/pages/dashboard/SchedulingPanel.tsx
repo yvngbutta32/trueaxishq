@@ -64,7 +64,7 @@ function SchedulingPanel() {
   const smartSchedule = trpc.ai.smartSchedule.useMutation({
     onSuccess: (data) => {
       setSmartSuggestions(data.suggestions);
-      if (data.suggestions.length > 0) toast.success("AI found 3 optimal time slots!");
+      if (data.suggestions.length > 0) toast.success(`AI found ${data.suggestions.length} optimal time slot${data.suggestions.length === 1 ? "" : "s"}!`);
       else toast.info("No suggestions available. Please enter a date manually.");
     },
     onError: () => toast.error("AI scheduling unavailable. Please set a date manually."),
@@ -135,7 +135,7 @@ function SchedulingPanel() {
         {forecastLoading ? <Skeleton className="mt-4 h-24" /> : !capacityForecast || capacityForecast.days.length === 0 || capacityForecast.days.every(day => day.members.length === 0) ? (
           <p className="mt-4 rounded-lg bg-[var(--background)] px-4 py-3 text-xs text-[var(--muted-foreground)]">No active team members yet. Add team members to see a forward capacity forecast.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="14-day capacity forecast table">
             <table className="w-full min-w-[720px] text-xs">
               <thead>
                 <tr className="text-left text-[var(--muted-foreground)]">

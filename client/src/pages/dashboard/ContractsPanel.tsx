@@ -301,7 +301,7 @@ This agreement is governed by the laws of [State/Country].`,
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${ c.type === "proposal" ? "bg-[#D4922A]/15 text-[#8A5E10]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]" }`}>{c.type}</span>
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${ c.type === "proposal" ? "bg-[#D4922A]/15 text-[#7A5210]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]" }`}>{c.type}</span>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${statusColors[c.status] || "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{c.status}</span>
                     {c.proposalAmount && <span className="text-xs font-semibold text-amber-ink">{formatCurrency(c.proposalAmount)}</span>}
                   </div>
@@ -402,7 +402,7 @@ This agreement is governed by the laws of [State/Country].`,
             <div className="flex items-start justify-between mb-5">
               <div>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide mr-2 ${
-                  previewContract.type === "proposal" ? "bg-[#D4922A]/15 text-[#8A5E10]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]"
+                  previewContract.type === "proposal" ? "bg-[#D4922A]/15 text-[#7A5210]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]"
                 }`}>{previewContract.type}</span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${
                   previewContract.status === "signed" ? "bg-green-500/15 text-green-600" :

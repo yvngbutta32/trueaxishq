@@ -23,8 +23,8 @@ interface GlobalSearchProps {
 
 const TYPE_META = {
   client:   { icon: Users,          label: "Client",   panel: "clients",    color: "#1b2d4f" },
-  invoice:  { icon: FileText,        label: "Invoice",  panel: "billing",    color: "#8A5E10" },
-  booking:  { icon: Calendar,        label: "Booking",  panel: "scheduling", color: "#8A5E10" },
+  invoice:  { icon: FileText,        label: "Invoice",  panel: "billing",    color: "#7A5210" },
+  booking:  { icon: Calendar,        label: "Booking",  panel: "scheduling", color: "#7A5210" },
   contract: { icon: FileSignature,   label: "Contract", panel: "deals",      color: "#1e6b45" },
 } as const;
 
@@ -58,7 +58,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 const OPERATIONAL_SHORTCUTS = [
   { panel: "clients", label: "Clients", detail: "CRM and relationships", icon: Users, color: "#1b2d4f" },
-  { panel: "scheduling", label: "Schedule", detail: "Bookings and calendar", icon: Calendar, color: "#8A5E10" },
+  { panel: "scheduling", label: "Schedule", detail: "Bookings and calendar", icon: Calendar, color: "#7A5210" },
   { panel: "jobs", label: "Jobs", detail: "Work and proof", icon: BriefcaseBusiness, color: "#175537" },
   { panel: "team", label: "Team", detail: "Capacity and assignments", icon: UsersRound, color: "#2c3d56" },
   { panel: "dispatch", label: "Dispatch", detail: "Service visits", icon: MapPin, color: "#C07F1D" },

@@ -82,7 +82,6 @@ export default function Billing() {
 
   return (
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
-      <a href="#main-content" className="skip-link">Skip to main content</a>
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
         <button onClick={() => navigate("/dashboard")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
           <ArrowLeft className="w-4 h-4" />
@@ -97,7 +96,7 @@ export default function Billing() {
         </div>
       </nav>
 
-      <main id="main-content" className="max-w-4xl mx-auto px-4 pt-10 pb-12 page-bottom">
+      <div className="max-w-4xl mx-auto px-4 pt-10 pb-12 page-bottom">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-2xl font-extrabold text-[var(--foreground)] mb-1">
@@ -305,7 +304,7 @@ export default function Billing() {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

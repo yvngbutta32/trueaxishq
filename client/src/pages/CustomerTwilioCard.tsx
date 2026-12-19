@@ -44,7 +44,7 @@ export function CustomerTwilioCard() {
       </div>}
       <p className="mt-2 text-[11px] text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">The auth token is encrypted at rest and is never shown after saving.</p>
       <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[#FFF9ED] p-3">
-        <p className="text-xs font-semibold text-[#8a5e10]">No Twilio account? Use prepaid TrueAxis-managed SMS credit</p>
+        <p className="text-xs font-semibold text-[#7a5210]">No Twilio account? Use prepaid TrueAxis-managed SMS credit</p>
         <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Prepay SMS credit and TrueAxis sends through its managed Twilio line. Each managed message costs {priceCents}¢. A message is refused before it would exceed your balance or monthly cap. Voice minutes still need your own Twilio account.</p>
         <div className="mt-2 grid grid-cols-3 gap-2 rounded-lg bg-white p-2.5 text-center">
           <div><p className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">Balance</p><p className="text-sm font-bold text-[var(--foreground)]">{usd(balanceCents)}</p></div>
@@ -52,7 +52,7 @@ export function CustomerTwilioCard() {
           <div><p className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">Monthly cap</p><p className="text-sm font-bold text-[var(--foreground)]">{usd(monthlyCapCents)}</p></div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {TOPUP_AMOUNTS.map(amount => <Button key={amount} size="sm" variant="outline" className="border-[#D4922A]/40 text-[#8a5e10]" onClick={() => topUp.mutate({ amountCents: amount, origin: window.location.origin })} disabled={topUp.isPending}>{topUp.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `Add $${amount / 100}`}</Button>)}
+          {TOPUP_AMOUNTS.map(amount => <Button key={amount} size="sm" variant="outline" className="border-[#D4922A]/40 text-[#7a5210]" onClick={() => topUp.mutate({ amountCents: amount, origin: window.location.origin })} disabled={topUp.isPending}>{topUp.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `Add $${amount / 100}`}</Button>)}
           <span className="text-xs text-[color-mix(in oklab, var(--foreground) 58%, transparent)]">{prepaidActive ? "Prepaid SMS is active." : "Adding credit turns on prepaid SMS."}</span>
         </div>
       </div>

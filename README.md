@@ -63,7 +63,7 @@ The only cost that can ever exist is a percentage of revenue you chose to collec
 | Database  | MySQL (mysql2 pool) |
 | Payments  | Stripe (checkout + webhook-driven status) |
 | Calendar  | Google Calendar API (OAuth), iCal feed export |
-| Tests     | Vitest (1,150 tests), CI-gated typecheck + lint + build + bundle budget |
+| Tests     | Vitest (1,168 tests), CI-gated typecheck + lint + build + bundle budget |
 
 ## Quick start
 

@@ -264,7 +264,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: "Total Hours", value: totalHours + "h", icon: Clock, color: "#1b2d4f" },
-          { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "#8A5E10" },
+          { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "#7A5210" },
           { label: "Sessions Today", value: String(todayCount), icon: Timer, color: "#1E6B45" },
           { label: "Avg Rate/hr", value: avgRate !== null ? formatCurrency(avgRate) : "—", icon: TrendingUp, color: "#C0392B" },
         ].map(c => (

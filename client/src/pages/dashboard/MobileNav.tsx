@@ -264,7 +264,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
             type="button"
             ref={moreButtonRef}
             onClick={() => setShowSheet(v => !v)}
-            aria-label="All features"
+            aria-label="More — all features"
             aria-expanded={showSheet}
             aria-controls="mobile-all-features"
             className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"

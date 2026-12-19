@@ -79,7 +79,7 @@ export default function AssetScanPage() {
     d ? new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : null;
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-4 py-8">
+    <div className="min-h-screen bg-[var(--background)] px-4 py-8">
       <div className="mx-auto max-w-lg space-y-4">
         {loading && !data ? (
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] bg-white p-10 text-center">
@@ -145,7 +145,7 @@ export default function AssetScanPage() {
                     <textarea id="asset-req-msg" required rows={3} value={message} onChange={e => setMessage(e.target.value.slice(0, 2000))} placeholder="e.g. The unit is making a loud noise and won't start." className="mt-1 block w-full rounded-lg border border-[color-mix(in oklab, var(--foreground) 16%, transparent)] bg-white px-3 py-2 text-sm font-normal outline-none focus:ring-2 focus:ring-[#D4922A]/35" />
                   </label>
                   {formError && <p className="text-xs font-medium text-rose-700">{formError}</p>}
-                  <button type="submit" disabled={sending} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#D4922A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#8a5e10] disabled:opacity-60">
+                  <button type="submit" disabled={sending} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#D4922A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#7a5210] disabled:opacity-60">
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     {sending ? "Sending…" : "Send service request"}
                   </button>
@@ -155,6 +155,6 @@ export default function AssetScanPage() {
           </>
         ) : null}
       </div>
-    </main>
+    </div>
   );
 }
