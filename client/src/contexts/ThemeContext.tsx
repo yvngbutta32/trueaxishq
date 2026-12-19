@@ -36,7 +36,8 @@ export function ThemeProvider({
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("sb_theme") as Theme | null;
+      let stored: Theme | null = null;
+      try { stored = localStorage.getItem("sb_theme") as Theme | null; } catch { stored = null; }
       if (stored && ["light", "dark", "system"].includes(stored)) return stored;
     }
     return defaultTheme;
@@ -54,7 +55,7 @@ export function ThemeProvider({
     } else {
       root.classList.remove("dark");
     }
-    localStorage.setItem("sb_theme", theme);
+    try { localStorage.setItem("sb_theme", theme); } catch { /* private mode */ }
   }, [theme]);
 
   // Listen for system preference changes

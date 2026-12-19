@@ -71,12 +71,14 @@ function ClientsPanel() {
 
   // Read search from header quick-search on mount
   useEffect(() => {
-    const stored = sessionStorage.getItem("dashboardSearch");
-    if (stored) {
-      setSearch(stored);
-      setDebouncedSearch(stored);
-      sessionStorage.removeItem("dashboardSearch");
-    }
+    try {
+      const stored = sessionStorage.getItem("dashboardSearch");
+      if (stored) {
+        setSearch(stored);
+        setDebouncedSearch(stored);
+        sessionStorage.removeItem("dashboardSearch");
+      }
+    } catch { /* private mode */ }
   }, []);
 
   // Debounce search to prevent excessive API calls

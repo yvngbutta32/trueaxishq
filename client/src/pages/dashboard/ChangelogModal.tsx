@@ -46,8 +46,13 @@ const CHANGELOG_VERSION = "1.4.4";
 const CHANGELOG_KEY = `trueaxis_changelog_${CHANGELOG_VERSION}`;
 
 function ChangelogModal() {
-  const [open, setOpen] = useState(() => !localStorage.getItem(CHANGELOG_KEY));
-  const dismiss = () => { localStorage.setItem(CHANGELOG_KEY, "1"); setOpen(false); };
+  const [open, setOpen] = useState(() => {
+    try { return !localStorage.getItem(CHANGELOG_KEY); } catch { return true; }
+  });
+  const dismiss = () => {
+    try { localStorage.setItem(CHANGELOG_KEY, "1"); } catch { /* private mode */ }
+    setOpen(false);
+  };
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="What's new">
