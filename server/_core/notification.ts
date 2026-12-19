@@ -1,10 +1,39 @@
 import { TRPCError } from "@trpc/server";
 import { sendEmail } from "./email";
+import { getDb } from "../db";
+import { notifications } from "../../drizzle/schema";
 
 export type NotificationPayload = {
   title: string;
   content: string;
 };
+
+export type InAppNotificationPayload = {
+  userId: number;
+  title: string;
+  body: string;
+  type?: "info" | "success" | "warning" | "error";
+  link?: string;
+};
+
+/**
+ * Adds one row to the owner's in-app notification bell. Best-effort: callers
+ * use `.catch(() => {})` so a failed bell write never blocks the main action.
+ */
+export async function createInAppNotification(payload: InAppNotificationPayload): Promise<void> {
+  const title = trimValue(payload.title).slice(0, 255);
+  const body = trimValue(payload.body);
+  if (!title || !body) return;
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(notifications).values({
+    userId: payload.userId,
+    title,
+    body,
+    type: payload.type ?? "info",
+    link: payload.link ?? null,
+  });
+}
 
 const TITLE_MAX_LENGTH = 1200;
 const CONTENT_MAX_LENGTH = 20000;

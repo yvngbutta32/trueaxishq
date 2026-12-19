@@ -4,7 +4,7 @@ import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { users, invoices, invoicePayments, stripeWebhookEvents, stripeAccounts, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
 import { summarizeInvoicePayments } from "./invoicePayments";
-import { notifyOwner } from "./_core/notification";
+import { createInAppNotification, notifyOwner } from "./_core/notification";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
 
 // ─── DB-backed receipt, idempotency, and recovery ─────────────────────────────
@@ -207,6 +207,13 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
             depositPaidAt: new Date(),
             updatedAt: new Date(),
           }).where(eq(bookings.id, bookingIdNum));
+          await createInAppNotification({
+            userId: existingBooking.userId,
+            title: `Booking Deposit Paid — ${session.metadata?.client_name ?? "Client"}`,
+            body: `The $${(Number(session.metadata?.deposit_amount_cents ?? 0) / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
+            type: "success",
+            link: "/dashboard?panel=scheduling",
+          }).catch(() => {});
           notifyOwner({
             title: `💰 Booking Deposit Paid — ${session.metadata?.client_name ?? "Client"}`,
             content: `The $${(Number(session.metadata?.deposit_amount_cents ?? 0) / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
@@ -279,12 +286,26 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
           });
           if (appliedCents <= 0) break;
           if (settled) {
+            await createInAppNotification({
+              userId: existingInv.userId,
+              title: `Invoice Paid — ${session.metadata?.client_name ?? "Client"}`,
+              body: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} has been paid via Stripe Checkout.`,
+              type: "success",
+              link: "/dashboard?panel=billing",
+            }).catch(() => {});
             notifyOwner({
               title: `💰 Invoice Paid — ${session.metadata?.client_name ?? "Client"}`,
               content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} has been paid via Stripe Checkout.`,
             }).catch(() => {});
             console.log(`[Webhook] Invoice ${invoiceIdMeta} auto-marked as paid via Stripe Checkout.`);
           } else {
+            await createInAppNotification({
+              userId: existingInv.userId,
+              title: `Partial Payment — ${session.metadata?.client_name ?? "Client"}`,
+              body: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} received $${(appliedCents / 100).toFixed(2)} via Stripe Checkout. A balance remains.`,
+              type: "info",
+              link: "/dashboard?panel=billing",
+            }).catch(() => {});
             notifyOwner({
               title: `💰 Partial Payment — ${session.metadata?.client_name ?? "Client"}`,
               content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} received $${(appliedCents / 100).toFixed(2)} via Stripe Checkout. A balance remains.`,

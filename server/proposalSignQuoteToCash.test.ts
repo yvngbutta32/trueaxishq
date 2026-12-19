@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { proposals, invoices, users } from "../drizzle/schema";
+import { proposals, invoices, notifications, users } from "../drizzle/schema";
 
 const { getDbMock } = vi.hoisted(() => ({
   getDbMock: vi.fn(),
@@ -126,12 +126,19 @@ describe("proposal sign quote-to-cash continuation", () => {
     expect(result.payUrl).toMatch(/^\/pay\/[0-9a-f]{64}$/);
     expect(result.bookingUrl).toBe("/book/aaronwash");
 
-    expect(inserts).toHaveLength(1);
-    expect(inserts[0].table).toBe(invoices);
-    expect(inserts[0].values.userId).toBe(3);
-    expect(inserts[0].values.status).toBe("draft");
-    expect(inserts[0].values.payLinkToken).toHaveLength(64);
-    expect(inserts[0].values.amount).toBe("400");
+    const invoiceInserts = inserts.filter((row) => row.table === invoices);
+    expect(invoiceInserts).toHaveLength(1);
+    expect(invoiceInserts[0].values.userId).toBe(3);
+    // A signed proposal is payable at once, so its invoice is sent (not draft).
+    expect(invoiceInserts[0].values.status).toBe("sent");
+    expect(invoiceInserts[0].values.payLinkToken).toHaveLength(64);
+    expect(invoiceInserts[0].values.amount).toBe("400");
+
+    // The owner also gets an in-app bell notification that links to Billing.
+    const bellInserts = inserts.filter((row) => row.table === notifications);
+    expect(bellInserts).toHaveLength(1);
+    expect(bellInserts[0].values.userId).toBe(3);
+    expect(bellInserts[0].values.link).toBe("/dashboard?panel=billing");
 
     expect(proposalUpdates).toHaveLength(1);
     expect(proposalUpdates[0].linkedInvoiceId).toBe(42);
@@ -165,7 +172,7 @@ describe("proposal sign quote-to-cash continuation", () => {
     expect(result.success).toBe(true);
     expect(result.payUrl).toBeNull();
     expect(result.invoiceNumber).toBeNull();
-    expect(inserts).toHaveLength(0);
+    expect(inserts.filter((row) => row.table === invoices)).toHaveLength(0);
   });
 
   it("omits the booking continuation when the owner has no booking username", async () => {

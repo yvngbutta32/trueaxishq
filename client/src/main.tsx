@@ -8,46 +8,22 @@ import App from "./App";
 import { getLoginUrl } from "./const";
 import "./index.css";
 import { isExpectedPublicRecoveryPath } from "@shared/publicRecoveryTelemetry";
+import { shouldRetryTrpcCall } from "@shared/trpcRetryPolicy";
 
 // ─── Hardened QueryClient ─────────────────────────────────────────────────────
 // Retry up to 3 times on transient failures, but never on auth/forbidden errors
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (failureCount, error) => {
-        if (error instanceof TRPCClientError) {
-          const code = error.data?.code;
-          if (
-            code === "UNAUTHORIZED" ||
-            code === "FORBIDDEN" ||
-            code === "NOT_FOUND" ||
-            code === "BAD_REQUEST" ||
-            code === "PRECONDITION_FAILED"
-          ) {
-            return false;
-          }
-        }
-        return failureCount < 3;
-      },
+      retry: (failureCount, error) =>
+        shouldRetryTrpcCall(failureCount, 3, error instanceof TRPCClientError ? error.data?.code : undefined),
       retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10000),
       staleTime: 30_000,
       refetchOnWindowFocus: false,
     },
     mutations: {
-      retry: (failureCount, error) => {
-        if (error instanceof TRPCClientError) {
-          const code = error.data?.code;
-          if (
-            code === "UNAUTHORIZED" ||
-            code === "FORBIDDEN" ||
-            code === "BAD_REQUEST" ||
-            code === "PRECONDITION_FAILED"
-          ) {
-            return false;
-          }
-        }
-        return failureCount < 2;
-      },
+      retry: (failureCount, error) =>
+        shouldRetryTrpcCall(failureCount, 2, error instanceof TRPCClientError ? error.data?.code : undefined),
     },
   },
 });

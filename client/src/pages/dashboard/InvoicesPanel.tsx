@@ -105,7 +105,7 @@ function InvoicesPanel() {
   // Refund modal state (records money returned against a paid invoice)
   const [refundInvoice, setRefundInvoice] = useState<any>(null);
   const [refundForm, setRefundForm] = useState<{ amount: string; method: "cash" | "check" | "bank_transfer" | "card" | "stripe" | "other"; note: string }>({ amount: "", method: "other", note: "" });
-  const [form, setForm] = useState({ clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" as "draft" | "sent" });
+  const [form, setForm] = useState({ clientId: "", clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" as "draft" | "sent" });
   const setInvFormField = useFormFields(setForm);
   // Pre-called stable setters — NEVER call setInvFormField("x") inline in JSX
   // because that creates a new function reference every render, bypassing React.memo
@@ -230,7 +230,7 @@ function InvoicesPanel() {
   const { data: clientList } = trpc.clients.list.useQuery({ search: "", status: "all" });
 
   const createInvoice = trpc.invoices.create.useMutation({
-    onSuccess: (created) => { const count = (created as { installmentCount?: number }).installmentCount ?? 1; utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success(count > 1 ? `Created ${count} installment invoices!` : "Invoice created!"); setShowAdd(false); setForm({ clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" }); setLineItems([]); setUseLineItems(false); setInstallments("1"); },
+    onSuccess: (created) => { const count = (created as { installmentCount?: number }).installmentCount ?? 1; utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); toast.success(count > 1 ? `Created ${count} installment invoices!` : "Invoice created!"); setShowAdd(false); setForm({ clientId: "", clientName: "", clientEmail: "", service: "", amount: "", dueDate: "", notes: "", status: "draft" }); setLineItems([]); setUseLineItems(false); setInstallments("1"); },
     onError: (e) => toast.error(e.message),
   });
   const updateInvoice = trpc.invoices.update.useMutation({
@@ -724,7 +724,7 @@ function InvoicesPanel() {
         <div className="space-y-4">
           <div>
             <label htmlFor="invoice-client-create" className="block text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Select Client</label>
-            <select id="invoice-client-create" onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setForm(p => ({ ...p, clientName: c.name, clientEmail: c.email || "" })); }} className="form-input-light">
+            <select id="invoice-client-create" value={form.clientId} onChange={e => { const pid = parseInt(e.target.value, 10); const c = !isNaN(pid) ? clientList?.find(c => c.id === pid) : undefined; if (c) setForm(p => ({ ...p, clientId: String(c.id), clientName: c.name, clientEmail: c.email || "" })); else setForm(p => ({ ...p, clientId: "" })); }} className="form-input-light">
               <option value="">— Or enter manually below —</option>
               {clientList?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -814,7 +814,7 @@ function InvoicesPanel() {
           </div>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
+            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), clientId: form.clientId ? Number(form.clientId) : undefined, installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
               {createInvoice.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Invoice"}
             </Button>
           </div>

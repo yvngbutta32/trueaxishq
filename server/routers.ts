@@ -15,7 +15,7 @@ import QRCode from "qrcode";
 import { publicProcedure, protectedProcedure, staffProcedure, adminProcedure, ownerProcedure, router } from "./_core/trpc";
 import { ENV } from "./_core/env";
 import { invokeLLM } from "./_core/llm";
-import { notifyOwner } from "./_core/notification";
+import { createInAppNotification, notifyOwner } from "./_core/notification";
 import { geocodeLabelWithNominatim, normalizeGeocodeLabel, GEOCODE_BATCH_LIMIT } from "./_core/geocode";
 import { getVoiceStatus, VOICE_DEFAULT_GREETINGS, VOICE_LANGUAGES, phrase, normalizeVoiceLanguage, type VoiceLanguage as VoiceLanguageCode } from "./_core/voiceAgent";
 import { buyLineNumber, getActiveLine, getLineOverview, getVoiceLineStatus as getVoiceLineDeploymentStatus, releaseLineNumber } from "./_core/voiceLines";
@@ -2317,6 +2317,15 @@ export const appRouter = router({
             .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
           if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
         }
+        // Link the invoice to the client record so it shows in the Client Portal.
+        // When the form only has an email (manual entry or a signed proposal),
+        // match the owner's client with that email.
+        let resolvedClientId: number | null = input.clientId || null;
+        if (!resolvedClientId && input.clientEmail) {
+          const [matchedClient] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.userId, ctx.user.id), eq(clients.email, input.clientEmail))).limit(1);
+          if (matchedClient) resolvedClientId = matchedClient.id;
+        }
         let totalAmount = input.amount ?? 0;
         if (input.lineItems && input.lineItems.length > 0) {
           totalAmount = input.lineItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
@@ -2338,7 +2347,7 @@ export const appRouter = router({
               const label = `${baseLabel} — Payment ${slice.index} of ${schedule.length}`;
               const [result] = await tx.insert(invoices).values({
                 userId: ctx.user.id,
-                clientId: input.clientId || null,
+                clientId: resolvedClientId,
                 invoiceNumber,
                 clientName: input.clientName,
                 clientEmail: input.clientEmail || null,
@@ -2355,7 +2364,7 @@ export const appRouter = router({
           });
           // Workflow events fire only after the commit, so a rollback never announces invoices that do not exist.
           for (const invoice of createdInvoices) {
-            await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, amount: invoice.amount, clientId: input.clientId ?? null, clientName: input.clientName });
+            await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, amount: invoice.amount, clientId: resolvedClientId, clientName: input.clientName });
           }
           const firstInvoice = createdInvoices[0];
           return { id: firstInvoice.id, invoiceNumber: firstInvoice.invoiceNumber, success: true, invoiceIds: createdInvoices.map(invoice => invoice.id), installmentCount: createdInvoices.length };
@@ -2363,7 +2372,7 @@ export const appRouter = router({
         const invoiceNumber = generateInvoiceNumber();
         const [result] = await db.insert(invoices).values({
           userId: ctx.user.id,
-          clientId: input.clientId || null,
+          clientId: resolvedClientId,
           invoiceNumber,
           clientName: input.clientName,
           clientEmail: input.clientEmail || null,
@@ -2375,7 +2384,7 @@ export const appRouter = router({
           notes: input.notes || null,
         });
         const invoiceId = Number((result as any).insertId);
-        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId, invoiceNumber, amount: Number(totalAmount), clientId: input.clientId ?? null, clientName: input.clientName });
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId, invoiceNumber, amount: Number(totalAmount), clientId: resolvedClientId, clientName: input.clientName });
         return { id: invoiceId, invoiceNumber, success: true };
       }),
 
@@ -3034,8 +3043,15 @@ export const appRouter = router({
           slotKey: `${ctx.user.id}|${input.date}|${input.time}`,
         });
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.booking.created", { bookingId: Number((result as any).insertId), clientName: input.clientName, service: input.service ?? null, date: input.date, time: input.time });
-        // Web push is best-effort: never blocks or fails the booking.
+        // Web push and the in-app bell are best-effort: never block or fail the booking.
         void sendPushToUser(ctx.user.id, "New booking created", `${input.clientName} — ${input.service ?? "booking"} on ${input.date} at ${input.time}`, "/bookings").catch(() => {});
+        await createInAppNotification({
+          userId: ctx.user.id,
+          title: `New Booking — ${input.clientName}`,
+          body: `${input.clientName} — ${input.service ?? "booking"} on ${input.date} at ${input.time}.`,
+          type: "success",
+          link: "/dashboard?panel=scheduling",
+        }).catch(() => {});
         return { id: Number((result as any).insertId), success: true };
       }),
 
@@ -4384,6 +4400,13 @@ Only include actions when you have actually generated a complete draft. For gene
           })));
         }
         if (host[0].notifyNewBooking !== false) {
+          await createInAppNotification({
+            userId: hostId,
+            title: `New Booking — ${input.clientName}`,
+            body: `${input.clientName} (${input.clientEmail}) booked ${input.service} on ${input.preferredDate} at ${input.preferredTime}.`,
+            type: "success",
+            link: "/dashboard?panel=scheduling",
+          }).catch(() => {});
           notifyOwner({
             title: `New Booking — ${input.clientName}`,
             content: `${input.clientName} (${input.clientEmail}) booked a ${input.service} on ${input.preferredDate} at ${input.preferredTime}.`,
@@ -8236,17 +8259,26 @@ Only include actions when you have actually generated a complete draft. For gene
           // transaction so an invoice failure cannot leave a signed proposal
           // without its promised linked invoice.
           if (row.linkedInvoiceId) return { invoiceNumber: null, payUrl: null };
+          // Link the invoice to the client record so it shows in the Client Portal.
+          let linkedClientId = row.clientId ?? null;
+          if (!linkedClientId && row.clientEmail) {
+            const [matchedClient] = await tx.select({ id: clients.id }).from(clients)
+              .where(and(eq(clients.userId, row.userId), eq(clients.email, row.clientEmail))).limit(1);
+            if (matchedClient) linkedClientId = matchedClient.id;
+          }
           const nextInvoiceNumber = generateInvoiceNumber();
           const payToken = randomBytes(32).toString("hex");
+          // The client accepted the proposal by signing, so the invoice is ready
+          // to pay at once: the signed screen shows its Pay now link.
           const [createdInvoice] = await tx.insert(invoices).values({
             userId: row.userId,
-            clientId: row.clientId ?? null,
+            clientId: linkedClientId,
             invoiceNumber: nextInvoiceNumber,
             clientName: row.clientName,
             clientEmail: row.clientEmail || null,
             service: row.title,
             amount: String(selectedTotal ?? row.total),
-            status: "draft",
+            status: "sent",
             lineItems: selectedPackage ? JSON.stringify(selectedLineItems) : row.lineItems,
             payLinkToken: payToken,
             notes: row.notes,
@@ -8262,10 +8294,17 @@ Only include actions when you have actually generated a complete draft. For gene
         const [owner] = await db.select({ bookingUsername: users.bookingUsername }).from(users).where(eq(users.id, row.userId)).limit(1);
         if (owner?.bookingUsername) bookingUrl = `/book/${owner.bookingUsername}`;
 
-        // Notify the owner
+        // Notify the owner: in-app bell plus email/console alert.
+        await createInAppNotification({
+          userId: row.userId,
+          title: `Proposal Signed: ${row.title}`,
+          body: `${row.clientName} signed "${row.title}"${selectedPackage ? ` (package: ${selectedPackage.name})` : ""} for $${(selectedTotal ?? parseFloat(String(row.total))).toLocaleString()}.${invoiceNumber ? ` Invoice ${invoiceNumber} is ready in Billing.` : ""}`,
+          type: "success",
+          link: "/dashboard?panel=billing",
+        }).catch(() => {});
         notifyOwner({
           title: `Proposal Signed: ${row.title}`,
-          content: `${row.clientName} signed your proposal "${row.title}"${selectedPackage ? ` after selecting ${selectedPackage.name}` : ""} for $${(selectedTotal ?? parseFloat(String(row.total))).toLocaleString()}.${invoiceNumber ? ` Draft invoice ${invoiceNumber} is ready in Billing.` : ""}`,
+          content: `${row.clientName} signed your proposal "${row.title}"${selectedPackage ? ` after selecting ${selectedPackage.name}` : ""} for $${(selectedTotal ?? parseFloat(String(row.total))).toLocaleString()}.${invoiceNumber ? ` Invoice ${invoiceNumber} is ready in Billing.` : ""}`,
         }).catch(() => {});
         return { success: true, selectedPackageId: selectedPackage?.id ?? null, total: selectedTotal ?? Number(row.total), invoiceNumber, payUrl, bookingUrl };
       }),
