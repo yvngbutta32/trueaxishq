@@ -12,6 +12,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/mysql-core";
+import { sql } from "drizzle-orm";
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 
@@ -661,8 +662,9 @@ export const timeEntries = mysqlTable("timeEntries", {
   billable: boolean("billable").default(true).notNull(),
   invoiced: boolean("invoiced").default(false).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
+  runningUserId: int("runningUserId").generatedAlwaysAs(sql`CASE WHEN endedAt IS NULL THEN userId ELSE NULL END`, { mode: "stored" }),
 },
-(t) => [index("timeEntries_userId_idx").on(t.userId), index("timeEntries_jobId_idx").on(t.jobId)]
+(t) => [index("timeEntries_userId_idx").on(t.userId), index("timeEntries_jobId_idx").on(t.jobId), uniqueIndex("timeEntries_one_running_per_user").on(t.runningUserId)]
 );
 
 export type TimeEntry = typeof timeEntries.$inferSelect;

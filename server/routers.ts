@@ -2662,6 +2662,10 @@ export const appRouter = router({
         });
         const { summaryAfter: after, inv } = afterResult;
         const settled = after.balanceCents === 0;
+        await db.insert(auditLogs).values({
+          userId: ctx.user.id, action: "invoice.payment_recorded", entityType: "invoice", entityId: inv.id,
+          details: JSON.stringify({ amountCents: input.amountCents, method: input.method, paidCents: after.paidCents, balanceCents: after.balanceCents }),
+        });
         if (settled) {
           await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: after.amountCents / 100 });
         }
