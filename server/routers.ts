@@ -2023,8 +2023,8 @@ export const appRouter = router({
         // Unique by construction (64-hex from CSPRNG); retry on the (astronomically unlikely) collision.
         for (let attempt = 0; attempt < 3; attempt++) {
           const token = randomBytes(32).toString("hex");
-                      const minted = await db.update(customerAssets).set({ scanToken: token, updatedAt: new Date() })
-              .where(and(eq(customerAssets.id, asset.id), eq(customerAssets.userId, ctx.user.id), isNull(customerAssets.scanToken)));
+          const minted = await db.update(customerAssets).set({ scanToken: token, updatedAt: new Date() })
+            .where(and(eq(customerAssets.id, asset.id), eq(customerAssets.userId, ctx.user.id), isNull(customerAssets.scanToken)));
           if (minted[0].affectedRows) return { token, scanUrl: assetScanUrl(token) };
           const [again] = await db.select().from(customerAssets).where(and(eq(customerAssets.id, asset.id), eq(customerAssets.userId, ctx.user.id))).limit(1);
           if (again?.scanToken) return { token: again.scanToken, scanUrl: assetScanUrl(again.scanToken) };
