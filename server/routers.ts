@@ -4522,9 +4522,15 @@ Only include actions when you have actually generated a complete draft. For gene
       const db = await requireDb();
       const userClients = await db.select().from(clients).where(eq(clients.userId, ctx.user.id)).orderBy(desc(clients.createdAt));
       const pulseRecords = await db.select().from(clientPulse).where(eq(clientPulse.userId, ctx.user.id));
+      // Newest pulse row per client (legacy duplicates may exist before the 0097 unique index).
+      const pulseByClient = new Map<number, (typeof pulseRecords)[number]>();
+      for (const record of pulseRecords) {
+        const previous = pulseByClient.get(record.clientId);
+        if (!previous || record.id > previous.id) pulseByClient.set(record.clientId, record);
+      }
       return userClients.map((client) => ({
         client,
-        pulse: pulseRecords.find((p) => p.clientId === client.id) ?? null,
+        pulse: pulseByClient.get(client.id) ?? null,
       }));
     }),
 
@@ -4549,7 +4555,8 @@ Only include actions when you have actually generated a complete draft. For gene
       .query(async ({ ctx, input }) => {
         const db = await requireDb();
         const [pulse] = await db.select().from(clientPulse)
-          .where(and(eq(clientPulse.clientId, input.clientId), eq(clientPulse.userId, ctx.user.id))).limit(1);
+          .where(and(eq(clientPulse.clientId, input.clientId), eq(clientPulse.userId, ctx.user.id)))
+          .orderBy(desc(clientPulse.id)).limit(1);
         return pulse ?? null;
       }),
 

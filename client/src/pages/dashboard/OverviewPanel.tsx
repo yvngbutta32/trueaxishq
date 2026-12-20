@@ -281,7 +281,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="text-center p-3 bg-[var(--background)] rounded-xl">
-                <p className="text-2xl font-extrabold" style={{ color: avgScore !== null ? (avgScore >= 70 ? "#1E6B45" : avgScore >= 40 ? "#7A5210" : "#C0392B") : "#9CA3AF" }}>{avgScore ?? "—"}</p>
+                <p className="text-2xl font-extrabold" style={{ color: avgScore !== null ? (avgScore >= 75 ? "#1E6B45" : avgScore >= 50 ? "#7A5210" : "#C0392B") : "#9CA3AF" }}>{avgScore ?? "—"}</p>
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Avg Health</p>
               </div>
               <div className="text-center p-3 bg-red-500/10 rounded-xl">
@@ -289,7 +289,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Churn Risk</p>
               </div>
               <div className="text-center p-3 bg-yellow-50 rounded-xl">
-                <p className="text-2xl font-extrabold text-yellow-600">{goingSilent}</p>
+                <p className="text-2xl font-extrabold text-amber-ink">{goingSilent}</p>
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Going Silent</p>
               </div>
               <div className="text-center p-3 bg-[#D4922A]/10 rounded-xl">

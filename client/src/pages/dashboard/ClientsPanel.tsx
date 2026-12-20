@@ -457,10 +457,12 @@ function ClientsPanel() {
                   const p = pulseMap.get(c.id);
                   if (!p) return null;
                   const score = p.healthScore;
-                  const isGood = score >= 70;
-                  const isMid = score >= 40;
+                  // Bands mirror PULSE_BANDS in server/pulseEngine.ts.
+                  const isGood = score >= 75;
+                  const isMid = score >= 50;
+                  const isWatch = score >= 25;
                   const bg = isGood ? "#1E6B45" : isMid ? "#7A5210" : "#C0392B";
-                  const label = isGood ? "Healthy" : isMid ? "Needs attention" : "At risk";
+                  const label = isGood ? "Healthy" : isMid ? "Maintain" : isWatch ? "Going silent" : "Churn risk";
                   return (
                     <span
                       title={`Client Pulse: ${score}/100 — ${label}`}

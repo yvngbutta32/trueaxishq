@@ -418,7 +418,12 @@ export const clientPulse = mysqlTable("clientPulse", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 },
-(t) => [index("clientPulse_userId_idx").on(t.userId), index("clientPulse_clientId_idx").on(t.clientId)]
+(t) => [
+  index("clientPulse_userId_idx").on(t.userId),
+  index("clientPulse_clientId_idx").on(t.clientId),
+  // One pulse row per client per user. Makes the engine's upsert atomic.
+  uniqueIndex("clientPulse_userId_clientId_unique").on(t.userId, t.clientId),
+]
 );
 
 export type ClientPulse = typeof clientPulse.$inferSelect;

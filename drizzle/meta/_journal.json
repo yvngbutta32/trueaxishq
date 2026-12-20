@@ -673,6 +673,13 @@
       "when": 1797700000000,
       "tag": "0096_backfill_invoice_client_links",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0097_clientpulse_unique_client",
+      "breakpoints": true
     }
   ]
 }

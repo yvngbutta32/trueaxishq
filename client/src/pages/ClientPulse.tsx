@@ -59,12 +59,18 @@ interface PulseRecord {
 
 // ─── Health Score Ring ────────────────────────────────────────────────────────
 
+// Score bands — keep in sync with PULSE_BANDS in server/pulseEngine.ts.
+const HEALTHY_MIN = 75;
+const MAINTAIN_MIN = 50;
+
+function tierColor(score: number) {
+  if (score >= HEALTHY_MIN) return "#1E6B45";
+  if (score >= MAINTAIN_MIN) return "#7A5210";
+  return "#C0392B";
+}
+
 function HealthRing({ score }: { score: number }) {
-  const color =
-    score >= 75 ? "#D4922A" :
-    score >= 50 ? "#D4922A" :
-    score >= 25 ? "#C07F1D" :
-    "#C0392B";
+  const color = tierColor(score);
 
   const radius = 20;
   const circumference = 2 * Math.PI * radius;
@@ -95,7 +101,8 @@ function RiskBadge({ pulse }: { pulse: PulseRecord["pulse"] }) {
   if (pulse.churnRisk) return <Badge className="bg-red-500/15 text-[#8C2417] border-red-200 text-xs gap-1"><AlertTriangle className="w-3 h-3" />Churn Risk</Badge>;
   if (pulse.goingSilent) return <Badge className="bg-orange-500/15 text-orange-600 border-orange-200 text-xs gap-1"><Clock className="w-3 h-3" />Going Silent</Badge>;
   if (pulse.upsellReady) return <Badge className="bg-amber-500/15 text-[#7A520D] border-amber-700/30 text-xs gap-1"><TrendingUp className="w-3 h-3" />Upsell Ready</Badge>;
-  return <Badge className="bg-green-500/15 text-green-600 border-green-200 text-xs gap-1"><Heart className="w-3 h-3" />Healthy</Badge>;
+  if (pulse.healthScore >= HEALTHY_MIN) return <Badge className="bg-green-500/15 text-green-600 border-green-200 text-xs gap-1"><Heart className="w-3 h-3" />Healthy</Badge>;
+  return <Badge className="bg-slate-500/15 text-slate-700 border-slate-300 text-xs gap-1"><Heart className="w-3 h-3" />Maintain</Badge>;
 }
 
 // ─── Action Type Config ───────────────────────────────────────────────────────
