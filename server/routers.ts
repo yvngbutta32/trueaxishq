@@ -6666,7 +6666,7 @@ Only include actions when you have actually generated a complete draft. For gene
         const [owner] = await db.select({ businessName: users.businessName }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
         const token = randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-        await db.update(jobSubcontractors).set({ token, expiresAt }).where(eq(jobSubcontractors.id, assignment.id));
+        await db.update(jobSubcontractors).set({ token, expiresAt }).where(and(eq(jobSubcontractors.id, assignment.id), eq(jobSubcontractors.userId, ctx.user.id)));
         const inviteUrl = `/sub/${token}`;
         let smsDelivered = false;
         if (sub && getSmsDeliveryStatus().configured) {
@@ -6693,7 +6693,7 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!assignment) throw new TRPCError({ code: "NOT_FOUND", message: "Invitation not found." });
         if (!assignment.active) return { success: true };
         await db.update(jobSubcontractors).set({ active: false, revokedAt: new Date() })
-          .where(eq(jobSubcontractors.id, assignment.id));
+          .where(and(eq(jobSubcontractors.id, assignment.id), eq(jobSubcontractors.userId, ctx.user.id)));
         await db.insert(jobActivities).values({
           userId: ctx.user.id, jobId: assignment.jobId, actor: "owner", eventType: "subcontractor_invite_revoked",
           message: "Subcontractor job link revoked.",
