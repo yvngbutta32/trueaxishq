@@ -5876,8 +5876,9 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!entry) throw new TRPCError({ code: 'NOT_FOUND' });
         if (entry.endedAt) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Timer already stopped.' });
         const durationMinutes = Math.round((Date.now() - entry.startedAt.getTime()) / 60000);
-        await db.update(timeEntries).set({ endedAt: new Date(), durationMinutes })
-          .where(and(eq(timeEntries.id, input.id), eq(timeEntries.userId, ctx.user.id)));
+        const stopResult = await db.update(timeEntries).set({ endedAt: new Date(), durationMinutes })
+          .where(and(eq(timeEntries.id, input.id), eq(timeEntries.userId, ctx.user.id), sql`${timeEntries.endedAt} IS NULL`));
+        if (!stopResult[0]?.affectedRows) throw new TRPCError({ code: "BAD_REQUEST", message: "Timer already stopped." });
         return { durationMinutes };
       }),
     update: protectedProcedure
@@ -9255,14 +9256,29 @@ Only include actions when you have actually generated a complete draft. For gene
           existingClientId = existingClient?.id ?? null;
         }
         if (!existingClientId && (input.respondentEmail || input.respondentName)) {
-          const [clientResult] = await db.insert(clients).values({
-            userId: form.userId,
-            name: input.respondentName?.trim() || input.respondentEmail || "Intake respondent",
-            email: input.respondentEmail ?? null,
-            status: "prospect",
-            pipelineStage: "inquiry",
-          });
-          existingClientId = Number((clientResult as any).insertId);
+          if (input.respondentEmail) {
+            await db.insert(clients).values({
+              userId: form.userId,
+              name: input.respondentName?.trim() || input.respondentEmail || "Intake respondent",
+              email: input.respondentEmail,
+              status: "prospect",
+              pipelineStage: "inquiry",
+            }).onDuplicateKeyUpdate({
+              set: { updatedAt: new Date() },
+            });
+            const [matched] = await db.select({ id: clients.id }).from(clients)
+              .where(and(eq(clients.userId, form.userId), eq(clients.email, input.respondentEmail))).limit(1);
+            existingClientId = matched?.id ?? null;
+          } else {
+            const [clientResult] = await db.insert(clients).values({
+              userId: form.userId,
+              name: input.respondentName?.trim() || "Intake respondent",
+              email: null,
+              status: "prospect",
+              pipelineStage: "inquiry",
+            });
+            existingClientId = Number((clientResult as any).insertId);
+          }
         }
         if (uploadSession && uploadedEstimatePhotos.length > 0) {
           await db.insert(jobPhotos).values(uploadedEstimatePhotos.map((photo) => ({
