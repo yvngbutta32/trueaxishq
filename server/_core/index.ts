@@ -22,6 +22,7 @@ import { assertSessionSecretConfigured } from "../auth";
 import { recordRequest, normalizeRequestLabel } from "./metrics";
 import { asyncRoute } from "./asyncRoute";
 import { localStorageRouter } from "../localStorageRouter";
+import { logger, captureException } from "../logger";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -72,6 +73,9 @@ async function startServer() {
     res.on("finish", () => {
       const ms = Number(process.hrtime.bigint() - start) / 1e6;
       recordRequest({ label: normalizeRequestLabel(req.method, req.path), status: res.statusCode, ms });
+      if (res.statusCode >= 400) {
+        logger.warn("Request failed", { method: req.method, path: req.path, status: res.statusCode, ms: Math.round(ms) });
+      }
     });
     next();
   });
@@ -186,7 +190,7 @@ async function startServer() {
       const tokenData = await tokenRes.json() as any;
 
       if (!tokenData.access_token) {
-        console.error("[Google Calendar] Token exchange failed:", tokenData);
+        logger.error("[Google Calendar] Token exchange failed:", tokenData);
         return res.redirect(`${origin}/dashboard?gcal_error=token_exchange_failed`);
       }
 
@@ -234,7 +238,8 @@ async function startServer() {
 
       return res.redirect(`${origin}/dashboard?gcal_connected=1`);
     } catch (err) {
-      console.error("[Google Calendar] OAuth callback error:", err);
+      logger.exception(err, "Google Calendar OAuth callback error");
+      captureException(err, { step: "oauth_callback" });
       return res.redirect(`${origin}/dashboard?gcal_error=server_error`);
     }
   }));
@@ -245,6 +250,10 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      onError: ({ path, error }) => {
+        logger.exception(error, "tRPC procedure failed", { path });
+        captureException(error, { path, procedure: path });
+      },
     })
   );
 
@@ -262,7 +271,7 @@ async function startServer() {
   // ── Global Express error handler ─────────────────────────────────────────
   // 4-argument signature is required by Express to recognise this as an error handler
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  app.use((err: Error & { status?: number; statusCode?: number; type?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  app.use((err: Error & { status?: number; statusCode?: number; type?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     // Body-parser and other client faults carry a 4xx status. Reporting those as
     // 500 turns a malformed request into a phantom server error (and trains
     // clients to retry a request that can never succeed). Honour the real status.
@@ -278,6 +287,8 @@ async function startServer() {
       return;
     }
     console.error("[Server] Unhandled Express error:", err);
+    logger.exception(err, "Unhandled Express error", { path: req.path, method: req.method });
+    captureException(err, { path: req.path, method: req.method });
     if (!res.headersSent) {
       res.status(500).json({ error: "Internal server error" });
     }
@@ -291,11 +302,11 @@ async function startServer() {
   const port = isProduction ? preferredPort : await findAvailablePort(preferredPort);
 
   if (port !== preferredPort) {
-    console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
+    logger.info(`Port ${preferredPort} is busy, using port ${port} instead`);
   }
 
   server.listen(port, () => {
-    console.log(`Server running on http://localhost:${port}/`);
+    logger.info(`Server running on http://localhost:${port}/`);
     startBackgroundJobs();
   });
 
@@ -304,17 +315,17 @@ async function startServer() {
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[Server] ${signal} received — shutting down gracefully…`);
+    logger.info(`[Server] ${signal} received — shutting down gracefully…`);
     stopBackgroundJobs();
     server.close(() => {
-      console.log("[Server] HTTP server closed.");
+      logger.info("[Server] HTTP server closed.");
       // Drain the MySQL pool so in-flight queries finish before exit (a forced
       // exit can leave a half-written statement behind).
       import("../db").then(({ resetDbConnection }) => resetDbConnection()).finally(() => process.exit(0));
     });
     // Force-exit if connections refuse to drain (platforms cap grace periods anyway)
     setTimeout(() => {
-      console.warn("[Server] Graceful shutdown timed out — forcing exit.");
+      logger.warn("[Server] Graceful shutdown timed out — forcing exit.");
       process.exit(1);
     }, 10_000).unref();
   };
@@ -325,7 +336,8 @@ async function startServer() {
 // ── Process-level error guards ───────────────────────────────────────────────
 process.on("unhandledRejection", (reason) => {
   // Log but do NOT crash — a single transient DB error should not take down all users
-  console.error("[Server] Unhandled Promise Rejection:", reason);
+  logger.exception(reason, "Unhandled promise rejection");
+  captureException(reason);
 });
 
 process.on("uncaughtException", (err: any) => {
@@ -333,15 +345,17 @@ process.on("uncaughtException", (err: any) => {
   const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" ||
     err?.code === "ECONNREFUSED" || err?.code === "EPIPE" || err?.code === "ENOTFOUND";
   if (isTransient) {
-    console.warn("[Server] Transient uncaught exception (ignored):", err?.code, err?.message);
+    logger.warn("Transient uncaught exception (ignored)", { code: err?.code, message: err?.message });
     return;
   }
-  console.error("[Server] Uncaught Exception — exiting for clean restart:", err);
+  logger.exception(err, "Uncaught exception — exiting for clean restart");
+  captureException(err);
   process.exit(1);
 });
 
 startServer().catch((error) => {
-  console.error("[Server] Startup failed:", error);
+  logger.exception(error, "Server startup failed");
+  captureException(error);
   process.exitCode = 1;
   process.exit(1);
 });

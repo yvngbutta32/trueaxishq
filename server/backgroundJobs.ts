@@ -8,6 +8,7 @@
  * All jobs are idempotent and safe to run repeatedly.
  */
 import { eq, and, gte, lte, sql, notExists } from "drizzle-orm";
+import { logger, captureException } from "./logger";
 import { sendReviewRequest, validateReviewSiteUrl } from "./_core/reviewRequests";
 import { getDb, resetDbConnection } from "./db";
 import {
@@ -167,13 +168,13 @@ async function runRecurringInvoices() {
 
           // Recurring invoice generated successfully
         } catch (err) {
-          console.error(`[Jobs] Failed to generate recurring invoice ${rec.id}:`, err);
+          logger.exception(err, "Failed to generate recurring invoice", { invoiceId: rec.id }); captureException(err, { job: "recurringInvoices" });
         }
       }
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runRecurringInvoices error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.exception(err, "runRecurringInvoices error", { attempt, code: err?.code, message: err?.message }); captureException(err, { job: "recurringInvoices" });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -213,11 +214,11 @@ async function runOverdueDetection() {
         } catch { /* webhook failures never block the overdue sweep */ }
       }
 
-      console.log(`[Jobs] Overdue detection complete for ${todayStr}${flippedCount ? ` (${flippedCount} newly overdue)` : ""}`);
+      logger.info(`[Jobs] Overdue detection complete for ${todayStr}${flippedCount ? ` (${flippedCount} newly overdue)` : ""}`);
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runOverdueDetection error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runOverdueDetection error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -263,15 +264,15 @@ async function runFollowUpReminders() {
             link: "/dashboard",
           });
 
-          console.log('[Jobs] Reminded user about stale follow-up');
+          logger.info('[Jobs] Reminded user about stale follow-up');
         } catch (err) {
-          console.error(`[Jobs] Failed to notify stale follow-up ${fu.id}:`, err);
+          logger.exception(err, `[Jobs] Failed to notify stale follow-up ${fu.id}:`);
         }
       }
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runFollowUpReminders error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runFollowUpReminders error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -373,9 +374,9 @@ async function runFollowUpRules() {
                   .where(eq(followUps.id, fuId));
               }
 
-              console.log(`[Jobs] Auto follow-up rule ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "retained as draft without SMTP acceptance"} for user ${rule.userId}`);
+              logger.info(`[Jobs] Auto follow-up rule ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "retained as draft without SMTP acceptance"} for user ${rule.userId}`);
             } catch (err) {
-              console.error(`[Jobs] Failed to send follow-up rule to client ${client.id}:`, err);
+              logger.exception(err, `[Jobs] Failed to send follow-up rule to client ${client.id}:`);
             }
           }
 
@@ -385,13 +386,13 @@ async function runFollowUpRules() {
             .where(eq(followUpRules.id, rule.id));
 
         } catch (err) {
-          console.error(`[Jobs] Failed to process follow-up rule ${rule.id}:`, err);
+          logger.exception(err, `[Jobs] Failed to process follow-up rule ${rule.id}:`);
         }
       }
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runFollowUpRules error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runFollowUpRules error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -419,18 +420,18 @@ async function runMonthlyReport() {
       .where(eq(jobRunGuards.jobKey, jobKey))
       .limit(1);
     if (sentCheck) {
-      console.log(`[Jobs] Monthly report already sent for ${monthKey} — skipping`);
+      logger.info(`[Jobs] Monthly report already sent for ${monthKey} — skipping`);
       return;
     }
     // Insert before sending. The primary key protects against concurrent workers.
     try {
       await guardDb.insert(jobRunGuards).values({ jobKey });
     } catch {
-      console.log(`[Jobs] Monthly report guard already claimed for ${monthKey} — skipping`);
+      logger.info(`[Jobs] Monthly report guard already claimed for ${monthKey} — skipping`);
       return;
     }
   } catch (error) {
-    console.error("[Jobs] Could not establish the monthly report guard; skipping to prevent duplicate sends:", error);
+    logger.exception(error, "[Jobs] Could not establish the monthly report guard; skipping to prevent duplicate sends:");
     return;
   }
 
@@ -508,15 +509,15 @@ async function runMonthlyReport() {
             }),
           });
 
-          console.log(`[Jobs] Monthly report ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for ${monthLabel}`);
+          logger.info(`[Jobs] Monthly report ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for ${monthLabel}`);
         } catch (err) {
-          console.error(`[Jobs] Failed to send monthly report to user ${user.id}:`, err);
+          logger.exception(err, `[Jobs] Failed to send monthly report to user ${user.id}:`);
         }
       }
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runMonthlyReport error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runMonthlyReport error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -586,9 +587,9 @@ async function runBookingReminders() {
                 .set({ reminderSentAt: new Date() })
                 .where(eq(bookings.id, booking.id));
             }
-            console.log(`[Jobs] Booking reminder ${emailAccepted ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
+            logger.info(`[Jobs] Booking reminder ${emailAccepted ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
           } else {
-            console.log(`[Jobs] Booking reminder email skipped (no email address) for booking ${booking.id}`);
+            logger.info(`[Jobs] Booking reminder email skipped (no email address) for booking ${booking.id}`);
           }
 
           // SMS reminder — only for clients with an explicit opt-in on record (TCPA).
@@ -598,7 +599,7 @@ async function runBookingReminders() {
               to: smsTarget,
               body: `${freelancerName}: Reminder — ${booking.service || "your session"} is tomorrow, ${booking.date} at ${booking.time}. Reply STOP to opt out.`,
             }, "reminder");
-            console.log(`[Jobs] Booking reminder SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
+            logger.info(`[Jobs] Booking reminder SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
             // Stamp delivery after a successful SMS so the hourly sweep does not
             // send the same reminder again when email is not configured.
             if (smsResult.success && !emailAccepted) {
@@ -608,13 +609,13 @@ async function runBookingReminders() {
             }
           }
         } catch (err) {
-          console.error(`[Jobs] Failed to send reminder for booking ${booking.id}:`, err);
+          logger.exception(err, `[Jobs] Failed to send reminder for booking ${booking.id}:`);
         }
       }
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runBookingReminders error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runBookingReminders error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -684,9 +685,9 @@ async function runPostSessionCheckIns() {
                 .set({ checkInSentAt: new Date() })
                 .where(eq(bookings.id, booking.id));
             }
-            console.log(`[Jobs] Post-session check-in ${emailAccepted ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
+            logger.info(`[Jobs] Post-session check-in ${emailAccepted ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
           } else {
-            console.log(`[Jobs] Post-session check-in email skipped (no email address) for booking ${booking.id}`);
+            logger.info(`[Jobs] Post-session check-in email skipped (no email address) for booking ${booking.id}`);
           }
 
           // SMS check-in — only for clients with an explicit opt-in on record (TCPA).
@@ -696,7 +697,7 @@ async function runPostSessionCheckIns() {
               to: smsTarget,
               body: `${freelancerName}: How did your ${booking.service || "recent session"} go? Reply with any feedback${booking.bookingUsername ? ` or book again: ${bookingUrl}` : ""}. Reply STOP to opt out.`,
             }, "checkin");
-            console.log(`[Jobs] Check-in SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
+            logger.info(`[Jobs] Check-in SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
             // Stamp delivery after a successful SMS so the hourly sweep does not
             // send the same check-in again when email is not configured.
             if (smsResult.success && !emailAccepted) {
@@ -706,13 +707,13 @@ async function runPostSessionCheckIns() {
             }
           }
         } catch (err) {
-          console.error(`[Jobs] Failed to send check-in for booking ${booking.id}:`, err);
+          logger.exception(err, `[Jobs] Failed to send check-in for booking ${booking.id}:`);
         }
       }
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runPostSessionCheckIns error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runPostSessionCheckIns error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -733,7 +734,7 @@ async function runGoogleCalendarSyncJob() {
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
-      console.error(`[Jobs] runGoogleCalendarSyncJob error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      logger.error(`[Jobs] runGoogleCalendarSyncJob error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
       if (isTransient && attempt < 2) {
         resetDbConnection();
         await new Promise((r) => setTimeout(r, 500));
@@ -788,9 +789,9 @@ async function runReviewRequestSweep() {
           clientName: row.clientName, clientEmail: row.clientEmail, clientPhone: row.clientPhone,
           smsOptIn: row.smsOptIn, serviceName: row.jobTitle,
         });
-        console.log(`[Jobs] Review request job ${row.jobId}: ${result.status} (${result.channel}) — ${result.detail}`);
+        logger.info(`[Jobs] Review request job ${row.jobId}: ${result.status} (${result.channel}) — ${result.detail}`);
       } catch (err) {
-        console.error(`[Jobs] Review request failed for job ${row.jobId}:`, err);
+        logger.exception(err, `[Jobs] Review request failed for job ${row.jobId}:`);
       }
     }
   }
@@ -801,7 +802,7 @@ let startTimer: ReturnType<typeof setTimeout> | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
 
 export function startBackgroundJobs() {
-  console.log("[Jobs] Background job scheduler starting...");
+  logger.info("[Jobs] Background job scheduler starting...");
   const runAll = async () => {
     const jobs: Array<[string, () => Promise<void>]> = [
       ["overdue detection", runOverdueDetection],
@@ -819,7 +820,7 @@ export function startBackgroundJobs() {
       try {
         await job();
       } catch (error) {
-        console.error(`[Jobs] ${name} failed without stopping the remaining schedule:`, error);
+        logger.exception(error, `[Jobs] ${name} failed without stopping the remaining schedule:`);
       }
     }
   };
@@ -827,12 +828,12 @@ export function startBackgroundJobs() {
   startTimer = setTimeout(runAll, 10_000);
   // Then every hour
   interval = setInterval(runAll, 60 * 60 * 1000);
-  console.log("[Jobs] Background jobs scheduled (every 1 hour, 10 jobs)");
+  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 10 jobs)");
 }
 
 /** Stop the scheduler cleanly (called during graceful shutdown). */
 export function stopBackgroundJobs() {
   if (startTimer) { clearTimeout(startTimer); startTimer = null; }
   if (interval) { clearInterval(interval); interval = null; }
-  console.log("[Jobs] Background job scheduler stopped.");
+  logger.info("[Jobs] Background job scheduler stopped.");
 }
