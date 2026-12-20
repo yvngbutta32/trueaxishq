@@ -2487,7 +2487,7 @@ export const appRouter = router({
         }
         await db.transaction(async (tx) => {
           const [inv] = await tx.select().from(invoices)
-            .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id))).limit(1);
+            .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id))).limit(1).for("update");
           if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
           const finalAmount = updateData.amount !== undefined ? String(updateData.amount) : inv.amount;
           const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
