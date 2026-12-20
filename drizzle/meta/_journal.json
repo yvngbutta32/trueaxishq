@@ -680,6 +680,34 @@
       "when": 1797800000000,
       "tag": "0097_clientpulse_unique_client",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0098_invoice_payment_session_ref",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0099_automation_log_claim",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798100000000,
+      "tag": "0100_portal_token_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0101_wallet_sms_month_key",
+      "breakpoints": true
     }
   ]
 }

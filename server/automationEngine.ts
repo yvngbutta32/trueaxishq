@@ -209,47 +209,46 @@ export async function processDueAutomations(): Promise<void> {
     const actions = asActions(automation.actions);
 
     for (const target of targets) {
-      await db.transaction(async (tx: any) => {
-        const lockName = `trueaxis:automation:${automation.id}:${target.entityType}:${target.entityId}`;
-        const [lockRow] = (await tx.execute(sql`SELECT GET_LOCK(${lockName}, 5) AS acquired`)) as any;
-        if (Number(lockRow?.acquired) !== 1) return;
-        try {
-          const [priorRun] = await tx.select({ id: automationLogs.id }).from(automationLogs).where(and(
-            eq(automationLogs.automationId, automation.id),
-            eq(automationLogs.entityType, target.entityType),
-            eq(automationLogs.entityId, target.entityId),
-          )).limit(1);
-          if (priorRun) return;
-
-          if (actions.length === 0) {
-            await tx.insert(automationLogs).values({
-              automationId: automation.id, userId: automation.userId, trigger: automation.trigger,
-              entityType: target.entityType, entityId: target.entityId, status: "skipped",
-              actionsExecuted: 0, errorMessage: "No supported actions are configured for this automation.",
-            });
-            return;
-          }
-
-          const result = await executeActions(tx, automation.name, actions, target);
-          const status = result.actionsExecuted > 0 ? "success" : "failed";
-          await tx.insert(automationLogs).values({
-            automationId: automation.id, userId: automation.userId, trigger: automation.trigger,
-            entityType: target.entityType, entityId: target.entityId, status,
-            actionsExecuted: result.actionsExecuted,
-            errorMessage: result.issues.length ? result.issues.join(" | ").slice(0, 4000) : null,
-          });
-          if (status === "failed") {
-            try {
-              await deliverWorkflowWebhookEvent(tx, automation.userId, "app.automation.failed", { automationId: automation.id, automationName: automation.name, trigger: automation.trigger, errorMessage: result.issues.join(" | ").slice(0, 500) });
-            } catch { /* webhook failures never block the automation log */ }
-          }
-          if (status === "success") {
-            await tx.update(automations).set({ runCount: sql`${automations.runCount} + 1`, lastRunAt: new Date() }).where(eq(automations.id, automation.id));
-          }
-        } finally {
-          await tx.execute(sql`SELECT RELEASE_LOCK(${lockName})`);
+      // Claim the target by inserting its log row under a unique key
+      // (automationId, entityType, entityId). This commits before any email,
+      // notification, or webhook runs, so another worker can never execute
+      // the same action twice. Actions run outside a DB transaction so a slow
+      // SMTP/HTTP call never holds locks open.
+      let claimId: number;
+      try {
+        const [claim] = await db.insert(automationLogs).values({
+          automationId: automation.id, userId: automation.userId, trigger: automation.trigger,
+          entityType: target.entityType, entityId: target.entityId,
+          status: actions.length === 0 ? "skipped" : "running",
+          actionsExecuted: 0,
+          errorMessage: actions.length === 0 ? "No supported actions are configured for this automation." : null,
+        });
+        claimId = Number((claim as any).insertId);
+      } catch (error: any) {
+        const code = error?.code ?? error?.cause?.code;
+        const message = String(error?.message ?? "");
+        if (code === "ER_DUP_ENTRY" || message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062")) {
+          continue;
         }
-      });
+        throw error;
+      }
+      if (actions.length === 0) continue;
+
+      const result = await executeActions(db, automation.name, actions, target);
+      const status = result.actionsExecuted > 0 ? "success" : "failed";
+      await db.update(automationLogs).set({
+        status,
+        actionsExecuted: result.actionsExecuted,
+        errorMessage: result.issues.length ? result.issues.join(" | ").slice(0, 4000) : null,
+      }).where(eq(automationLogs.id, claimId));
+      if (status === "failed") {
+        try {
+          await deliverWorkflowWebhookEvent(db, automation.userId, "app.automation.failed", { automationId: automation.id, automationName: automation.name, trigger: automation.trigger, errorMessage: result.issues.join(" | ").slice(0, 500) });
+        } catch { /* webhook failures never block the automation log */ }
+      }
+      if (status === "success") {
+        await db.update(automations).set({ runCount: sql`${automations.runCount} + 1`, lastRunAt: new Date() }).where(eq(automations.id, automation.id));
+      }
     }
   }
 }

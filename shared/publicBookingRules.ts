@@ -113,6 +113,15 @@ export function isPublishedPublicBookingSlot(date: string, time: string, schedul
   return weekday !== null && schedule.weekdays.includes(weekday) && schedule.timeSlots.includes(time as PublicBookingTimeSlot);
 }
 
+/** Same schedule check, but accepts 24-hour times (for example "09:00") used by portal reschedules. */
+export function isOfferedPublicBookingSlot(date: string, time: string, schedule: PublicBookingSchedule = DEFAULT_PUBLIC_BOOKING_SCHEDULE): boolean {
+  const weekday = getUtcWeekday(date);
+  if (weekday === null || !schedule.weekdays.includes(weekday)) return false;
+  const minutes = publicBookingTimeToMinutes(time);
+  if (minutes === null) return false;
+  return schedule.timeSlots.some(slot => publicBookingTimeToMinutes(slot) === minutes);
+}
+
 /** Converts a published display time into minutes after midnight for deterministic interval checks. */
 export function publicBookingTimeToMinutes(time: string): number | null {
   // 24-hour "HH:MM" first: dashboard-created bookings store this format while

@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
 import Stripe from "stripe";
-import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { users, invoices, invoicePayments, stripeWebhookEvents, stripeAccounts, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
-import { summarizeInvoicePayments } from "./invoicePayments";
+import { invoiceAmountToCents, openBalanceStatus, summarizeInvoicePayments } from "./invoicePayments";
 import { createInAppNotification, notifyOwner } from "./_core/notification";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
 
@@ -143,6 +143,16 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
       // fixed-amount session may increase a wallet; connected-account money is
       // deliberately excluded by this branch.
       if (topupAmountMeta) {
+        // Platform credit is real platform money. Events from an owner's own
+        // connected Stripe account must never credit a TrueAxis wallet.
+        if (accountId) {
+          console.warn(`[Webhook] Ignoring connected-account top-up session ${session.id}.`);
+          break;
+        }
+        if (session.mode !== "payment") {
+          console.warn(`[Webhook] Top-up session ${session.id} has unexpected mode ${session.mode}; credit withheld.`);
+          break;
+        }
         if (session.payment_status !== "paid") {
           console.warn(`[Webhook] Communication top-up ${session.id} is not paid; credit withheld.`);
           break;
@@ -156,22 +166,27 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
         const [wallet] = await db.select({ userId: communicationWallets.userId }).from(communicationWallets)
           .where(eq(communicationWallets.userId, userIdNum)).limit(1);
         if (!wallet) throw new Error("Communication wallet does not exist.");
-        const [existing] = await db.select({ id: communicationWalletTransactions.id })
-          .from(communicationWalletTransactions).where(eq(communicationWalletTransactions.stripeSessionId, session.id)).limit(1);
-        if (!existing) {
-          try {
-            await db.insert(communicationWalletTransactions).values({ userId: userIdNum, stripeSessionId: session.id, amountCents, status: "credited" });
-            await db.update(communicationWallets).set({ balanceCents: sql`${communicationWallets.balanceCents} + ${amountCents}`, updatedAt: new Date() })
-              .where(eq(communicationWallets.userId, userIdNum));
-            console.log(`[Webhook] Credited ${amountCents} cents to communication wallet for user ${userIdNum}.`);
-          } catch (error) {
-            // A concurrent webhook delivery may win the unique session insert;
-            // never apply the balance increment twice.
-            const [confirmed] = await db.select({ id: communicationWalletTransactions.id })
+        // The transaction row and the wallet balance commit together, so a
+        // failed update can never leave a top-up logged without its credit.
+        let credited = false;
+        try {
+          await db.transaction(async (tx) => {
+            const [existing] = await tx.select({ id: communicationWalletTransactions.id })
               .from(communicationWalletTransactions).where(eq(communicationWalletTransactions.stripeSessionId, session.id)).limit(1);
-            if (!confirmed) throw error;
-          }
+            if (existing) return;
+            await tx.insert(communicationWalletTransactions).values({ userId: userIdNum, stripeSessionId: session.id, amountCents, status: "credited" });
+            await tx.update(communicationWallets).set({ balanceCents: sql`${communicationWallets.balanceCents} + ${amountCents}`, updatedAt: new Date() })
+              .where(eq(communicationWallets.userId, userIdNum));
+            credited = true;
+          });
+        } catch (error) {
+          // A concurrent webhook delivery may win the unique session insert;
+          // never apply the balance increment twice.
+          const [confirmed] = await db.select({ id: communicationWalletTransactions.id })
+            .from(communicationWalletTransactions).where(eq(communicationWalletTransactions.stripeSessionId, session.id)).limit(1);
+          if (!confirmed) throw error;
         }
+        if (credited) console.log(`[Webhook] Credited ${amountCents} cents to communication wallet for user ${userIdNum}.`);
         break;
       }
 
@@ -199,24 +214,38 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
             .where(and(eq(stripeAccounts.userId, existingBooking.userId), eq(stripeAccounts.stripeAccountId, accountId))).limit(1);
           if (!account) throw new Error("Stripe connected account does not own this booking.");
           const expectedDeposit = Number(session.metadata?.deposit_amount_cents ?? existingBooking.depositAmountCents ?? 0);
-          if (session.amount_total !== null && expectedDeposit > 0 && session.amount_total !== expectedDeposit) {
+          // Never guess the deposit amount. A missing total, unknown deposit,
+          // or mismatched charge must fail and retry.
+          if (!Number.isInteger(expectedDeposit) || expectedDeposit <= 0) {
+            throw new Error("Stripe deposit amount is missing for this booking.");
+          }
+          if (session.amount_total !== expectedDeposit) {
             throw new Error("Stripe deposit amount does not match the booking.");
           }
-          await db.update(bookings).set({
+          // Conditional update: two different Checkout sessions for the same
+          // booking must never both record the deposit and notify twice.
+          const [depositClaim] = await db.update(bookings).set({
             depositStatus: "paid",
             depositPaidAt: new Date(),
             updatedAt: new Date(),
-          }).where(eq(bookings.id, bookingIdNum));
+          }).where(and(
+            eq(bookings.id, bookingIdNum),
+            or(isNull(bookings.depositStatus), ne(bookings.depositStatus, "paid")),
+          ));
+          if (!depositClaim?.affectedRows) {
+            console.log(`[Webhook] Booking ${bookingIdNum} deposit was already recorded — skipping`);
+            break;
+          }
           await createInAppNotification({
             userId: existingBooking.userId,
             title: `Booking Deposit Paid — ${session.metadata?.client_name ?? "Client"}`,
-            body: `The $${(Number(session.metadata?.deposit_amount_cents ?? 0) / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
+            body: `The $${(expectedDeposit / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
             type: "success",
             link: "/dashboard?panel=scheduling",
           }).catch(() => {});
           notifyOwner({
             title: `💰 Booking Deposit Paid — ${session.metadata?.client_name ?? "Client"}`,
-            content: `The $${(Number(session.metadata?.deposit_amount_cents ?? 0) / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
+            content: `The $${(expectedDeposit / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
           }).catch(() => {});
           console.log(`[Webhook] Booking ${bookingIdMeta} deposit marked paid.`);
           break;
@@ -228,23 +257,37 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
         const invIdNum = parseInt(invoiceIdMeta, 10);
         if (!isNaN(invIdNum)) {
           // Verify invoice exists and is not already paid before marking paid
-          const [existingInv] = await db.select({ id: invoices.id, userId: invoices.userId, amount: invoices.amount, status: invoices.status })
+          const [existingInv] = await db.select({ id: invoices.id, userId: invoices.userId, amount: invoices.amount, status: invoices.status, paidAt: invoices.paidAt, dueDate: invoices.dueDate })
             .from(invoices).where(eq(invoices.id, invIdNum)).limit(1);
-          if (!existingInv || existingInv.status === "paid") {
-            console.log(`[Webhook] Invoice ${invIdNum} already paid or not found — skipping`);
+          // Never skip only because the status says paid: the ledger decides
+          // whether money is still missing (for example a legacy paid row
+          // with no ledger history). The transaction below checks it safely.
+          if (!existingInv) {
+            console.log(`[Webhook] Invoice ${invIdNum} not found — skipping`);
             break;
           }
           if (!accountId) throw new Error("Connected account is required for invoice settlement.");
           const [account] = await db.select({ id: stripeAccounts.id }).from(stripeAccounts)
             .where(and(eq(stripeAccounts.userId, existingInv.userId), eq(stripeAccounts.stripeAccountId, accountId))).limit(1);
           if (!account) throw new Error("Stripe connected account does not own this invoice.");
-          const expectedAmount = Math.round(Number(existingInv.amount) * 100);
+          const expectedAmount = invoiceAmountToCents(existingInv.amount);
+          const settledPaidAt = existingInv.paidAt ?? new Date();
           // The ledger row and the invoice update commit together, or neither does.
           // A partial Checkout payment records the exact amount charged and leaves
           // the invoice open with the remaining balance.
           let settled = false;
           let appliedCents = 0;
           await db.transaction(async (tx) => {
+            // A session may only settle an invoice once. The unique session id
+            // covers replays and crash recovery between commit and receipt update.
+            const [alreadyApplied] = await tx.select({ id: invoicePayments.id })
+              .from(invoicePayments)
+              .where(and(eq(invoicePayments.invoiceId, invIdNum), eq(invoicePayments.stripeCheckoutSessionId, session.id)))
+              .limit(1);
+            if (alreadyApplied) {
+              console.log(`[Webhook] Checkout session ${session.id} already recorded for invoice ${invIdNum} — skipping`);
+              return;
+            }
             const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents })
               .from(invoicePayments).where(eq(invoicePayments.invoiceId, invIdNum));
             const before = summarizeInvoicePayments(expectedAmount, existingPayments);
@@ -252,24 +295,39 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
               console.log(`[Webhook] Invoice ${invIdNum} has no remaining balance — skipping`);
               return;
             }
-            const applied = session.amount_total ?? before.balanceCents;
-            if (!Number.isInteger(applied) || applied <= 0 || applied > before.balanceCents) {
+            // Never guess the paid amount. A missing total must fail and retry.
+            const applied = session.amount_total;
+            if (typeof applied !== "number" || !Number.isInteger(applied) || applied <= 0) {
+              throw new Error("Stripe Checkout did not report a paid amount.");
+            }
+            if (applied > before.balanceCents) {
               throw new Error("Stripe invoice amount does not match the remaining invoice balance.");
             }
-            await tx.insert(invoicePayments).values({
-              userId: existingInv.userId,
-              invoiceId: invIdNum,
-              amountCents: applied,
-              method: "stripe",
-              note: applied === before.balanceCents ? "Stripe Checkout" : "Stripe Checkout (partial payment)",
-              receivedAt: new Date(),
-            });
+            try {
+              await tx.insert(invoicePayments).values({
+                userId: existingInv.userId,
+                invoiceId: invIdNum,
+                amountCents: applied,
+                method: "stripe",
+                note: applied === before.balanceCents ? "Stripe Checkout" : "Stripe Checkout (partial payment)",
+                stripeCheckoutSessionId: session.id,
+                receivedAt: new Date(),
+              });
+            } catch (error) {
+              const code = String((error as { code?: unknown })?.code ?? "");
+              const message = error instanceof Error ? error.message : "";
+              if (code === "ER_DUP_ENTRY" || message.includes("Duplicate entry")) {
+                console.log(`[Webhook] Checkout session ${session.id} was recorded by a parallel delivery — skipping`);
+                return;
+              }
+              throw error;
+            }
             const after = summarizeInvoicePayments(expectedAmount, [...existingPayments, { amountCents: applied }]);
             appliedCents = applied;
             if (after.balanceCents === 0) {
               await tx.update(invoices).set({
                 status: "paid",
-                paidAt: new Date(),
+                paidAt: settledPaidAt,
                 activeStripeCheckoutSessionId: null,
                 activeStripeCheckoutUrl: null,
                 updatedAt: new Date(),
@@ -277,7 +335,10 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
               settled = true;
             } else {
               // Release the lock so the client can pay the remaining balance.
+              // A paid status with an unsettled ledger is reopened to match
+              // the remaining balance and due date.
               await tx.update(invoices).set({
+                ...(existingInv.status === "paid" ? { status: openBalanceStatus(existingInv.dueDate), paidAt: null } : {}),
                 activeStripeCheckoutSessionId: null,
                 activeStripeCheckoutUrl: null,
                 updatedAt: new Date(),
@@ -317,14 +378,25 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
       }
 
       // ── Subscription checkout ─────────────────────────────────────────────
+      // Platform SaaS subscriptions only. A connected-account Checkout session
+      // (owner's own Stripe account) must never activate a platform plan, and a
+      // one-time payment session must never be treated as a subscription.
+      if (accountId || session.mode !== "subscription") {
+        console.warn(`[Webhook] Ignoring non-platform or non-subscription checkout session ${session.id} for plan activation.`);
+        break;
+      }
       if (userId) {
+        const parsedUserId = Number(userId);
+        if (!Number.isInteger(parsedUserId) || parsedUserId <= 0) {
+          throw new Error("Subscription checkout user id is invalid.");
+        }
         await db.update(users).set({
           stripeCustomerId: customerId,
           stripeSubscriptionId: subscriptionId,
           subscriptionStatus: "active",
           planId,
           updatedAt: new Date(),
-        }).where(eq(users.id, parseInt(userId, 10)));
+        }).where(eq(users.id, parsedUserId));
       } else if (customerId) {
         // Fallback: match by customer ID if user_id metadata is missing
         await db.update(users).set({
@@ -343,6 +415,8 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
     }
 
     case "customer.subscription.updated": {
+      // Platform subscriptions only; ignore connected-account events.
+      if (accountId) break;
       const sub = data as Stripe.Subscription;
       const customerId = typeof sub.customer === "string" ? sub.customer : (sub.customer as any)?.id;
       if (!customerId) break;
@@ -361,6 +435,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
     }
 
     case "customer.subscription.deleted": {
+      if (accountId) break;
       const sub = data as Stripe.Subscription;
       const customerId = typeof sub.customer === "string" ? sub.customer : (sub.customer as any)?.id;
       if (!customerId) break;
@@ -378,6 +453,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
     }
 
     case "invoice.paid": {
+      if (accountId) break;
       const inv = data as Stripe.Invoice;
       const customerId = typeof inv.customer === "string" ? inv.customer : (inv.customer as any)?.id;
       if (!customerId) break;
@@ -389,6 +465,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
     }
 
     case "invoice.payment_failed": {
+      if (accountId) break;
       const inv = data as Stripe.Invoice;
       const customerId = typeof inv.customer === "string" ? inv.customer : (inv.customer as any)?.id;
       if (!customerId) break;

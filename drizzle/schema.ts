@@ -307,12 +307,16 @@ export const invoicePayments = mysqlTable("invoicePayments", {
   amountCents: int("amountCents").notNull(),
   method: mysqlEnum("method", ["cash", "check", "bank_transfer", "card", "stripe", "other"]).default("other").notNull(),
   note: varchar("note", { length: 500 }),
+  // Stripe Checkout session that produced this row. Unique so a replayed or
+  // crash-recovered webhook can never record the same payment twice.
+  stripeCheckoutSessionId: varchar("stripeCheckoutSessionId", { length: 128 }),
   receivedAt: timestamp("receivedAt").defaultNow().notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 },
 (t) => [
   index("invoicePayments_userId_idx").on(t.userId),
   index("invoicePayments_invoiceId_idx").on(t.invoiceId),
+  uniqueIndex("invoicePayments_stripe_session_unique_idx").on(t.stripeCheckoutSessionId),
 ]
 );
 
@@ -568,7 +572,7 @@ export const clientPortalTokens = mysqlTable("clientPortalTokens", {
   lastViewedAt: timestamp("lastViewedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 },
-(t) => [index("portal_userId_clientId_idx").on(t.userId, t.clientId)]
+(t) => [uniqueIndex("clientPortalTokens_userId_clientId_unique").on(t.userId, t.clientId)]
 );
 
 export type ClientPortalToken = typeof clientPortalTokens.$inferSelect;
@@ -1006,12 +1010,17 @@ export const automationLogs = mysqlTable("automationLogs", {
   trigger: varchar("trigger", { length: 64 }).notNull(),
   entityType: varchar("entityType", { length: 64 }),
   entityId: int("entityId"),
-  status: mysqlEnum("status", ["success", "failed", "skipped"]).default("success").notNull(),
+  status: mysqlEnum("status", ["success", "failed", "skipped", "running"]).default("success").notNull(),
   actionsExecuted: int("actionsExecuted").default(0).notNull(),
   errorMessage: text("errorMessage"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 },
-(t) => [index("automationLogs_userId_idx").on(t.userId), index("automationLogs_automationId_idx").on(t.automationId)]
+(t) => [
+  index("automationLogs_userId_idx").on(t.userId),
+  index("automationLogs_automationId_idx").on(t.automationId),
+  // One log row per automation target doubles as the atomic work claim.
+  uniqueIndex("automationLogs_target_unique").on(t.automationId, t.entityType, t.entityId),
+]
 );
 export type AutomationLog = typeof automationLogs.$inferSelect;
 export type InsertAutomationLog = typeof automationLogs.$inferInsert;
@@ -1793,6 +1802,8 @@ export const communicationWallets = mysqlTable("communicationWallets", {
   balanceCents: int("balanceCents").notNull().default(0),
   monthlyCapCents: int("monthlyCapCents").notNull().default(2500),
   monthToDateCents: int("monthToDateCents").notNull().default(0),
+  // UTC month (YYYY-MM) that monthToDateCents belongs to; null on legacy rows.
+  smsMonthKey: varchar("smsMonthKey", { length: 7 }),
   paidUsageEnabled: boolean("paidUsageEnabled").notNull().default(false),
   twilioAccountSid: varchar("twilioAccountSid", { length: 64 }),
   twilioAuthTokenCiphertext: text("twilioAuthTokenCiphertext"),

@@ -35,6 +35,9 @@ export type AccountingLedgerEntry = {
   method?: string | null;
   note?: string | null;
   receivedAt: Date;
+  /** Display fields joined from the invoice, so payments in range are kept even when the invoice date is outside the range. */
+  invoiceNumber?: string | null;
+  clientName?: string | null;
 };
 
 /**
@@ -65,24 +68,35 @@ type PaymentRow = {
   note: string;
 };
 
-/** Keep only ledger rows for invoices in this export and attach their display fields. */
+/**
+ * Attach display fields to ledger rows. Rows whose invoice is in `rows` use
+ * the invoice record. Rows for invoices outside `rows` are kept only when
+ * the caller joined the invoice number and client name onto the entry; this
+ * keeps cash received in the period even when the invoice was issued earlier.
+ */
 function paymentRows(rows: Invoice[], ledger: AccountingLedgerEntry[]): PaymentRow[] {
   const rowsById = new Map(rows.map(inv => [inv.id, inv]));
   const out: PaymentRow[] = [];
   for (const entry of ledger) {
     const inv = rowsById.get(entry.invoiceId);
-    if (!inv) continue; // ledger row belongs to an invoice outside this export range
+    if (!inv && !entry.invoiceNumber) continue;
     out.push({
-      invoiceId: inv.id,
+      invoiceId: entry.invoiceId,
       date: entry.receivedAt,
-      invoiceNumber: inv.invoiceNumber,
-      clientName: inv.clientName,
+      invoiceNumber: inv?.invoiceNumber ?? entry.invoiceNumber ?? "",
+      clientName: inv?.clientName ?? entry.clientName ?? "",
       amountCents: entry.amountCents,
       method: entry.method ?? "other",
       note: entry.note ?? "",
     });
   }
   return out;
+}
+
+/** Keep only ledger rows whose invoice is in this export's invoice list. */
+function rowsForExportedInvoices(rows: Invoice[], ledger: AccountingLedgerEntry[]): PaymentRow[] {
+  const ids = new Set(rows.map(inv => inv.id));
+  return paymentRows(rows, ledger).filter(entry => ids.has(entry.invoiceId));
 }
 
 /** Payments-received ledger: one row per payment or refund, ordered by receipt date. */
@@ -142,7 +156,7 @@ export function summarizeAccounting(
   ledger: AccountingLedgerEntry[] = [],
 ): { invoiceCount: number; paidCount: number; invoicedTotal: number; paidTotal: number; outstandingTotal: number } {
   const byInvoice = new Map<number, Array<{ amountCents: number }>>();
-  for (const entry of paymentRows(rows, ledger)) {
+  for (const entry of rowsForExportedInvoices(rows, ledger)) {
     const group = byInvoice.get(entry.invoiceId) ?? [];
     group.push({ amountCents: entry.amountCents });
     byInvoice.set(entry.invoiceId, group);

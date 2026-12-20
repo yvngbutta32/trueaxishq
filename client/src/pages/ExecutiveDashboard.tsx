@@ -28,7 +28,7 @@ export default function ExecutiveDashboard() {
   if (analyticsLoading || jobsLoading || logsLoading) return <div className="space-y-5"><div className="h-10 w-72 animate-pulse rounded-xl bg-slate-100" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-32 animate-pulse rounded-lg bg-slate-100" />)}</div></div>;
 
   const metrics = [
-    { label: "Cash collected", value: money(analytics?.totalRevenue ?? 0), detail: "Paid invoices", icon: CircleDollarSign, tone: "text-emerald-700 bg-emerald-50" },
+    { label: "Cash collected", value: money(analytics?.totalRevenue ?? 0), detail: "Net cash collected", icon: CircleDollarSign, tone: "text-emerald-700 bg-emerald-50" },
     { label: "Receivables", value: money(analytics?.outstanding ?? 0), detail: "Sent invoices awaiting payment", icon: Clock3, tone: "text-amber-700 bg-amber-50" },
     { label: "Capacity", value: String(analytics?.upcomingSessions ?? 0), detail: "Upcoming appointments", icon: CalendarDays, tone: "text-blue-700 bg-blue-50" },
     { label: "Active work", value: String(operating.active.length), detail: `${operating.awaitingClient.length} awaiting client`, icon: Users, tone: "text-violet-700 bg-violet-50" },

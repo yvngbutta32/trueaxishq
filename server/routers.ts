@@ -45,7 +45,7 @@ import { sendMeteredSms, getSmsAllowanceOverview, prepaidSmsPriceCents } from ".
 import { customerTwilioStatus, disconnectCustomerTwilio, saveCustomerTwilioCredentials, validateCustomerTwilio } from "./_core/customerTwilio";
 import { buildIntegrationDeliveryHealth } from "./integrationDeliveryHealth";
 import { buildInstallmentSchedule } from "./invoicePaymentPlan";
-import { invoiceAmountToCents, summarizeInvoicePayments, validatePaymentAmount, validateRefundAmount } from "./invoicePayments";
+import { groupPaymentsByInvoice, invoiceAmountToCents, isValidDateOnly, openBalanceStatus, summarizeInvoicePayments, summarizeInvoicePortfolio, summarizeInvoiceWithStatus, utcDateString, validatePaymentAmount, validateReceivedAt, validateRefundAmount } from "./invoicePayments";
 import { allowSmsLoginRequest, generateSmsLoginCode, hashSmsLoginCode, verifySmsLoginCodeHash, SMS_LOGIN_CODE_TTL_MS, SMS_LOGIN_MAX_ATTEMPTS } from "./_core/smsLogin";
 import { sendReviewRequest, validateReviewSiteUrl, reviewLogWithClientNames, REVIEW_REQUEST_COOLDOWN_DAYS } from "./_core/reviewRequests";
 import { sendEmail, forgotPasswordEmail, invoiceReminderEmail, bookingConfirmationEmail, invoicePaidEmail, followUpEmail, testimonialRequestEmail, monthlyReportEmail, bookingCancelConfirmEmail, newClientWelcomeEmail, intakeAutoReplyEmail, getEmailDeliveryStatus, wasAcceptedByConfiguredSmtp } from "./_core/email";
@@ -64,7 +64,7 @@ import { buildJobCostCsv, type ExportableJobCostRow } from "./jobCostCsvExport";
 import { getProposalPackageSubtotal, normalizeProposalLineItems, parseProposalPackages, type ProposalPackage } from "../shared/proposalPackages";
 import { daysUntilProposalExpiry, isProposalExpired } from "../shared/proposalValidity";
 import { isClientSafeJobActivityEvent } from "../shared/clientSafeJobActivity";
-import { doPublicBookingIntervalsOverlap, getPublishedBookingSchedule, getPublishedBookingServiceCatalog, getPublishedBookingServices, isPublishedPublicBookingSlot, parseStoredBookingServices, PUBLIC_BOOKING_TIME_SLOTS } from "../shared/publicBookingRules";
+import { doPublicBookingIntervalsOverlap, getPublishedBookingSchedule, getPublishedBookingServiceCatalog, getPublishedBookingServices, isOfferedPublicBookingSlot, isPublishedPublicBookingSlot, parseStoredBookingServices, PUBLIC_BOOKING_TIME_SLOTS } from "../shared/publicBookingRules";
 import { isValidRecurringServicePlanInput, nextRecurringServiceDate } from "../shared/recurringServicePlans";
 
 // LLM timeout: 25 seconds
@@ -90,6 +90,29 @@ function enforceBookingChangeWindow(date: string, time: string) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Appointments can only be changed up to 24 hours before the scheduled start time." });
   }
 }
+
+/** Reject a public reschedule that overlaps another live booking (including buffer). */
+async function assertRescheduleSlotAvailable(db: any, userId: number, date: string, time: string, durationMinutes: number, excludeBookingId: number) {
+  const [host] = await db.select({ bookingAvailability: users.bookingAvailability }).from(users)
+    .where(eq(users.id, userId)).limit(1);
+  const schedule = getPublishedBookingSchedule(host?.bookingAvailability);
+  if (!isOfferedPublicBookingSlot(date, time, schedule)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Choose an available weekday time slot from this booking page." });
+  }
+  const buffer = schedule.bufferMinutes;
+  const conflicts = await db.select({ id: bookings.id, time: bookings.time, duration: bookings.duration }).from(bookings)
+    .where(and(
+      eq(bookings.userId, userId),
+      eq(bookings.date, date),
+      ne(bookings.id, excludeBookingId),
+      sql`${bookings.status} NOT IN ('cancelled', 'no_show')`,
+    ));
+  if (conflicts.some((other: { time: string; duration: number | null }) => doPublicBookingIntervalsOverlap(time, durationMinutes + buffer, other.time, (other.duration ?? 60) + buffer))) {
+    throw new TRPCError({ code: "CONFLICT", message: "That appointment time overlaps another booking. Please choose a different time." });
+  }
+}
+
+const escapeHtmlText = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch] ?? ch));
 
 // ─── Stripe client (lazy, cached) ─────────────────────────────────────────────
 let _stripe: Stripe | null = null;
@@ -638,12 +661,14 @@ const terminalRouter = router({
       const [inv] = await db.select().from(invoices)
         .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
       if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
-      const paidAt = new Date();
+      const recordedAt = new Date();
+      // Preserve the original paid date when a legacy paid invoice is backfilled.
+      const paidAt = inv.paidAt ?? recordedAt;
       // The ledger row and any settlement update commit together, or neither does.
       const after = await db.transaction(async (tx) => {
         const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
           .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
-        const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+        const before = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, existing);
         const amountCents = input.amountCents ?? before.balanceCents;
         try {
           validatePaymentAmount(before.balanceCents, amountCents);
@@ -656,11 +681,11 @@ const terminalRouter = router({
           amountCents,
           method: "card",
           note: input.readerNote ? `Card present — ${input.readerNote}` : "Card present",
-          receivedAt: paidAt,
+          receivedAt: recordedAt,
         });
-        const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents }]);
+        const summaryAfter = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, [...existing, { amountCents }]);
         if (summaryAfter.balanceCents === 0) {
-          await tx.update(invoices).set({ status: "paid", paidAt, updatedAt: paidAt })
+          await tx.update(invoices).set({ status: "paid", paidAt, updatedAt: recordedAt })
             .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id)));
         }
         return summaryAfter;
@@ -867,28 +892,46 @@ const agencyRouter = router({
       await requirePlanFeature(db, ctx.user.id, "subAccounts");
       const [dup] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email)).limit(1);
       if (dup) throw new TRPCError({ code: "CONFLICT", message: "That email already has a TrueAxis HQ account. Sub-accounts need their own email address." });
-      const [countRow] = await db.select({ count: sql<number>`COUNT(*)` }).from(users).where(eq(users.parentUserId, ctx.user.id));
-      const limit = subAccountLimitFor(await getPlanTier(db, ctx.user.id));
-      if (Number(countRow.count) >= limit) {
-        throw new TRPCError({ code: "FORBIDDEN", message: `Your Agency plan includes up to ${limit} sub-accounts. Suspend or reuse an existing workspace instead.` });
-      }
       const passwordHash = await hashPassword(input.password);
-      const [result] = await db.insert(users).values({
-        openId: `email:${input.email}`,
-        name: input.businessName,
-        email: input.email,
-        role: "user",
-        loginMethod: "password",
-        passwordHash,
-        planId: "pro", // sub workspaces run the Pro feature set under the Agency subscription
-        parentUserId: ctx.user.id,
-        businessName: input.businessName,
-      });
-      const id = Number((result as any).insertId);
-      await db.insert(auditLogs).values({
-        userId: ctx.user.id, action: "agency.subaccount.created", entityType: "user", entityId: id,
-        details: JSON.stringify({ email: input.email, businessName: input.businessName }),
-      });
+      let id = 0;
+      try {
+        // Lock the parent row so two concurrent creates cannot both pass the
+        // seat-count check and exceed the Agency sub-account limit.
+        await db.transaction(async (tx) => {
+          const [parent] = await tx.select({ planId: users.planId }).from(users)
+            .where(eq(users.id, ctx.user.id)).limit(1).for("update");
+          if (!parent) throw new TRPCError({ code: "NOT_FOUND", message: "Parent workspace not found." });
+          const [countRow] = await tx.select({ count: sql<number>`COUNT(*)` }).from(users).where(eq(users.parentUserId, ctx.user.id));
+          const limit = subAccountLimitFor((parent.planId ?? "free").trim().toLowerCase());
+          if (Number(countRow.count) >= limit) {
+            throw new TRPCError({ code: "FORBIDDEN", message: `Your Agency plan includes up to ${limit} sub-accounts. Suspend or reuse an existing workspace instead.` });
+          }
+          const [result] = await tx.insert(users).values({
+            openId: `email:${input.email}`,
+            name: input.businessName,
+            email: input.email,
+            role: "user",
+            loginMethod: "password",
+            passwordHash,
+            planId: "pro", // sub workspaces run the Pro feature set under the Agency subscription
+            parentUserId: ctx.user.id,
+            businessName: input.businessName,
+          });
+          id = Number((result as any).insertId);
+          await tx.insert(auditLogs).values({
+            userId: ctx.user.id, action: "agency.subaccount.created", entityType: "user", entityId: id,
+            details: JSON.stringify({ email: input.email, businessName: input.businessName }),
+          });
+        });
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        const code = (error as any)?.code ?? (error as any)?.cause?.code;
+        const message = error instanceof Error ? error.message : "";
+        if (code === "ER_DUP_ENTRY" || message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062")) {
+          throw new TRPCError({ code: "CONFLICT", message: "That email already has a TrueAxis HQ account. Sub-accounts need their own email address." });
+        }
+        throw error;
+      }
       return { id, email: input.email, businessName: input.businessName };
     }),
 
@@ -1239,6 +1282,9 @@ export const appRouter = router({
           ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: ONE_YEAR_MS });
           return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
         } catch (err: any) {
+          // Two-factor prompts and failures are intentional UNAUTHORIZED responses.
+          // Re-throw them so the login page can ask for the code instead of showing a 500.
+          if (err instanceof TRPCError) throw err;
           if (err?.message === "ACCOUNT_SUSPENDED") {
             throw new TRPCError({ code: "FORBIDDEN", message: "This workspace has been suspended by its agency administrator. Contact your agency to restore access." });
           }
@@ -1414,6 +1460,9 @@ export const appRouter = router({
           .from(passwordResetTokens)
           .where(eq(passwordResetTokens.token, input.token))
           .limit(1);
+        const [resetUser] = resetRecord
+          ? await db.select({ email: users.email }).from(users).where(eq(users.id, resetRecord.userId)).limit(1)
+          : [];
 
         if (!resetRecord) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid or expired reset link. Please request a new one." });
@@ -1442,6 +1491,7 @@ export const appRouter = router({
         await db.update(userSessions)
           .set({ isActive: false, invalidatedAt: new Date(), invalidationReason: "password_reset" })
           .where(and(eq(userSessions.userId, resetRecord.userId), eq(userSessions.isActive, true)));
+        if (resetUser?.email) clearFailedLogins(resetUser.email);
         logSecurityEvent({
           eventType: "password_reset",
           severity: "medium",
@@ -1557,16 +1607,9 @@ export const appRouter = router({
           throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid code. Please check the message and try again." });
         }
 
-        // Atomically consume the code — this write is the single-use predicate.
-        const consumeResult = await db.update(smsLoginCodes).set({ used: true }).where(and(
-          eq(smsLoginCodes.id, record.id),
-          eq(smsLoginCodes.used, false),
-        ));
-        if (!consumeResult[0].affectedRows) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "This code has already been used. Please request a new one." });
-        }
-
         // TOTP gate — SMS proves the phone; 2FA still proves the second factor.
+        // Check it before consuming the SMS code so a missing or wrong authenticator
+        // code does not force the user to request a new SMS every time.
         if (user.twoFactorEnabled) {
           if (!input.twoFactorCode) throw new TRPCError({ code: "UNAUTHORIZED", message: "TWO_FACTOR_CODE_REQUIRED" });
           const ok = await verifyTwoFactor(db, user.id, user.twoFactorSecret ?? null, input.twoFactorCode);
@@ -1575,6 +1618,15 @@ export const appRouter = router({
             logSecurityEvent({ eventType: "two_factor_failed", severity: "high", ip, userId: user.id, userAgent: ctx.req.headers["user-agent"], details: "During SMS magic-link login" });
             throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid two-factor code." });
           }
+        }
+
+        // Atomically consume the code — this write is the single-use predicate.
+        const consumeResult = await db.update(smsLoginCodes).set({ used: true }).where(and(
+          eq(smsLoginCodes.id, record.id),
+          eq(smsLoginCodes.used, false),
+        ));
+        if (!consumeResult[0].affectedRows) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This code has already been used. Please request a new one." });
         }
 
         await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
@@ -2236,14 +2288,9 @@ export const appRouter = router({
         const payments = await db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
           .from(invoicePayments)
           .where(eq(invoicePayments.userId, ctx.user.id));
-        const paymentsByInvoice = new Map<number, Array<{ amountCents: number }>>();
-        for (const payment of payments) {
-          const group = paymentsByInvoice.get(payment.invoiceId) ?? [];
-          group.push({ amountCents: payment.amountCents });
-          paymentsByInvoice.set(payment.invoiceId, group);
-        }
+        const paymentsByInvoice = groupPaymentsByInvoice(payments);
         const withBalances = all.map(inv => {
-          const summary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paymentsByInvoice.get(inv.id) ?? []);
+          const summary = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, paymentsByInvoice.get(inv.id) ?? []);
           return { ...inv, paidCents: summary.paidCents, balanceCents: summary.balanceCents, paymentState: summary.state };
         });
         if (input?.status && input.status !== "all") return withBalances.filter(i => i.status === input.status);
@@ -2262,7 +2309,8 @@ export const appRouter = router({
       }).optional())
       .query(async ({ ctx, input }) => {
         const db = await requireDb();
-        const conditions = [eq(invoices.userId, ctx.user.id)];
+        // Drafts are not issued invoices, so they stay out of the accrual export.
+        const conditions = [eq(invoices.userId, ctx.user.id), ne(invoices.status, "draft")];
         if (input?.from) conditions.push(gte(invoices.createdAt, new Date(`${input.from}T00:00:00.000Z`)));
         if (input?.to) conditions.push(lte(invoices.createdAt, new Date(`${input.to}T23:59:59.999Z`)));
         const rows = await db.select().from(invoices)
@@ -2272,13 +2320,18 @@ export const appRouter = router({
         const paymentConditions = [eq(invoicePayments.userId, ctx.user.id)];
         if (input?.from) paymentConditions.push(gte(invoicePayments.receivedAt, new Date(`${input.from}T00:00:00.000Z`)));
         if (input?.to) paymentConditions.push(lte(invoicePayments.receivedAt, new Date(`${input.to}T23:59:59.999Z`)));
+        // Join the invoice so cash received in range is exported even when the
+        // invoice itself was issued outside the selected date range.
         const ledger = await db.select({
           invoiceId: invoicePayments.invoiceId,
           amountCents: invoicePayments.amountCents,
           method: invoicePayments.method,
           note: invoicePayments.note,
           receivedAt: invoicePayments.receivedAt,
+          invoiceNumber: invoices.invoiceNumber,
+          clientName: invoices.clientName,
         }).from(invoicePayments)
+          .leftJoin(invoices, and(eq(invoicePayments.invoiceId, invoices.id), eq(invoices.userId, ctx.user.id)))
           .where(and(...paymentConditions))
           .orderBy(asc(invoicePayments.receivedAt))
           .limit(20_000);
@@ -2300,10 +2353,10 @@ export const appRouter = router({
         service: safeOptionalString(1000),
         amount: z.number().min(0).max(999999).optional(),
         lineItems: z.array(z.object({
-          description: z.string().trim().max(500),
+          description: z.string().trim().min(1).max(500),
           qty: z.number().positive().max(9999),
           unitPrice: z.number().min(0).max(999999),
-        })).optional(),
+        })).min(1).optional(),
         dueDate: safeOptionalString(32),
         notes: safeOptionalString(2000),
         status: z.enum(["draft", "sent"]).default("draft"),
@@ -2326,15 +2379,21 @@ export const appRouter = router({
             .where(and(eq(clients.userId, ctx.user.id), eq(clients.email, input.clientEmail))).limit(1);
           if (matchedClient) resolvedClientId = matchedClient.id;
         }
+        const dueDateInput = input.dueDate?.trim() ?? "";
+        if (dueDateInput && !isValidDateOnly(dueDateInput)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Due date must be a real date in YYYY-MM-DD format." });
+        }
         let totalAmount = input.amount ?? 0;
         if (input.lineItems && input.lineItems.length > 0) {
-          totalAmount = input.lineItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
+          // Sum in whole cents so 0.1 + 0.2 never becomes 0.30000000000000004.
+          const totalCents = input.lineItems.reduce((sum, item) => sum + Math.round(item.qty * item.unitPrice * 100), 0);
+          totalAmount = totalCents / 100;
         }
         const planCount = input.installments ?? 1;
         if (planCount > 1) {
           let schedule: ReturnType<typeof buildInstallmentSchedule>;
           try {
-            schedule = buildInstallmentSchedule({ totalCents: Math.round(totalAmount * 100), installments: planCount, firstDueDate: input.dueDate, today: new Date() });
+            schedule = buildInstallmentSchedule({ totalCents: Math.round(totalAmount * 100), installments: planCount, firstDueDate: dueDateInput || undefined, today: new Date() });
           } catch (error) {
             throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Could not build the payment plan." });
           }
@@ -2377,10 +2436,10 @@ export const appRouter = router({
           clientName: input.clientName,
           clientEmail: input.clientEmail || null,
           service: input.service || null,
-          amount: String(totalAmount),
+          amount: (invoiceAmountToCents(totalAmount) / 100).toFixed(2),
           lineItems: input.lineItems ? JSON.stringify(input.lineItems) : null,
           status: input.status,
-          dueDate: input.dueDate || null,
+          dueDate: dueDateInput || null,
           notes: input.notes || null,
         });
         const invoiceId = Number((result as any).insertId);
@@ -2396,51 +2455,68 @@ export const appRouter = router({
         service: safeOptionalString(1000),
         amount: z.number().min(0).max(999999).optional(),
         lineItems: z.array(z.object({
-          description: z.string().trim().max(500),
+          description: z.string().trim().min(1).max(500),
           qty: z.number().positive().max(9999),
           unitPrice: z.number().min(0).max(999999),
-        })).optional(),
+        })).min(1).optional(),
         dueDate: safeOptionalString(32),
         notes: safeOptionalString(2000),
         status: z.enum(["draft", "sent", "paid", "overdue"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const { id, amount, lineItems, ...rest } = input;
+        const { id, amount, lineItems, status, dueDate, ...rest } = input;
         const now = new Date();
         const updateData: Record<string, unknown> = { ...rest, updatedAt: now };
+        if (dueDate !== undefined) {
+          const trimmedDue = dueDate.trim();
+          if (trimmedDue && !isValidDateOnly(trimmedDue)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Due date must be a real date in YYYY-MM-DD format." });
+          }
+          updateData.dueDate = trimmedDue || null;
+        }
         if (lineItems !== undefined) {
           updateData.lineItems = JSON.stringify(lineItems);
-          updateData.amount = String(lineItems.reduce((sum, item) => sum + item.qty * item.unitPrice, 0));
+          const lineCents = lineItems.reduce((sum, item) => sum + Math.round(item.qty * item.unitPrice * 100), 0);
+          updateData.amount = (lineCents / 100).toFixed(2);
         } else if (amount !== undefined) {
-          updateData.amount = String(amount);
+          updateData.amount = (invoiceAmountToCents(amount) / 100).toFixed(2);
         }
-        if (input.status !== "paid") {
-          await db.update(invoices).set(updateData)
-            .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id)));
-          return { success: true };
-        }
-        updateData.paidAt = now;
-        // Marking paid through the edit form must settle the ledger too, so the
-        // payment balance and the paid status can never disagree.
         await db.transaction(async (tx) => {
           const [inv] = await tx.select().from(invoices)
             .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id))).limit(1);
-          if (inv) {
-            const finalAmount = updateData.amount !== undefined ? String(updateData.amount) : inv.amount;
-            const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
-              .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
-            const ledgerBefore = summarizeInvoicePayments(invoiceAmountToCents(finalAmount), existingPayments);
-            if (ledgerBefore.balanceCents > 0) {
+          if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+          const finalAmount = updateData.amount !== undefined ? String(updateData.amount) : inv.amount;
+          const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+            .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+          const ledger = summarizeInvoicePayments(invoiceAmountToCents(finalAmount), existingPayments);
+          // Reopening a paid invoice without a refund would leave the ledger and
+          // the status disagreeing. A refund is the only way to return money.
+          if (inv.status === "paid" && status !== undefined && status !== "paid") {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Record a refund to reopen a paid invoice." });
+          }
+          const targetPaid = status === "paid" || (status === undefined && inv.status === "paid");
+          if (targetPaid || (ledger.amountCents > 0 && ledger.balanceCents === 0 && ledger.paidCents > 0)) {
+            // Settling through the edit form must fill the remaining balance.
+            // paidAt is kept when the invoice was already paid, so editing notes
+            // or details never moves revenue into a different period.
+            updateData.status = "paid";
+            if (!inv.paidAt) updateData.paidAt = now;
+            if (ledger.balanceCents > 0) {
               await tx.insert(invoicePayments).values({
                 userId: ctx.user.id,
                 invoiceId: inv.id,
-                amountCents: ledgerBefore.balanceCents,
+                amountCents: ledger.balanceCents,
                 method: "other",
                 note: "Marked paid by owner",
-                receivedAt: now,
+                // Backfilling a legacy paid invoice keeps the original paid date
+                // so cash does not jump into the current month.
+                receivedAt: inv.status === "paid" && existingPayments.length === 0 ? (inv.paidAt ?? now) : now,
               });
             }
+          } else if (status !== undefined) {
+            updateData.status = status;
+            if (status === "draft" || status === "sent" || status === "overdue") updateData.paidAt = null;
           }
           await tx.update(invoices).set(updateData)
             .where(and(eq(invoices.id, id), eq(invoices.userId, ctx.user.id)));
@@ -2456,12 +2532,16 @@ export const appRouter = router({
         const [inv] = await db.select().from(invoices)
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
         if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
-        const paidAt = new Date();
+        // Keep the original paid date when the invoice is already paid. Calling
+        // markPaid again is a no-op, so webhooks and emails never fire twice.
+        const alreadyPaid = inv.status === "paid";
+        const paidAt = inv.paidAt ?? new Date();
         // The ledger row and the paid status commit together, so a failed update cannot leave a ledger row with the invoice still open.
         await db.transaction(async (tx) => {
           const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
             .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
           const ledgerBefore = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existingPayments);
+          if (alreadyPaid && ledgerBefore.balanceCents === 0) return;
           if (ledgerBefore.balanceCents > 0) {
             await tx.insert(invoicePayments).values({
               userId: ctx.user.id,
@@ -2472,10 +2552,13 @@ export const appRouter = router({
               receivedAt: paidAt,
             });
           }
-          await tx.update(invoices)
-            .set({ status: "paid", paidAt, updatedAt: new Date() })
-            .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+          if (!alreadyPaid || !inv.paidAt) {
+            await tx.update(invoices)
+              .set({ status: "paid", paidAt, updatedAt: new Date() })
+              .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+          }
         });
+        if (alreadyPaid) return { success: true, alreadyPaid: true };
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount) });
         // Send invoice paid confirmation email to client
         if (inv.clientEmail) {
@@ -2521,7 +2604,7 @@ export const appRouter = router({
             }).catch(() => {});
           }
         }
-        return { success: true };
+        return { success: true, alreadyPaid: false };
       }),
 
     /**
@@ -2543,11 +2626,16 @@ export const appRouter = router({
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
         if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
         const receivedAt = input.receivedAt ? new Date(input.receivedAt) : new Date();
+        try {
+          validateReceivedAt(receivedAt);
+        } catch (error) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Invalid payment date." });
+        }
         // The ledger insert and any settlement update commit together, so a failed update cannot leave a ledger row with the invoice still open.
         const after = await db.transaction(async (tx) => {
           const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
             .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
-          const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+          const before = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, existing);
           try {
             validatePaymentAmount(before.balanceCents, input.amountCents);
           } catch (error) {
@@ -2561,10 +2649,10 @@ export const appRouter = router({
             note: input.note || null,
             receivedAt,
           });
-          const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents: input.amountCents }]);
+          const summaryAfter = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, [...existing, { amountCents: input.amountCents }]);
           if (summaryAfter.balanceCents === 0) {
             await tx.update(invoices)
-              .set({ status: "paid", paidAt: receivedAt, updatedAt: new Date() })
+              .set({ status: "paid", paidAt: inv.paidAt ?? receivedAt, updatedAt: new Date() })
               .where(and(eq(invoices.id, inv.id), eq(invoices.userId, ctx.user.id)));
           }
           return summaryAfter;
@@ -2614,8 +2702,10 @@ export const appRouter = router({
           });
           const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents: -input.amountCents }]);
           if (summaryAfter.balanceCents > 0 && inv.status === "paid") {
+            // Reopen with the status that matches the due date: a refund on a
+            // past-due invoice becomes overdue, not fresh "sent".
             await tx.update(invoices)
-              .set({ status: "sent", paidAt: null, updatedAt: new Date() })
+              .set({ status: openBalanceStatus(inv.dueDate, refundedAt), paidAt: null, updatedAt: new Date() })
               .where(and(eq(invoices.id, inv.id), eq(invoices.userId, ctx.user.id)));
           }
           return summaryAfter;
@@ -2643,8 +2733,11 @@ export const appRouter = router({
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        await db.delete(invoicePayments).where(and(eq(invoicePayments.invoiceId, input.id), eq(invoicePayments.userId, ctx.user.id)));
-        await db.delete(invoices).where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+        // Ledger rows and the invoice delete together, or neither does.
+        await db.transaction(async (tx) => {
+          await tx.delete(invoicePayments).where(and(eq(invoicePayments.invoiceId, input.id), eq(invoicePayments.userId, ctx.user.id)));
+          await tx.delete(invoices).where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+        });
         return { success: true };
       }),
 
@@ -2652,6 +2745,10 @@ export const appRouter = router({
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        const [inv] = await db.select({ id: invoices.id, status: invoices.status }).from(invoices)
+          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
+        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+        if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "A paid invoice cannot be marked overdue." });
         await db.update(invoices)
           .set({ status: "overdue", updatedAt: new Date() })
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
@@ -2668,8 +2765,16 @@ export const appRouter = router({
         const [user] = await db.select({ name: users.name, businessName: users.businessName })
           .from(users).where(eq(users.id, ctx.user.id)).limit(1);
         const senderName = user?.businessName || user?.name || "Your service provider";
+        if (inv.status === "draft") throw new TRPCError({ code: "BAD_REQUEST", message: "Send this invoice before sending a reminder." });
+        if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
+        // Remind the client of what they still owe, not the gross invoice total.
+        const reminderPayments = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+        const reminderBalanceCents = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), reminderPayments).balanceCents;
+        if (reminderBalanceCents <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice has no balance to remind about." });
+        const amountDue = (reminderBalanceCents / 100).toFixed(2);
         const subject = `Friendly Reminder: Invoice #${inv.invoiceNumber} is due`;
-        const body = `Hi ${inv.clientName},\n\nI wanted to send a friendly reminder that invoice #${inv.invoiceNumber} for ${inv.service || "services rendered"} in the amount of $${parseFloat(String(inv.amount)).toFixed(2)} is currently outstanding.\n\nIf you have any questions or need to discuss payment arrangements, please don't hesitate to reach out.\n\nThank you for your continued support!\n\nBest regards,\n${senderName}`;
+        const body = `Hi ${inv.clientName},\n\nI wanted to send a friendly reminder that invoice #${inv.invoiceNumber} for ${inv.service || "services rendered"} in the amount of $${amountDue} is currently outstanding.\n\nIf you have any questions or need to discuss payment arrangements, please don't hesitate to reach out.\n\nThank you for your continued support!\n\nBest regards,\n${senderName}`;
         await db.insert(followUps).values({
           userId: ctx.user.id,
           clientId: inv.clientId || null,
@@ -2688,7 +2793,7 @@ export const appRouter = router({
             html: invoiceReminderEmail({
               clientName: inv.clientName,
               invoiceNumber: inv.invoiceNumber || `#${inv.id}`,
-              amount: `$${parseFloat(String(inv.amount)).toFixed(2)}`,
+              amount: `$${amountDue}`,
               dueDate: inv.dueDate || "As soon as possible",
             }),
           });
@@ -2703,40 +2808,26 @@ export const appRouter = router({
       // Auto-detect overdue: mark sent invoices past their due date
       const today = new Date().toISOString().split("T")[0];
       const overdueIds = all
-        .filter(i => i.status === "sent" && i.dueDate && i.dueDate < today)
+        .filter(i => i.status === "sent" && i.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(i.dueDate.slice(0, 10)) && i.dueDate.slice(0, 10) < today)
         .map(i => i.id);
       if (overdueIds.length > 0) {
-        // Batch update all overdue invoices in a single query — reuse existing db connection
-        db.update(invoices)
+        // Batch update all overdue invoices in one owner-scoped query.
+        await db.update(invoices)
           .set({ status: "overdue", updatedAt: new Date() })
-          .where(inArray(invoices.id, overdueIds))
+          .where(and(eq(invoices.userId, ctx.user.id), inArray(invoices.id, overdueIds)))
           .catch(() => {});
       }
-      // Revenue counts full paid invoices plus any partial payments received on open invoices.
+      // One shared ledger summary keeps revenue, outstanding, and overdue
+      // counts consistent with partial payments and refunds.
       const payments = await db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
         .from(invoicePayments).where(eq(invoicePayments.userId, ctx.user.id));
-      const paymentsByInvoice = new Map<number, Array<{ amountCents: number }>>();
-      for (const payment of payments) {
-        const group = paymentsByInvoice.get(payment.invoiceId) ?? [];
-        group.push({ amountCents: payment.amountCents });
-        paymentsByInvoice.set(payment.invoiceId, group);
-      }
-      let totalRevenue = 0;
-      let outstanding = 0;
-      for (const inv of all) {
-        const summary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paymentsByInvoice.get(inv.id) ?? []);
-        if (inv.status === "paid") totalRevenue += summary.amountCents / 100;
-        else if (inv.status === "sent" || inv.status === "overdue") {
-          totalRevenue += summary.paidCents / 100;
-          outstanding += summary.balanceCents / 100;
-        }
-      }
+      const portfolio = summarizeInvoicePortfolio(all, payments);
       return {
-        totalRevenue,
-        outstanding,
-        overdue: all.filter(i => i.status === "overdue" || (i.status === "sent" && i.dueDate && i.dueDate < today)).length,
-        paid: all.filter(i => i.status === "paid").length,
-        total: all.length,
+        totalRevenue: portfolio.collectedCents / 100,
+        outstanding: portfolio.outstandingCents / 100,
+        overdue: portfolio.overdueCount,
+        paid: portfolio.paidCount,
+        total: portfolio.totalCount,
       };
     }),
 
@@ -2812,6 +2903,7 @@ export const appRouter = router({
           clientEmail: inv.clientEmail,
           service: inv.service,
           amount: inv.amount,
+          lineItems: inv.lineItems,
           status: "draft",
           dueDate: inv.dueDate,
           notes: inv.notes,
@@ -2827,18 +2919,24 @@ export const appRouter = router({
         if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
         if (inv.status !== "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Only paid invoices can have receipts sent." });
         if (!inv.clientEmail) throw new TRPCError({ code: "BAD_REQUEST", message: "No client email on this invoice." });
+        const paidRows = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
+        const paidSummary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), paidRows);
+        const paidAmount = ((inv.status === "paid" && paidRows.length === 0 ? paidSummary.amountCents : paidSummary.paidCents) / 100).toFixed(2);
+        const paidDate = (inv.paidAt ?? new Date()).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+        const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch] ?? ch));
         const { sendEmail } = await import("./_core/email");
         const emailResult = await sendEmail({
           to: inv.clientEmail,
           subject: `Receipt for Invoice ${inv.invoiceNumber}`,
           html: `<div style="font-family:sans-serif;max-width:520px;margin:auto">
             <h2 style="color:#1C1C1E">Payment Receipt</h2>
-            <p>Hi ${inv.clientName},</p>
-            <p>Thank you for your payment! Here is your receipt for invoice <strong>${inv.invoiceNumber}</strong>.</p>
+            <p>Hi ${escapeHtml(inv.clientName)},</p>
+            <p>Thank you for your payment! Here is your receipt for invoice <strong>${escapeHtml(inv.invoiceNumber)}</strong>.</p>
             <table style="width:100%;border-collapse:collapse;margin:16px 0">
-              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Service</strong></td><td style="padding:8px;border-bottom:1px solid #eee">${inv.service || "General Service"}</td></tr>
-              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Amount Paid</strong></td><td style="padding:8px;border-bottom:1px solid #eee">$${Number(inv.amount).toFixed(2)}</td></tr>
-              <tr><td style="padding:8px"><strong>Date</strong></td><td style="padding:8px">${new Date().toLocaleDateString()}</td></tr>
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Service</strong></td><td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(inv.service || "General Service")}</td></tr>
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Amount Paid</strong></td><td style="padding:8px;border-bottom:1px solid #eee">$${paidAmount}</td></tr>
+              <tr><td style="padding:8px"><strong>Date</strong></td><td style="padding:8px">${escapeHtml(paidDate)}</td></tr>
             </table>
             <p style="color:#888;font-size:12px">This is an automated receipt. Please keep it for your records.</p>
           </div>`,
@@ -2890,7 +2988,7 @@ export const appRouter = router({
         const bookingUrl = bookingUsername ? `/book/${bookingUsername}` : null;
         const paidRows = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
           .where(eq(invoicePayments.invoiceId, invoiceId));
-        const summary = summarizeInvoicePayments(invoiceAmountToCents(row.amount), paidRows);
+        const summary = summarizeInvoiceWithStatus(invoiceAmountToCents(row.amount), row.status, paidRows);
         const invoiceWithBalance = { ...publicInvoice, paidCents: summary.paidCents, balanceCents: summary.balanceCents };
         if (row.status === "paid" || summary.balanceCents <= 0) return { invoice: invoiceWithBalance, alreadyPaid: true, bookingUrl };
         return { invoice: invoiceWithBalance, alreadyPaid: false, bookingUrl };
@@ -2918,9 +3016,20 @@ export const appRouter = router({
         if (amountCents > balanceCents) throw new TRPCError({ code: "BAD_REQUEST", message: "Payment amount cannot exceed the remaining balance." });
         if (amountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
         const isPartial = amountCents < balanceCents;
-        // A full-balance session already in flight is reusable; a partial amount always needs its own session and price.
-        if (inv.activeStripeCheckoutUrl && !isPartial) return { checkoutUrl: inv.activeStripeCheckoutUrl };
-        if (inv.activeStripeCheckoutUrl && isPartial) {
+        // A full-balance session is reusable only when it is still open and
+        // still charges the current full balance. A stored partial session must
+        // never be returned for a full-balance payment.
+        if (inv.activeStripeCheckoutUrl && !isPartial) {
+          let reusable = false;
+          if (inv.activeStripeCheckoutSessionId && !inv.activeStripeCheckoutSessionId.startsWith("pending_")) {
+            try {
+              const stripe = getStripe();
+              const accountId = await requireClientPaymentsAccount(inv.userId);
+              const existingSession = await stripe.checkout.sessions.retrieve(inv.activeStripeCheckoutSessionId, {}, { stripeAccount: accountId });
+              reusable = existingSession.status === "open" && existingSession.payment_status === "unpaid" && existingSession.amount_total === amountCents;
+            } catch { reusable = false; }
+          }
+          if (reusable) return { checkoutUrl: inv.activeStripeCheckoutUrl };
           if (inv.activeStripeCheckoutSessionId && !inv.activeStripeCheckoutSessionId.startsWith("pending_")) {
             try {
               const stripe = getStripe();
@@ -2928,8 +3037,25 @@ export const appRouter = router({
               await stripe.checkout.sessions.expire(inv.activeStripeCheckoutSessionId, {}, { stripeAccount: accountId });
             } catch { /* best-effort: the old session may already be expired or completed */ }
           }
+          // Clear the stored session even when a legacy row has a URL but no session id.
+          const releaseMatch = inv.activeStripeCheckoutSessionId
+            ? eq(invoices.activeStripeCheckoutSessionId, inv.activeStripeCheckoutSessionId)
+            : isNull(invoices.activeStripeCheckoutSessionId);
           await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
-            .where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, inv.activeStripeCheckoutSessionId ?? "")));
+            .where(and(eq(invoices.id, inv.id), releaseMatch));
+        } else if (inv.activeStripeCheckoutUrl && isPartial) {
+          if (inv.activeStripeCheckoutSessionId && !inv.activeStripeCheckoutSessionId.startsWith("pending_")) {
+            try {
+              const stripe = getStripe();
+              const accountId = await requireClientPaymentsAccount(inv.userId);
+              await stripe.checkout.sessions.expire(inv.activeStripeCheckoutSessionId, {}, { stripeAccount: accountId });
+            } catch { /* best-effort: the old session may already be expired or completed */ }
+          }
+          const releaseMatch = inv.activeStripeCheckoutSessionId
+            ? eq(invoices.activeStripeCheckoutSessionId, inv.activeStripeCheckoutSessionId)
+            : isNull(invoices.activeStripeCheckoutSessionId);
+          await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
+            .where(and(eq(invoices.id, inv.id), releaseMatch));
         }
         const pendingSessionMarker = `pending_${randomBytes(16).toString("hex")}`;
         const claimed = await db.update(invoices).set({
@@ -2943,9 +3069,10 @@ export const appRouter = router({
           or(isNull(invoices.payLinkExpiresAt), gt(invoices.payLinkExpiresAt, new Date())),
         ));
         if (!claimed[0].affectedRows) {
-          const [current] = await db.select({ status: invoices.status, checkoutUrl: invoices.activeStripeCheckoutUrl }).from(invoices).where(eq(invoices.id, inv.id)).limit(1);
-          if (current?.checkoutUrl) return { checkoutUrl: current.checkoutUrl };
+          const [current] = await db.select({ status: invoices.status }).from(invoices).where(eq(invoices.id, inv.id)).limit(1);
           if (current?.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
+          // Never return another request's Checkout URL: it may charge a
+          // different partial amount than the one this caller asked for.
           throw new TRPCError({ code: "CONFLICT", message: "A payment session is already being created. Please try again." });
         }
         try {
@@ -3029,19 +3156,28 @@ export const appRouter = router({
         if (conflict.length > 0) {
           throw new TRPCError({ code: "CONFLICT", message: `You already have a booking on ${input.date} at ${input.time}. Please choose a different time slot.` });
         }
-        const [result] = await db.insert(bookings).values({
-          userId: ctx.user.id,
-          clientId: input.clientId || null,
-          clientName: input.clientName,
-          clientEmail: input.clientEmail || null,
-          service: input.service || null,
-          date: input.date,
-          time: input.time,
-          duration: input.duration,
-          notes: input.notes || null,
-          isPublicBooking: false,
-          slotKey: `${ctx.user.id}|${input.date}|${input.time}`,
-        });
+        let result: any;
+        try {
+          [result] = await db.insert(bookings).values({
+            userId: ctx.user.id,
+            clientId: input.clientId || null,
+            clientName: input.clientName,
+            clientEmail: input.clientEmail || null,
+            service: input.service || null,
+            date: input.date,
+            time: input.time,
+            duration: input.duration,
+            notes: input.notes || null,
+            isPublicBooking: false,
+            slotKey: `${ctx.user.id}|${input.date}|${input.time}`,
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          if (message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062")) {
+            throw new TRPCError({ code: "CONFLICT", message: `You already have a booking on ${input.date} at ${input.time}. Please choose a different time slot.` });
+          }
+          throw error;
+        }
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.booking.created", { bookingId: Number((result as any).insertId), clientName: input.clientName, service: input.service ?? null, date: input.date, time: input.time });
         // Web push and the in-app bell are best-effort: never block or fail the booking.
         void sendPushToUser(ctx.user.id, "New booking created", `${input.clientName} — ${input.service ?? "booking"} on ${input.date} at ${input.time}`, "/bookings").catch(() => {});
@@ -3065,14 +3201,22 @@ export const appRouter = router({
         const [booking] = await db.select({ date: bookings.date, time: bookings.time })
           .from(bookings).where(and(eq(bookings.id, input.id), eq(bookings.userId, ctx.user.id))).limit(1);
         if (!booking) throw new TRPCError({ code: "NOT_FOUND" });
-        await db.update(bookings).set({
-          status: input.status,
-          slotKey: input.status === "scheduled" ? `${ctx.user.id}|${booking.date}|${booking.time}` : null,
-          reminderSentAt: input.status === "scheduled" ? null : undefined,
-          checkInSentAt: input.status === "scheduled" ? null : undefined,
-          updatedAt: new Date(),
-        })
-          .where(and(eq(bookings.id, input.id), eq(bookings.userId, ctx.user.id)));
+        try {
+          await db.update(bookings).set({
+            status: input.status,
+            slotKey: input.status === "scheduled" ? `${ctx.user.id}|${booking.date}|${booking.time}` : null,
+            reminderSentAt: input.status === "scheduled" ? null : undefined,
+            checkInSentAt: input.status === "scheduled" ? null : undefined,
+            updatedAt: new Date(),
+          })
+            .where(and(eq(bookings.id, input.id), eq(bookings.userId, ctx.user.id)));
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          if (message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062")) {
+            throw new TRPCError({ code: "CONFLICT", message: "Another scheduled booking already uses that date and time." });
+          }
+          throw error;
+        }
         return { success: true };
       }),
 
@@ -3114,6 +3258,11 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
         const userRecord = await db.select({ name: users.name, businessName: users.businessName })
           .from(users).where(eq(users.id, ctx.user.id)).limit(1);
         const userName = userRecord[0]?.name || ctx.user.name || "Your Coach";
@@ -3261,8 +3410,10 @@ export const appRouter = router({
       const result = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
       if (!result[0]) throw new TRPCError({ code: "NOT_FOUND", message: "User not found." });
       const u = result[0];
+      // Never send password hashes or TOTP secrets to the browser.
+      const { passwordHash: _passwordHash, twoFactorSecret: _twoFactorSecret, ...safeUser } = u;
       return {
-        ...u,
+        ...safeUser,
         bookingServices: parseStoredBookingServices(u.bookingServices),
         bookingAvailability: getPublishedBookingSchedule(u.bookingAvailability),
       };
@@ -3457,25 +3608,37 @@ export const appRouter = router({
   analytics: router({
     overview: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
-      const [allClients, allInvoices, allBookings] = await Promise.all([
+      const [allClients, allInvoices, allBookings, allPayments] = await Promise.all([
         db.select().from(clients).where(eq(clients.userId, ctx.user.id)),
         db.select().from(invoices).where(eq(invoices.userId, ctx.user.id)),
         db.select().from(bookings).where(eq(bookings.userId, ctx.user.id)),
+        db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents, receivedAt: invoicePayments.receivedAt })
+          .from(invoicePayments).where(eq(invoicePayments.userId, ctx.user.id)),
       ]);
 
-      const totalRevenue = allInvoices.filter(i => i.status === "paid").reduce((s, i) => s + parseFloat(String(i.amount)), 0);
-      const outstanding = allInvoices.filter(i => i.status === "sent").reduce((s, i) => s + parseFloat(String(i.amount)), 0);
+      // Revenue, receivables, and overdue counts come from the payment ledger so
+      // partial payments and refunds agree with invoice stats and exports.
+      const portfolio = summarizeInvoicePortfolio(allInvoices, allPayments);
+      const paymentsByInvoice = groupPaymentsByInvoice(allPayments);
+      // Cash collected per invoice, including legacy paid rows with no ledger rows.
+      const collectedCentsFor = (inv: (typeof allInvoices)[number]) => {
+        const rows = paymentsByInvoice.get(inv.id) ?? [];
+        if (inv.status === "paid" && rows.length === 0) return invoiceAmountToCents(inv.amount);
+        return summarizeInvoicePayments(invoiceAmountToCents(inv.amount), rows).paidCents;
+      };
+      const totalRevenue = portfolio.collectedCents / 100;
+      const outstanding = portfolio.outstandingCents / 100;
       const activeClients = allClients.filter(c => c.status === "active").length;
       const completedSessions = allBookings.filter(b => b.status === "completed").length;
       const upcomingSessions = allBookings.filter(b => b.status === "scheduled").length;
 
       // Auto-detect overdue invoices (sent but past due date)
-      const nowMs = Date.now();
+      const todayKey = utcDateString(new Date());
       const overdueIds: number[] = [];
       for (const inv of allInvoices) {
         if (inv.status === "sent" && inv.dueDate) {
-          const dueMs = new Date(inv.dueDate).getTime();
-          if (dueMs < nowMs) overdueIds.push(inv.id);
+          const due = inv.dueDate.trim().slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(due) && due < todayKey) overdueIds.push(inv.id);
         }
       }
       if (overdueIds.length > 0) {
@@ -3484,34 +3647,50 @@ export const appRouter = router({
         ).catch(() => {});
       }
 
-      // Monthly revenue for last 6 months
+      // Monthly cash received for last 6 months, bucketed by ledger receipt date (UTC).
       const now = new Date();
+      const cashByMonth = new Map<string, number>();
+      for (const payment of allPayments) {
+        if (!payment.receivedAt) continue;
+        const received = new Date(payment.receivedAt);
+        const key = `${received.getUTCFullYear()}-${String(received.getUTCMonth() + 1).padStart(2, "0")}`;
+        cashByMonth.set(key, (cashByMonth.get(key) ?? 0) + payment.amountCents);
+      }
+      // Legacy paid invoices with no ledger rows credit their full amount in
+      // the UTC month they were paid (or created when paidAt is missing).
+      for (const inv of allInvoices) {
+        if (inv.status !== "paid" || (paymentsByInvoice.get(inv.id) ?? []).length > 0) continue;
+        const paidOn = new Date(inv.paidAt ?? inv.createdAt);
+        if (!Number.isFinite(paidOn.getTime())) continue;
+        const key = `${paidOn.getUTCFullYear()}-${String(paidOn.getUTCMonth() + 1).padStart(2, "0")}`;
+        cashByMonth.set(key, (cashByMonth.get(key) ?? 0) + invoiceAmountToCents(inv.amount));
+      }
       const monthlyRevenue: { month: string; revenue: number }[] = [];
       for (let i = 5; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
-        const revenue = allInvoices
-          .filter(inv => inv.status === "paid" && inv.paidAt && inv.paidAt.toISOString().startsWith(key))
-          .reduce((s, inv) => s + parseFloat(String(inv.amount)), 0);
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+        const label = d.toLocaleString("default", { month: "short", year: "2-digit", timeZone: "UTC" });
+        const revenue = (cashByMonth.get(key) ?? 0) / 100;
         monthlyRevenue.push({ month: label, revenue });
       }
 
       // Client growth last 6 months
       const clientGrowth: { month: string; count: number }[] = [];
       for (let i = 5; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+        const label = d.toLocaleString("default", { month: "short", year: "2-digit", timeZone: "UTC" });
         const count = allClients.filter(c => c.createdAt.toISOString().startsWith(key)).length;
         clientGrowth.push({ month: label, count });
       }
 
-      // Top services by revenue
+      // Top services by collected revenue (ledger paid amount per invoice)
       const serviceMap: Record<string, number> = {};
-      allInvoices.filter(i => i.status === "paid" && i.service).forEach(i => {
+      allInvoices.filter(i => i.service).forEach(i => {
+        const collected = collectedCentsFor(i) / 100;
+        if (collected <= 0) return;
         const svc = i.service!.split("—")[0].trim().slice(0, 30);
-        serviceMap[svc] = (serviceMap[svc] || 0) + parseFloat(String(i.amount));
+        serviceMap[svc] = (serviceMap[svc] || 0) + collected;
       });
       const topServices = Object.entries(serviceMap)
         .sort((a, b) => b[1] - a[1]).slice(0, 5)
@@ -3529,21 +3708,23 @@ export const appRouter = router({
         ...monthlyRevenue.map((m, i) => ({ ...m, projected: false })),
       ];
       for (let i = 1; i <= 3; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-        const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
+        const label = d.toLocaleString("default", { month: "short", year: "2-digit", timeZone: "UTC" });
         const projected = Math.max(0, Math.round(intercept + slope * (n - 1 + i)));
         forecast.push({ month: label, revenue: projected, projected: true });
       }
 
-      // LTV per client: total paid invoices grouped by client
+      // LTV per client: collected revenue from the ledger grouped by client
       const ltvMap: Record<number, { name: string; ltv: number; invoiceCount: number }> = {};
-      for (const inv of allInvoices.filter(i => i.status === "paid" && i.clientId)) {
+      for (const inv of allInvoices.filter(i => i.clientId)) {
+        const collected = collectedCentsFor(inv) / 100;
+        if (collected <= 0) continue;
         const cid = inv.clientId!;
         if (!ltvMap[cid]) {
           const c = allClients.find(c => c.id === cid);
           ltvMap[cid] = { name: c?.name ?? inv.clientName, ltv: 0, invoiceCount: 0 };
         }
-        ltvMap[cid].ltv += parseFloat(String(inv.amount));
+        ltvMap[cid].ltv += collected;
         ltvMap[cid].invoiceCount++;
       }
       const clientLTV = Object.entries(ltvMap)
@@ -3820,8 +4001,13 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!plan) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid plan selected." });
         const db = await requireDb();
         const existing = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
-        if (existing[0]?.subscriptionStatus === "active" && existing[0]?.planId === input.planId) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "You are already subscribed to this plan. Visit the billing portal to make changes." });
+        if (existing[0]?.subscriptionStatus === "active") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: existing[0]?.planId === input.planId
+              ? "You are already subscribed to this plan. Visit the billing portal to make changes."
+              : "You already have an active subscription. Visit the billing portal to change your plan instead of starting a second subscription.",
+          });
         }
         const unitAmount = input.interval === "annual" ? plan.annualPrice * 12 : plan.monthlyPrice;
         const intervalConfig = input.interval === "annual"
@@ -3956,7 +4142,8 @@ Only include actions when you have actually generated a complete draft. For gene
           .orderBy(desc(users.createdAt))
           .limit(input.limit)
           .offset(offset);
-        return { users: userList, total: Number(total ?? 0) };
+        const safeUsers = userList.map(({ passwordHash: _passwordHash, twoFactorSecret: _twoFactorSecret, ...safeUser }) => safeUser);
+        return { users: safeUsers, total: Number(total ?? 0) };
       }),
 
     revenueStats: ownerProcedure.query(async () => {
@@ -4340,9 +4527,6 @@ Only include actions when you have actually generated a complete draft. For gene
               depositStatus: selectedService.depositAmountCents ? "required" : null,
             });
             newBookingId = Number((bookingResult as any).insertId);
-            await deliverWorkflowWebhookEvent(db, hostId, "app.booking.created", { bookingId: newBookingId, service: input.service, date: input.preferredDate, preferredTime: input.preferredTime });
-            // Notify the business owner's subscribed devices (best-effort).
-            void sendPushToUser(hostId, "New booking from your website", `${input.clientName} — ${input.service} on ${input.preferredDate}`, "/bookings").catch(() => {});
 
             if (input.clientEmail) {
               const initials = input.clientName
@@ -4399,6 +4583,12 @@ Only include actions when you have actually generated a complete draft. For gene
           throw error;
         }
 
+        if (newBookingId) {
+          // Side effects run only after the booking transaction commits.
+          await deliverWorkflowWebhookEvent(db, hostId, "app.booking.created", { bookingId: newBookingId, service: input.service, date: input.preferredDate, preferredTime: input.preferredTime });
+          // Notify the business owner's subscribed devices (best-effort).
+          void sendPushToUser(hostId, "New booking from your website", `${input.clientName} — ${input.service} on ${input.preferredDate}`, "/bookings").catch(() => {});
+        }
         if (uploadSession && uploadedEstimatePhotos.length > 0 && newBookingId) {
           await db.insert(jobPhotos).values(uploadedEstimatePhotos.map((photo) => ({
             userId: hostId,
@@ -4879,28 +5069,46 @@ Only include actions when you have actually generated a complete draft. For gene
 
         const crypto = await import("crypto");
         const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-        const tokenResult = await db.transaction(async (tx) => {
-          const lockName = `trueaxis:portal:${ctx.user.id}:${input.clientId}`;
-          await tx.execute(sql`SELECT GET_LOCK(${lockName}, 5)`);
-          try {
-            const [existing] = await tx.select().from(clientPortalTokens)
-              .where(and(eq(clientPortalTokens.userId, ctx.user.id), eq(clientPortalTokens.clientId, input.clientId))).limit(1);
-            const isExpired = existing?.expiresAt && new Date() > existing.expiresAt;
-            const isStale = existing?.createdAt && (Date.now() - new Date(existing.createdAt).getTime() > ninetyDaysMs);
-            if (existing && !existing.revoked && !isExpired && !isStale) return existing.token;
-            const token = crypto.randomBytes(32).toString("hex");
-            const expiresAt = new Date(Date.now() + ninetyDaysMs);
-            if (existing) {
-              await tx.update(clientPortalTokens).set({ token, expiresAt, revoked: false, revokedAt: null, createdAt: new Date() })
-                .where(and(eq(clientPortalTokens.id, existing.id), eq(clientPortalTokens.userId, ctx.user.id)));
-            } else {
-              await tx.insert(clientPortalTokens).values({ userId: ctx.user.id, clientId: input.clientId, token, expiresAt });
-            }
-            return token;
-          } finally {
-            await tx.execute(sql`SELECT RELEASE_LOCK(${lockName})`);
+        const lockName = `trueaxis:portal:${ctx.user.id}:${input.clientId}`;
+        // Rotation is a compare-and-swap on the previous token value, backed by
+        // a unique (userId, clientId) key. A concurrent rotation retries and
+        // returns the winner's token instead of invalidating a link just sent.
+        let tokenResult: string | null = null;
+        for (let attempt = 0; attempt < 3 && !tokenResult; attempt++) {
+          const [existing] = await db.select().from(clientPortalTokens)
+            .where(and(eq(clientPortalTokens.userId, ctx.user.id), eq(clientPortalTokens.clientId, input.clientId))).limit(1);
+          const isExpired = existing?.expiresAt && new Date() > existing.expiresAt;
+          const isStale = existing?.createdAt && (Date.now() - new Date(existing.createdAt).getTime() > ninetyDaysMs);
+          if (existing && !existing.revoked && !isExpired && !isStale) {
+            tokenResult = existing.token;
+            break;
           }
-        });
+          const token = crypto.randomBytes(32).toString("hex");
+          const expiresAt = new Date(Date.now() + ninetyDaysMs);
+          if (existing) {
+            const [updated] = await db.update(clientPortalTokens).set({ token, expiresAt, revoked: false, revokedAt: null, createdAt: new Date() })
+              .where(and(
+                eq(clientPortalTokens.id, existing.id),
+                eq(clientPortalTokens.userId, ctx.user.id),
+                eq(clientPortalTokens.token, existing.token),
+              ));
+            if (updated.affectedRows) tokenResult = token;
+          } else {
+            try {
+              await db.insert(clientPortalTokens).values({ userId: ctx.user.id, clientId: input.clientId, token, expiresAt });
+              tokenResult = token;
+            } catch (error) {
+              const code = (error as any)?.code ?? (error as any)?.cause?.code;
+              const message = error instanceof Error ? error.message : "";
+              const duplicate = code === "ER_DUP_ENTRY" || message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062");
+              if (!duplicate) throw error;
+            }
+          }
+        }
+        if (!tokenResult) {
+          console.warn(`[Portal] Token rotation retry limit reached for ${lockName}`);
+          throw new TRPCError({ code: "CONFLICT", message: "Could not create a portal link right now. Please try again." });
+        }
         return { token: tokenResult, url: `${origin}/portal/${tokenResult}` };
       }),
 
@@ -4995,8 +5203,16 @@ Only include actions when you have actually generated a complete draft. For gene
           dueDate: invoices.dueDate,
           paidAt: invoices.paidAt,
         }).from(invoices)
-          .where(and(eq(invoices.userId, portalRecord.userId), eq(invoices.clientId, portalRecord.clientId)))
+          .where(and(eq(invoices.userId, portalRecord.userId), eq(invoices.clientId, portalRecord.clientId), ne(invoices.status, "draft")))
           .orderBy(desc(invoices.createdAt));
+        // Attach ledger balances so the portal shows what is still owed.
+        const portalPayments = await db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
+          .from(invoicePayments).where(eq(invoicePayments.userId, portalRecord.userId));
+        const portalByInvoice = groupPaymentsByInvoice(portalPayments);
+        const clientInvoicesWithBalance = clientInvoices.map(inv => {
+          const summary = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, portalByInvoice.get(inv.id) ?? []);
+          return { ...inv, paidCents: summary.paidCents, balanceCents: summary.balanceCents, paymentState: summary.state };
+        });
 
         // Fetch client-safe appointment fields only.
         const clientBookings = await db.select({
@@ -5013,7 +5229,7 @@ Only include actions when you have actually generated a complete draft. For gene
         return {
           freelancer,
           client,
-          invoices: clientInvoices,
+          invoices: clientInvoicesWithBalance,
           bookings: clientBookings,
         };
       }),
@@ -5039,8 +5255,13 @@ Only include actions when you have actually generated a complete draft. For gene
             eq(invoices.clientId, portalRecord.clientId)
           )).limit(1);
         if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
-                if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
-        const portalAmountCents = Math.round(parseFloat(String(inv.amount)) * 100);
+        if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
+        if (inv.status === "draft") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice has not been sent yet." });
+        // Charge only what is still owed after any recorded partial payments.
+        const portalPaidRows = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+          .where(eq(invoicePayments.invoiceId, inv.id));
+        const portalAmountCents = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), portalPaidRows).balanceCents;
+        if (portalAmountCents <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
         if (portalAmountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
                 const stripeAccountId = await requireClientPaymentsAccount(portalRecord.userId); // client money -> freelancer's own connected Stripe account
         const stripe = getStripe();
@@ -5080,7 +5301,8 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!booking) throw new TRPCError({ code: "NOT_FOUND", message: "Appointment not found." });
         const today = new Date().toISOString().slice(0, 10);
         const bookedSlots = await db.select({ date: bookings.date, time: bookings.time }).from(bookings).where(and(eq(bookings.userId, portalRecord.userId), eq(bookings.status, "scheduled"), sql`${bookings.date} >= ${today}`, sql`${bookings.id} != ${booking.id}`));
-        return { booking, bookedSlots };
+        const [host] = await db.select({ bookingAvailability: users.bookingAvailability }).from(users).where(eq(users.id, portalRecord.userId)).limit(1);
+        return { booking, bookedSlots, schedule: getPublishedBookingSchedule(host?.bookingAvailability) };
       }),
 
     rescheduleBooking: publicProcedure
@@ -5092,8 +5314,10 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!portalRecord || (portalRecord.expiresAt && new Date() > portalRecord.expiresAt)) throw new TRPCError({ code: "FORBIDDEN", message: "Portal link is no longer active." });
         const [booking] = await db.select().from(bookings).where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, portalRecord.userId), eq(bookings.clientId, portalRecord.clientId))).limit(1);
         if (!booking || booking.status !== "scheduled") throw new TRPCError({ code: "BAD_REQUEST", message: "This appointment can no longer be rescheduled." });
+        enforceBookingChangeWindow(booking.date, booking.time);
         if (booking.date === input.date && booking.time === input.time) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a different appointment time." });
         if (input.date < new Date().toISOString().slice(0, 10)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a future appointment date." });
+        await assertRescheduleSlotAvailable(db, portalRecord.userId, input.date, input.time, booking.duration ?? 60, booking.id);
         const nextSlotKey = `${portalRecord.userId}|${input.date}|${input.time}`;
         try {
           const rescheduleResult = await db.update(bookings).set({ date: input.date, time: input.time, slotKey: nextSlotKey, reminderSentAt: null, updatedAt: new Date() })
@@ -5127,6 +5351,7 @@ Only include actions when you have actually generated a complete draft. For gene
         if (!portalRecord || (portalRecord.expiresAt && new Date() > portalRecord.expiresAt)) throw new TRPCError({ code: "FORBIDDEN", message: "Portal link is no longer active." });
         const [booking] = await db.select().from(bookings).where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, portalRecord.userId), eq(bookings.clientId, portalRecord.clientId))).limit(1);
         if (!booking || booking.status !== "scheduled") throw new TRPCError({ code: "BAD_REQUEST", message: "This appointment can no longer be cancelled." });
+        enforceBookingChangeWindow(booking.date, booking.time);
         const cancelResult = await db.update(bookings).set({ status: "cancelled", slotKey: null, updatedAt: new Date() }).where(and(
           eq(bookings.id, booking.id),
           eq(bookings.userId, portalRecord.userId),
@@ -5819,7 +6044,7 @@ Only include actions when you have actually generated a complete draft. For gene
         clientName: z.string().trim().min(1).max(255),
         clientEmail: z.string().trim().email().max(320).optional().or(z.literal('')),
         description: z.string().trim().max(2000).optional(),
-        amount: z.string().min(1),
+        amount: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter an amount with up to two decimal places.").refine(value => Number(value) > 0 && Number(value) <= 9_999_999, "Amount must be between 0.01 and 9,999,999."),
         currency: z.string().length(3).default('USD'),
         frequency: z.enum(['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']),
         nextDueAt: z.string().datetime(),
@@ -5837,8 +6062,8 @@ Only include actions when you have actually generated a complete draft. For gene
           clientName: input.clientName,
           clientEmail: input.clientEmail || null,
           description: input.description ?? null,
-          amount: input.amount,
-          currency: input.currency,
+          amount: (Math.round(Number(input.amount) * 100) / 100).toFixed(2),
+          currency: input.currency.toUpperCase(),
           frequency: input.frequency,
           nextDueAt: new Date(input.nextDueAt),
           active: true,
@@ -6556,7 +6781,7 @@ Only include actions when you have actually generated a complete draft. For gene
         });
         // Notify owner
         const [client] = await db.select({ name: clients.name }).from(clients)
-          .where(eq(clients.id, portalRecord.clientId)).limit(1);
+          .where(and(eq(clients.id, portalRecord.clientId), eq(clients.userId, portalRecord.userId))).limit(1);
         await db.insert(notifications).values({
           userId: portalRecord.userId,
           title: `New Message — ${client?.name ?? "Client"}`,
@@ -7173,6 +7398,16 @@ Only include actions when you have actually generated a complete draft. For gene
         const db = await requireDb();
         const trustedOrigin = getTrustedPaymentReturnOrigin(input.origin);
         if (!trustedOrigin) throw new TRPCError({ code: "BAD_REQUEST", message: "Use an official TrueAxis HQ origin to create a testimonial request." });
+        if (input.clientId) {
+          const [client] = await db.select({ id: clients.id }).from(clients)
+            .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
+          if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
+        }
+        if (input.invoiceId) {
+          const [invoice] = await db.select({ id: invoices.id }).from(invoices)
+            .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
+          if (!invoice) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+        }
         const crypto = await import("crypto");
         const token = crypto.randomBytes(24).toString("hex");
         await db.insert(testimonials).values({
@@ -7290,7 +7525,7 @@ Only include actions when you have actually generated a complete draft. For gene
         const [booking] = await db.select().from(bookings)
           .where(eq(bookings.id, tokenRow.bookingId)).limit(1);
         if (!booking) throw new TRPCError({ code: "NOT_FOUND" });
-        const [host] = await db.select({ name: users.name, businessName: users.businessName, bookingUsername: users.bookingUsername })
+        const [host] = await db.select({ name: users.name, businessName: users.businessName, bookingUsername: users.bookingUsername, bookingAvailability: users.bookingAvailability })
           .from(users).where(eq(users.id, tokenRow.userId)).limit(1);
         const today = new Date().toISOString().slice(0, 10);
         const bookedSlots = tokenRow.action === "reschedule"
@@ -7308,6 +7543,7 @@ Only include actions when you have actually generated a complete draft. For gene
           freelancerName: host?.businessName || host?.name || "Your provider",
           bookingUsername: host?.bookingUsername,
           bookedSlots,
+          bookingAvailability: getPublishedBookingSchedule(host?.bookingAvailability),
         };
       }),
 
@@ -7338,6 +7574,7 @@ Only include actions when you have actually generated a complete draft. For gene
         if (input.date < new Date().toISOString().slice(0, 10)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Please choose a future appointment date." });
         }
+        await assertRescheduleSlotAvailable(db, tokenRow.userId, input.date, input.time, booking.duration ?? 60, booking.id);
 
         const nextSlotKey = `${tokenRow.userId}|${input.date}|${input.time}`;
         try {
@@ -7690,11 +7927,16 @@ Only include actions when you have actually generated a complete draft. For gene
         { userId: uid, clientId: clientIds[3], clientName: demoClients[3].name, service: "Estimate visit", date: day(10), time: "10:30", duration: 45, status: "scheduled" as const, isPublicBooking: false },
       ]);
 
-      await db.insert(invoices).values([
+      const [invoiceInsert] = await db.insert(invoices).values([
         { userId: uid, clientId: clientIds[0], invoiceNumber: `${DEMO_INVOICE_PREFIX}001`, clientName: demoClients[0].name, clientEmail: demoClients[0].email, service: "Kitchen remodel — deposit", amount: "2500.00", status: "sent" as const, dueDate: day(14), notes: "Sample invoice — explores your billing views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Remodel deposit", qty: 1, unitPrice: 2500 }]) },
         { userId: uid, clientId: clientIds[1], invoiceNumber: `${DEMO_INVOICE_PREFIX}002`, clientName: demoClients[1].name, clientEmail: demoClients[1].email, service: "Monthly maintenance retainer", amount: "480.00", status: "paid" as const, dueDate: day(-2), paidAt: new Date(), notes: "Sample invoice (paid) — explores your revenue views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Weekly maintenance (4 visits)", qty: 4, unitPrice: 120 }]) },
         { userId: uid, clientId: clientIds[2], invoiceNumber: `${DEMO_INVOICE_PREFIX}003`, clientName: demoClients[2].name, clientEmail: demoClients[2].email, service: "Brand refresh — phase 2", amount: "1200.00", status: "draft" as const, dueDate: day(21), notes: "Sample draft invoice — explores your billing views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Design phase 2", qty: 1, unitPrice: 1200 }]) },
       ]);
+      // The paid sample invoice gets a matching ledger row so it counts as cash.
+      await db.insert(invoicePayments).values({
+        userId: uid, invoiceId: Number((invoiceInsert as any).insertId) + 1, amountCents: 48000, method: "other",
+        note: "Sample paid invoice", receivedAt: new Date(),
+      });
 
       await db.insert(auditLogs).values({
         userId: uid, action: "onboarding.demo.seeded", entityType: "onboarding", entityId: 0,
@@ -7726,10 +7968,13 @@ Only include actions when you have actually generated a complete draft. For gene
       ));
       const jobsDeleted = Number((jobResult as any)[0]?.affectedRows ?? 0);
 
-      const invoiceResult = await db.delete(invoices).where(and(
-        eq(invoices.userId, uid),
-        or(like(invoices.clientName, `${DEMO_CLIENT_PREFIX}%`), like(invoices.invoiceNumber, `${DEMO_INVOICE_PREFIX}%`), sampleClientIds.length ? inArray(invoices.clientId, sampleClientIds) : sql`FALSE`),
-      ));
+      const demoInvoiceMatch = or(like(invoices.clientName, `${DEMO_CLIENT_PREFIX}%`), like(invoices.invoiceNumber, `${DEMO_INVOICE_PREFIX}%`), sampleClientIds.length ? inArray(invoices.clientId, sampleClientIds) : sql`FALSE`);
+      const demoInvoiceRows = await db.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.userId, uid), demoInvoiceMatch));
+      const demoInvoiceIds = demoInvoiceRows.map(row => row.id);
+      if (demoInvoiceIds.length) {
+        await db.delete(invoicePayments).where(and(eq(invoicePayments.userId, uid), inArray(invoicePayments.invoiceId, demoInvoiceIds)));
+      }
+      const invoiceResult = await db.delete(invoices).where(and(eq(invoices.userId, uid), demoInvoiceMatch));
       const invoicesDeleted = Number((invoiceResult as any)[0]?.affectedRows ?? 0);
 
       const clientResult = await db.delete(clients).where(and(
@@ -7957,57 +8202,64 @@ Only include actions when you have actually generated a complete draft. For gene
         const db = await requireDb();
         const uid = ctx.user.id;
 
-        // Revenue: paid invoices
-        const allInvoices = await db.select({ amount: invoices.amount, paidAt: invoices.paidAt, status: invoices.status })
-          .from(invoices).where(and(eq(invoices.userId, uid), eq(invoices.status, "paid")));
+        // Revenue: net cash received from the payment ledger (refunds subtract).
+        // This matches the accountant export and invoice stats.
+        const allPayments = await db.select({ amountCents: invoicePayments.amountCents, receivedAt: invoicePayments.receivedAt })
+          .from(invoicePayments).where(eq(invoicePayments.userId, uid));
 
         // Expenses
-        let allExpenses = await db.select({ amount: expenses.amount, date: expenses.date, category: expenses.category, taxDeductible: expenses.taxDeductible })
+        const allExpenses = await db.select({ amount: expenses.amount, date: expenses.date, category: expenses.category, taxDeductible: expenses.taxDeductible })
           .from(expenses).where(eq(expenses.userId, uid));
 
         const filterByPeriod = (dateStr: string) => {
-          if (!input.year) return true;
           if (!dateStr) return false;
-          const d = new Date(dateStr);
-          if (d.getFullYear() !== input.year) return false;
-          if (input.month && d.getMonth() + 1 !== input.month) return false;
+          const ym = dateStr.trim().slice(0, 10);
+          if (!/^\d{4}-\d{2}/.test(ym)) return false;
+          if (input.year && Number(ym.slice(0, 4)) !== input.year) return false;
+          if (input.month && Number(ym.slice(5, 7)) !== input.month) return false;
           return true;
         };
 
-        const filteredInvoices = allInvoices.filter(i => {
-          if (!i.paidAt) return false;
-          const d = i.paidAt;
-          if (input.year && d.getFullYear() !== input.year) return false;
-          if (input.month && d.getMonth() + 1 !== input.month) return false;
+        // Period filters apply to the totals only; the monthly chart always
+        // shows the full unfiltered history for the last 12 months.
+        const periodExpenses = allExpenses.filter(e => filterByPeriod(e.date));
+
+        const filteredPayments = allPayments.filter(p => {
+          if (!p.receivedAt) return false;
+          const d = new Date(p.receivedAt);
+          if (!Number.isFinite(d.getTime())) return false;
+          if (input.year && d.getUTCFullYear() !== input.year) return false;
+          if (input.month && d.getUTCMonth() + 1 !== input.month) return false;
           return true;
         });
 
-        allExpenses = allExpenses.filter(e => filterByPeriod(e.date));
-
-        const totalRevenue = filteredInvoices.reduce((s, i) => s + parseFloat(String(i.amount)), 0);
-        const totalExpenses = allExpenses.reduce((s, e) => s + parseFloat(String(e.amount)), 0);
-        const taxDeductibleExpenses = allExpenses.filter(e => e.taxDeductible).reduce((s, e) => s + parseFloat(String(e.amount)), 0);
+        const totalRevenue = filteredPayments.reduce((s, p) => s + p.amountCents, 0) / 100;
+        const totalExpenses = periodExpenses.reduce((s, e) => s + parseFloat(String(e.amount)), 0);
+        const taxDeductibleExpenses = periodExpenses.filter(e => e.taxDeductible).reduce((s, e) => s + parseFloat(String(e.amount)), 0);
         const netProfit = totalRevenue - totalExpenses;
 
         // By category
         const byCategory: Record<string, number> = {};
-        for (const e of allExpenses) {
+        for (const e of periodExpenses) {
           byCategory[e.category] = (byCategory[e.category] ?? 0) + parseFloat(String(e.amount));
         }
 
-        // Monthly breakdown (last 12 months)
+        // Monthly breakdown (last 12 months, UTC)
         const monthly: Array<{ month: string; revenue: number; expenses: number; profit: number }> = [];
         const now = new Date();
         for (let i = 11; i >= 0; i--) {
-          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-          const yr = d.getFullYear();
-          const mo = d.getMonth() + 1;
+          const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+          const yr = d.getUTCFullYear();
+          const mo = d.getUTCMonth() + 1;
           const label = `${yr}-${String(mo).padStart(2, "0")}`;
-          const rev = allInvoices.filter(inv => {
-            if (!inv.paidAt) return false;
-            return inv.paidAt.getFullYear() === yr && inv.paidAt.getMonth() + 1 === mo;
-          }).reduce((s, inv) => s + parseFloat(String(inv.amount)), 0);
-          const exp = allExpenses.filter(e => e.date.startsWith(label)).reduce((s, e) => s + parseFloat(String(e.amount)), 0);
+          const rev = allPayments
+            .filter(p => {
+              if (!p.receivedAt) return false;
+              const d = new Date(p.receivedAt);
+              return d.getUTCFullYear() === yr && d.getUTCMonth() + 1 === mo;
+            })
+            .reduce((s, p) => s + p.amountCents, 0) / 100;
+          const exp = allExpenses.filter(e => e.date.trim().slice(0, 7) === label).reduce((s, e) => s + parseFloat(String(e.amount)), 0);
           monthly.push({ month: label, revenue: rev, expenses: exp, profit: rev - exp });
         }
 
@@ -8066,7 +8318,7 @@ Only include actions when you have actually generated a complete draft. For gene
             payLinkToken: invoices.payLinkToken,
             status: invoices.status,
             invoiceNumber: invoices.invoiceNumber,
-          }).from(invoices).where(eq(invoices.id, row.linkedInvoiceId)).limit(1);
+          }).from(invoices).where(and(eq(invoices.id, row.linkedInvoiceId), eq(invoices.userId, row.userId))).limit(1);
           const [owner] = await db.select({ bookingUsername: users.bookingUsername }).from(users).where(eq(users.id, row.userId)).limit(1);
           const payUrl = linkedInvoice?.payLinkToken ? `/pay/${linkedInvoice.payLinkToken}` : null;
           const paid = linkedInvoice?.status === "paid";
@@ -8213,14 +8465,18 @@ Only include actions when you have actually generated a complete draft. For gene
         const link = `${origin}/proposal/${row.token}`;
         let emailAccepted = false;
         if (row.clientEmail) {
+          const safeClientName = escapeHtmlText(row.clientName);
+          const safeTitle = escapeHtmlText(row.title);
+          const safeTotal = Number.isFinite(parseFloat(String(row.total))) ? parseFloat(String(row.total)).toLocaleString() : "0";
+          const safeLink = escapeHtmlText(link);
           const emailResult = await sendEmail({
             to: row.clientEmail,
             subject: `Proposal: ${row.title}`,
             html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
               <h2 style="color:#1C1C1E">You have a new proposal</h2>
-              <p>Hi ${row.clientName},</p>
-              <p>Please review your proposal <strong>${row.title}</strong> for <strong>$${parseFloat(String(row.total)).toLocaleString()}</strong>.</p>
-              <a href="${link}" style="display:inline-block;background:#00C9A7;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin:16px 0">View &amp; Sign Proposal</a>
+              <p>Hi ${safeClientName},</p>
+              <p>Please review your proposal <strong>${safeTitle}</strong> for <strong>$${safeTotal}</strong>.</p>
+              <a href="${safeLink}" style="display:inline-block;background:#00C9A7;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin:16px 0">View &amp; Sign Proposal</a>
               <p style="color:#666;font-size:14px">This link will take you to a secure page where you can review and sign the proposal electronically.</p>
             </div>`,
           }).catch(e => {
@@ -8299,6 +8555,7 @@ Only include actions when you have actually generated a complete draft. For gene
             status: "sent",
             lineItems: selectedPackage ? JSON.stringify(selectedLineItems) : row.lineItems,
             payLinkToken: payToken,
+            payLinkExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
             notes: row.notes,
           });
           const invoiceId = Number(createdInvoice.insertId);
@@ -8365,25 +8622,39 @@ Only include actions when you have actually generated a complete draft. For gene
         }
         if (row.packageOptions && row.status !== "signed") throw new TRPCError({ code: "BAD_REQUEST", message: "A package proposal can only be converted after the client signs a selected option." });
         if (row.packageOptions && !row.selectedPackageId) throw new TRPCError({ code: "BAD_REQUEST", message: "The signed proposal does not include a package selection." });
-        const lineItems = JSON.parse(row.lineItems || "[]");
+        let lineItemsJson = row.lineItems || "[]";
+        try {
+          JSON.parse(lineItemsJson);
+        } catch {
+          lineItemsJson = "[]";
+        }
         const invoiceNumber = generateInvoiceNumber();
-        const [inv] = await db.insert(invoices).values({
-          userId: ctx.user.id,
-          clientId: row.clientId ?? null,
-          invoiceNumber,
-          clientName: row.clientName,
-          clientEmail: row.clientEmail,
-          service: row.title,
-          amount: row.total,
-          status: "draft",
-          lineItems: row.lineItems,
-          notes: row.notes,
+        let invId = 0;
+        await db.transaction(async (tx) => {
+          const [inv] = await tx.insert(invoices).values({
+            userId: ctx.user.id,
+            clientId: row.clientId ?? null,
+            invoiceNumber,
+            clientName: row.clientName,
+            clientEmail: row.clientEmail,
+            service: row.title,
+            amount: row.total,
+            status: "draft",
+            lineItems: lineItemsJson,
+            notes: row.notes,
+          });
+          invId = Number(inv.insertId);
+          // Claim only an unlinked proposal so two concurrent conversions cannot
+          // create two invoices for the same proposal.
+          const claim = await tx.update(proposals).set({ linkedInvoiceId: invId }).where(and(
+            eq(proposals.id, row.id),
+            eq(proposals.userId, ctx.user.id),
+            sql`${proposals.linkedInvoiceId} IS NULL`,
+          ));
+          if (!claim[0]?.affectedRows) {
+            throw new TRPCError({ code: "CONFLICT", message: "This proposal was already converted to an invoice." });
+          }
         });
-        const invId = Number(inv.insertId);
-        await db.update(proposals).set({ linkedInvoiceId: invId }).where(and(
-          eq(proposals.id, row.id),
-          eq(proposals.userId, ctx.user.id),
-        ));
         return { invoiceId: invId, invoiceNumber };
       }),
 
@@ -8852,27 +9123,23 @@ Only include actions when you have actually generated a complete draft. For gene
     forecast: protectedProcedure.query(async ({ ctx }) => {
       const db = await requireDb();
       const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth() + 1;
+      const currentYear = now.getUTCFullYear();
+      const currentMonth = now.getUTCMonth() + 1;
 
-      // Get paid invoices for current year
-      const yearInvoices = await db.select({
-        amount: invoices.amount,
-        paidAt: invoices.paidAt,
-      }).from(invoices).where(
-        and(
-          eq(invoices.userId, ctx.user.id),
-          eq(invoices.status, "paid"),
-          sql`YEAR(${invoices.paidAt}) = ${currentYear}`
-        )
-      );
+      // Cash received this year from the payment ledger (refunds subtract)
+      const yearPayments = await db.select({
+        amountCents: invoicePayments.amountCents,
+        receivedAt: invoicePayments.receivedAt,
+      }).from(invoicePayments).where(eq(invoicePayments.userId, ctx.user.id));
 
       // Aggregate by month
       const monthlyRevenue: Record<number, number> = {};
-      for (const inv of yearInvoices) {
-        if (!inv.paidAt) continue;
-        const m = new Date(inv.paidAt).getMonth() + 1;
-        monthlyRevenue[m] = (monthlyRevenue[m] ?? 0) + parseFloat(String(inv.amount));
+      for (const p of yearPayments) {
+        if (!p.receivedAt) continue;
+        const d = new Date(p.receivedAt);
+        if (d.getUTCFullYear() !== currentYear) continue;
+        const m = d.getUTCMonth() + 1;
+        monthlyRevenue[m] = (monthlyRevenue[m] ?? 0) + p.amountCents / 100;
       }
 
       // Get goals for current year
@@ -8882,9 +9149,9 @@ Only include actions when you have actually generated a complete draft. For gene
 
       // Build monthly forecast data
       const months = Array.from({ length: 12 }, (_, i) => i + 1);
-      const avgRevenue = Object.values(monthlyRevenue).length > 0
-        ? Object.values(monthlyRevenue).reduce((a, b) => a + b, 0) / Math.max(currentMonth - 1, 1)
-        : 0;
+      const ytdRevenue = Object.values(monthlyRevenue).reduce((a, b) => a + b, 0);
+      // Average over the months elapsed this year, including the current month.
+      const avgRevenue = ytdRevenue / currentMonth;
 
       const forecast = months.map(m => {
         const actual = monthlyRevenue[m] ?? null;
@@ -8900,7 +9167,6 @@ Only include actions when you have actually generated a complete draft. For gene
       });
 
       const annualGoal = goals.find(g => g.month === null);
-      const ytdRevenue = Object.values(monthlyRevenue).reduce((a, b) => a + b, 0);
       const projectedAnnual = avgRevenue * 12;
 
       return {
@@ -9458,7 +9724,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         clientEmail: z.string().email().optional(),
         clientId: z.number().int().positive().optional(),
         lineItems: z.array(z.object({
-          description: z.string().trim().max(500),
+          description: z.string().trim().min(1).max(500),
           qty: z.number().positive().max(9999),
           unitPrice: z.number().min(0).max(999999),
         })).min(1),
@@ -9466,23 +9732,46 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        if (input.invoiceId) {
-          // Append line items to existing invoice
-          const [existing] = await db.select()
-            .from(invoices)
-            .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id)))
-            .limit(1);
-          if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found" });
-          const existingItems: { description: string; qty: number; unitPrice: number }[] =
-            existing.lineItems ? JSON.parse(existing.lineItems) : [];
-          const merged = [...existingItems, ...input.lineItems];
-          const newAmount = merged.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
-          await db.update(invoices).set({
-            lineItems: JSON.stringify(merged),
-            amount: String(newAmount),
-            updatedAt: new Date(),
-          }).where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id)));
-          return { invoiceId: input.invoiceId, created: false };
+        const targetInvoiceId = input.invoiceId;
+        if (targetInvoiceId) {
+          // Append line items to an existing invoice. Amounts use whole cents,
+          // and the status follows the ledger so added work never stays marked
+          // paid while still carrying a balance.
+          await db.transaction(async (tx) => {
+            const [existing] = await tx.select()
+              .from(invoices)
+              .where(and(eq(invoices.id, targetInvoiceId), eq(invoices.userId, ctx.user.id)))
+              .limit(1);
+            if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found" });
+            let existingItems: { description: string; qty: number; unitPrice: number }[] = [];
+            try {
+              const parsedItems = existing.lineItems ? JSON.parse(existing.lineItems) : [];
+              if (Array.isArray(parsedItems)) existingItems = parsedItems.filter(item => item && typeof item === "object");
+            } catch { existingItems = []; }
+            const merged = [...existingItems, ...input.lineItems];
+            const totalCents = merged.reduce((sum, i) => sum + Math.round(Number(i.qty) * Number(i.unitPrice) * 100), 0);
+            const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+              .where(and(eq(invoicePayments.invoiceId, existing.id), eq(invoicePayments.userId, ctx.user.id)));
+            const ledger = summarizeInvoicePayments(totalCents, existingPayments);
+            const now = new Date();
+            const update: Record<string, unknown> = {
+              lineItems: JSON.stringify(merged),
+              amount: (totalCents / 100).toFixed(2),
+              updatedAt: now,
+            };
+            if (existing.status === "paid") {
+              if (ledger.balanceCents > 0) {
+                update.status = openBalanceStatus(existing.dueDate, now);
+                update.paidAt = null;
+              }
+            } else if (existing.status !== "draft" && ledger.balanceCents === 0 && ledger.paidCents > 0) {
+              update.status = "paid";
+              if (!existing.paidAt) update.paidAt = now;
+            }
+            await tx.update(invoices).set(update)
+              .where(and(eq(invoices.id, existing.id), eq(invoices.userId, ctx.user.id)));
+          });
+          return { invoiceId: targetInvoiceId, created: false };
         } else {
           // Create a new draft invoice
           if (input.clientId) {
@@ -9490,7 +9779,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
               .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
             if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
           }
-          const total = input.lineItems.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
+          const totalCents = input.lineItems.reduce((sum, i) => sum + Math.round(i.qty * i.unitPrice * 100), 0);
           const invoiceNumber = generateInvoiceNumber();
           const [result] = await db.insert(invoices).values({
             userId: ctx.user.id,
@@ -9499,7 +9788,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             clientName: input.clientName ?? "New Client",
             clientEmail: input.clientEmail ?? null,
             service: input.lineItems.map(i => i.description).join(", "),
-            amount: String(total),
+            amount: (totalCents / 100).toFixed(2),
             status: "draft",
             lineItems: JSON.stringify(input.lineItems),
             notes: input.notes ?? null,
@@ -11595,12 +11884,15 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       const db = await requireDb();
       const todayKey = new Date().toISOString().slice(0, 10);
 
-      const [actionableInvoices, awaitingSignature, awaitingClientJobs, pendingApprovals, todaysBookings] = await Promise.all([
+      const [actionableInvoices, actionablePayments, awaitingSignature, awaitingClientJobs, pendingApprovals, todaysBookings] = await Promise.all([
         db.select({ id: invoices.id, clientName: invoices.clientName, amount: invoices.amount, status: invoices.status })
           .from(invoices)
           .where(and(eq(invoices.userId, ctx.user.id), inArray(invoices.status, ["overdue", "draft"])))
           .orderBy(desc(invoices.amount))
           .limit(100),
+        db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
+          .from(invoicePayments)
+          .where(eq(invoicePayments.userId, ctx.user.id)),
         db.select({ id: proposals.id, title: proposals.title, clientName: proposals.clientName, validUntil: proposals.validUntil, total: proposals.total, sentAt: proposals.sentAt })
           .from(proposals)
           .where(and(eq(proposals.userId, ctx.user.id), inArray(proposals.status, ["sent", "viewed"])))
@@ -11637,7 +11929,14 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       const draftInvoices = actionableInvoices.filter(inv => inv.status === "draft");
 
       if (overdueInvoices.length) {
-        const total = overdueInvoices.reduce((sum, inv) => sum + parseFloat(String(inv.amount ?? 0)), 0);
+        // Show what is still owed, not the gross invoice total, so partial
+        // payments reduce the collection target.
+        const actionableByInvoice = groupPaymentsByInvoice(actionablePayments);
+        const totalCents = overdueInvoices.reduce(
+          (sum, inv) => sum + summarizeInvoicePayments(invoiceAmountToCents(inv.amount ?? 0), actionableByInvoice.get(inv.id) ?? []).balanceCents,
+          0,
+        );
+        const total = totalCents / 100;
         cards.push({
           id: "overdue_invoices",
           priority: 1,

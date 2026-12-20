@@ -32,6 +32,21 @@ function formatBookingTime(t: string): string {
   return t;
 }
 
+function bookingTimeToMinutes(t: string): number | null {
+  const h24 = t.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (h24) {
+    const h = Number(h24[1]);
+    const m = Number(h24[2]);
+    return h >= 0 && h <= 23 && m >= 0 && m <= 59 ? h * 60 + m : null;
+  }
+  const match = t.trim().match(/^(1[0-2]|[1-9]):([0-5]\d) (AM|PM)$/i);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const suffix = match[3].toUpperCase();
+  const normalizedHour = suffix === "AM" ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+  return normalizedHour * 60 + Number(match[2]);
+}
+
 function formatPortalDate(value: Date | string | null | undefined, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
@@ -290,7 +305,10 @@ export default function ClientPortal() {
   const { freelancer, client, invoices, bookings } = data;
   const providerName = freelancer?.businessName || freelancer?.name || "Your Provider";
   const unpaidInvoices = invoices.filter(inv => inv.status === "sent" || inv.status === "overdue");
-  const totalOutstanding = unpaidInvoices.reduce((sum, inv) => sum + parseFloat(String(inv.amount)), 0);
+  // Use the remaining ledger balance so partial payments reduce what the client owes.
+  const balanceOf = (inv: { amount: string | number; balanceCents?: number }) =>
+    typeof inv.balanceCents === "number" ? inv.balanceCents / 100 : parseFloat(String(inv.amount));
+  const totalOutstanding = unpaidInvoices.reduce((sum, inv) => sum + balanceOf(inv), 0);
   const nextStep = getClientNextStep({ unpaidInvoices, bookings, jobs: jobData?.jobs ?? [] });
   const nextStepHref = nextStep.action === "Review invoice" ? "#portal-invoices" : nextStep.action.includes("progress") ? ((jobData?.jobs.length ?? 0) > 0 ? "#portal-jobs" : null) : nextStep.action === "View appointment" ? "#portal-bookings" : null;
 
@@ -412,7 +430,7 @@ export default function ClientPortal() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
-                    <span className="font-bold text-gray-900">${parseFloat(String(inv.amount)).toFixed(2)}</span>
+                    <span className="font-bold text-gray-900">${((inv.status === "sent" || inv.status === "overdue") ? balanceOf(inv) : parseFloat(String(inv.amount))).toFixed(2)}</span>
                     {(inv.status === "sent" || inv.status === "overdue") && (
                       <button
                         type="button"
@@ -498,8 +516,8 @@ export default function ClientPortal() {
                           </label>
                           <label className="text-xs font-semibold text-gray-700">Available time
                             <select value={rescheduleTime} onChange={event => setRescheduleTime(event.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#D4922A] focus:outline-none focus:ring-2 focus:ring-[#D4922A]/30">
-                              {PORTAL_RESCHEDULE_TIMES.map(time => {
-                                const unavailable = bookingAvailability.bookedSlots.some(slot => slot.date === rescheduleDate && slot.time === time);
+                              {(bookingAvailability.schedule?.timeSlots ?? PORTAL_RESCHEDULE_TIMES).map(time => {
+                                const unavailable = bookingAvailability.bookedSlots.some(slot => slot.date === rescheduleDate && bookingTimeToMinutes(slot.time) === bookingTimeToMinutes(time));
                                 return <option key={time} value={time} disabled={unavailable}>{formatBookingTime(time)}{unavailable ? " — unavailable" : ""}</option>;
                               })}
                             </select>

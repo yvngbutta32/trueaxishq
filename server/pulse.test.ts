@@ -70,6 +70,7 @@ interface FakeDb {
 
 interface FakeQuery extends PromiseLike<unknown[]> {
   from: () => FakeQuery;
+  innerJoin: () => FakeQuery;
   where: () => FakeQuery;
   orderBy: () => FakeQuery;
   limit: () => FakeQuery;
@@ -82,6 +83,7 @@ function fakeDb(results: unknown[][]): FakeDb {
   const selectBuilder = (): FakeQuery => {
     const builder = {} as FakeQuery;
     builder.from = () => builder;
+    builder.innerJoin = () => builder;
     builder.where = () => builder;
     builder.orderBy = () => builder;
     builder.limit = () => builder;
@@ -120,8 +122,8 @@ function fullSignalQueue(now: Date = NOW): unknown[][] {
     [{ count: 4 }],
     [{ id: 80, createdAt: daysAgoFrom(now, 3) }],
     [{ count: 6 }],
-    [{ total: "600.50" }],
-    [{ total: "1500.25" }],
+    [{ total: "60050" }],
+    [{ total: "150025" }],
     [{ count: 10 }],
     [{ count: 7 }],
   ];
@@ -732,8 +734,9 @@ describe("Client Pulse contract guards", () => {
     expect(engineSrc).toContain("eq(followUps.userId, userId)");
   });
 
-  it("both revenue windows exclude future-dated payments", () => {
-    const matches = engineSrc.match(/lte\(invoices\.paidAt,\s*now\)/g) ?? [];
+  it("both revenue windows read the payment ledger and exclude future-dated payments", () => {
+    expect(engineSrc).toContain("eq(invoicePayments.userId, userId)");
+    const matches = engineSrc.match(/lte\(invoicePayments\.receivedAt,\s*now\)/g) ?? [];
     expect(matches.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -745,8 +748,9 @@ describe("Client Pulse contract guards", () => {
     const sql = readFileSync(resolve(root, "drizzle/0097_clientpulse_unique_client.sql"), "utf8");
     expect(sql).toContain("CREATE UNIQUE INDEX `clientPulse_userId_clientId_unique` ON `clientPulse` (`userId`, `clientId`)");
     expect(sql).toMatch(/DELETE `p1` FROM `clientPulse`/);
-    const journal = JSON.parse(readFileSync(resolve(root, "drizzle/meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-    expect(journal.entries[journal.entries.length - 1]?.tag).toBe("0097_clientpulse_unique_client");
+    const journal = JSON.parse(readFileSync(resolve(root, "drizzle/meta/_journal.json"), "utf8")) as { entries: { idx: number; tag: string }[] };
+    const entry = journal.entries.find(item => item.tag === "0097_clientpulse_unique_client");
+    expect(entry?.idx).toBe(96);
   });
 
   it("UI thresholds match the server bands", () => {

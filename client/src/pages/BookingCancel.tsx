@@ -13,13 +13,14 @@ const TIME_SLOTS = [
   "3:30 PM", "4:00 PM", "4:30 PM", "5:00 PM",
 ];
 
-function getBookableDays(count = 14) {
+function getBookableDays(count = 14, weekdays: number[] = [1, 2, 3, 4, 5]) {
   const days: Date[] = [];
   const today = new Date();
+  const allowed = weekdays.length ? weekdays : [1, 2, 3, 4, 5];
   for (let offset = 1; days.length < count; offset += 1) {
     const day = new Date(today);
     day.setDate(today.getDate() + offset);
-    if (day.getDay() !== 0 && day.getDay() !== 6) days.push(day);
+    if (allowed.includes(new Date(`${toIsoDate(day)}T00:00:00Z`).getUTCDay())) days.push(day);
   }
   return days;
 }
@@ -28,17 +29,34 @@ function toIsoDate(day: Date) {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 }
 
+function bookingTimeToMinutes(t: string): number | null {
+  const h24 = t.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (h24) {
+    const h = Number(h24[1]);
+    const m = Number(h24[2]);
+    return h >= 0 && h <= 23 && m >= 0 && m <= 59 ? h * 60 + m : null;
+  }
+  const match = t.trim().match(/^(1[0-2]|[1-9]):([0-5]\d) (AM|PM)$/i);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const suffix = match[3].toUpperCase();
+  const normalizedHour = suffix === "AM" ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+  return normalizedHour * 60 + Number(match[2]);
+}
+
 export default function BookingCancel() {
   const { token } = useParams<{ token: string }>();
   const [, navigate] = useLocation();
   const [done, setDone] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
-  const availableDays = useMemo(() => getBookableDays(), []);
-
   const { data, isLoading, error } = trpc.bookingManage.getByToken.useQuery(
     { token: token ?? "" },
     { enabled: !!token, retry: false },
+  );
+  const availableDays = useMemo(
+    () => getBookableDays(14, data?.bookingAvailability?.weekdays),
+    [data?.bookingAvailability?.weekdays],
   );
   const cancelMutation = trpc.bookingManage.cancel.useMutation({
     onSuccess: () => setDone(true),
@@ -60,6 +78,7 @@ export default function BookingCancel() {
   }
 
   const { booking, action, freelancerName, bookingUsername, bookedSlots } = data;
+  const timeSlots = data.bookingAvailability?.timeSlots ?? TIME_SLOTS;
   const isReschedule = action === "reschedule";
 
   if (done) {
@@ -133,8 +152,8 @@ export default function BookingCancel() {
                 <div>
                   <p className="font-semibold text-gray-900 text-sm">Choose a new time</p>
                   <div className="grid grid-cols-3 gap-2 mt-3" role="group" aria-label="Available reschedule times">
-                    {TIME_SLOTS.map((time) => {
-                      const booked = bookedSlots.some((slot) => slot.date === selectedDate && slot.time === time);
+                    {timeSlots.map((time) => {
+                      const booked = bookedSlots.some((slot) => slot.date === selectedDate && bookingTimeToMinutes(slot.time) === bookingTimeToMinutes(time));
                       const selected = selectedTime === time;
                       return <button key={time} type="button" disabled={booked} onClick={() => setSelectedTime(time)} aria-pressed={selected} className={`min-h-[44px] rounded-lg border text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A] ${booked ? "cursor-not-allowed border-gray-100 bg-gray-100 text-gray-400 line-through" : selected ? "border-[#D4922A] bg-[#D4922A]/10 text-[#7a5210]" : "border-gray-200 hover:border-[#D4922A]/60 text-gray-800"}`}>
                         {booked ? "Taken" : time}

@@ -5,9 +5,10 @@
 import type { Request, Response } from "express";
 import { timingSafeEqual } from "crypto";
 import { getDb } from "./db";
-import { bookings, invoices, followUps, users } from "../drizzle/schema";
+import { bookings, invoices, invoicePayments, followUps, users } from "../drizzle/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { notifyOwner } from "./_core/notification";
+import { daysPastDueUtc, groupPaymentsByInvoice, invoiceAmountToCents, summarizeInvoicePayments, utcDateString } from "./invoicePayments";
 
 function isAuthorizedDigestRequest(req: Request): boolean {
   const expected = process.env.DIGEST_CRON_SECRET;
@@ -63,7 +64,6 @@ export async function dailyDigestHandler(req: Request, res: Response) {
       : [];
 
     // Get overdue invoices — scoped to owner
-    const nowMs = now.getTime();
     const overdueInvoices = ownerUserId
       ? await db
           .select()
@@ -85,12 +85,17 @@ export async function dailyDigestHandler(req: Request, res: Response) {
             and(
               eq(invoices.userId, ownerUserId),
               eq(invoices.status, "sent"),
-              sql`${invoices.dueDate} < ${nowMs}`
+              sql`${invoices.dueDate} != '' AND ${invoices.dueDate} < ${utcDateString(now)}`
             )
           )
       : [];
 
     const allOverdue = [...overdueInvoices, ...sentPastDue];
+    const ownerPayments = ownerUserId
+      ? await db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents })
+          .from(invoicePayments).where(eq(invoicePayments.userId, ownerUserId))
+      : [];
+    const overduePayments = groupPaymentsByInvoice(ownerPayments);
 
     // Get pending follow-ups (draft = not yet sent) — scoped to owner
     const pendingFollowUps = ownerUserId
@@ -124,13 +129,14 @@ export async function dailyDigestHandler(req: Request, res: Response) {
     if (allOverdue.length === 0) {
       lines.push("✅ **Overdue Invoices:** None — you're all caught up!");
     } else {
-      const totalOwed = allOverdue.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
+      // Show what is still owed after partial payments, not the gross total.
+      const balanceOf = (inv: typeof allOverdue[number]) =>
+        summarizeInvoicePayments(invoiceAmountToCents(inv.amount), overduePayments.get(inv.id) ?? []).balanceCents / 100;
+      const totalOwed = allOverdue.reduce((sum, inv) => sum + balanceOf(inv), 0);
       lines.push(`🔴 **Overdue Invoices (${allOverdue.length}) — $${totalOwed.toFixed(2)} owed:**`);
       for (const inv of allOverdue.slice(0, 5)) {
-        const daysOverdue = inv.dueDate
-          ? Math.floor((nowMs - Number(inv.dueDate)) / (1000 * 60 * 60 * 24))
-          : 0;
-        lines.push(`  • Invoice #${inv.invoiceNumber || inv.id} — $${Number(inv.amount || 0).toFixed(2)} (${daysOverdue}d overdue)`);
+        const daysOverdue = daysPastDueUtc(inv.dueDate, now);
+        lines.push(`  • Invoice #${inv.invoiceNumber || inv.id} — $${balanceOf(inv).toFixed(2)} (${daysOverdue}d overdue)`);
       }
       if (allOverdue.length > 5) lines.push(`  • ...and ${allOverdue.length - 5} more`);
     }

@@ -247,7 +247,7 @@ function esc(str: string | undefined | null): string {
 export function forgotPasswordEmail(opts: { name: string; resetUrl: string }): string {
   return baseTemplate(`
     <h2>Reset Your Password</h2>
-    <p class="greeting">Hi ${opts.name || "there"},</p>
+    <p class="greeting">Hi ${esc(opts.name || "there")},</p>
     <p>We received a request to reset the password on your TrueAxis HQ account. Click the button below to set a new password:</p>
     <a href="${opts.resetUrl}" class="btn">Reset Password &rarr;</a>
     <hr class="divider" />
@@ -366,7 +366,7 @@ export function monthlyReportEmail(opts: {
 }): string {
   return baseTemplate(`
     <h2>${esc(opts.month)} Business Report</h2>
-    <p class="greeting">Hi ${opts.name || "there"},</p>
+    <p class="greeting">Hi ${esc(opts.name || "there")},</p>
     <p>Here's your monthly snapshot from TrueAxis HQ:</p>
     <div class="detail-box">
       <div class="detail-row"><span class="detail-label">Total Revenue</span><span class="detail-value">${esc(opts.totalRevenue)}</span></div>

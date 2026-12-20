@@ -7,14 +7,15 @@
  * - Input length limits enforced before reaching the DB
  */
 
-import { and, eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql2, { type Pool as Mysql2Pool } from "mysql2";
 import {
-  users, clients, invoices, bookings, followUps, leads,
+  users, clients, invoices, invoicePayments, bookings, followUps, leads,
   InsertUser,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { groupPaymentsByInvoice, invoiceAmountToCents, summarizeInvoicePortfolio } from "./invoicePayments";
 
 // ─── Connection ───────────────────────────────────────────────────────────────
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -242,45 +243,6 @@ export async function getInvoicesByUser(userId: number) {
   );
 }
 
-export async function createInvoice(data: {
-  userId: number; clientId?: number; clientName: string; clientEmail?: string;
-  amount: number; service?: string; notes?: string; dueDate?: string;
-  status?: "draft" | "sent" | "paid" | "overdue";
-}) {
-  const db = await getDb();
-  if (!db) throw new Error("Database unavailable");
-  return withRetry(async () => {
-    const count = await db.select({ count: sql<number>`count(*)` })
-      .from(invoices).where(eq(invoices.userId, data.userId));
-    const invoiceNumber = `INV-${String((Number(count[0]?.count) ?? 0) + 1).padStart(4, "0")}`;
-    return db.insert(invoices).values({
-      userId: data.userId,
-      clientId: data.clientId,
-      invoiceNumber,
-      clientName: data.clientName.slice(0, 200),
-      clientEmail: data.clientEmail?.slice(0, 320),
-      service: data.service?.slice(0, 500),
-      notes: data.notes?.slice(0, 1000),
-      amount: String(data.amount),
-      dueDate: data.dueDate,
-      status: (data.status ?? "draft") as "draft" | "sent" | "paid" | "overdue",
-    });
-  }, null, "createInvoice");
-}
-
-export async function updateInvoiceStatus(invoiceId: number, userId: number, status: "draft" | "sent" | "paid" | "overdue") {
-  const db = await getDb();
-  if (!db) throw new Error("Database unavailable");
-  const updateData: Record<string, unknown> = { status, updatedAt: new Date() };
-  if (status === "paid") updateData.paidAt = new Date();
-  return withRetry(
-    () => db.update(invoices).set(updateData)
-      .where(and(eq(invoices.id, invoiceId), eq(invoices.userId, userId))),
-    null,
-    "updateInvoiceStatus"
-  );
-}
-
 export async function deleteInvoice(invoiceId: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -453,30 +415,46 @@ export async function getAnalyticsOverview(userId: number) {
   if (!db) return empty;
 
   return withRetry(async () => {
-    const [clientCount, invoiceData, bookingCount, pendingCount] = await Promise.all([
+    const [clientCount, invoiceData, paymentData, bookingCount, pendingCount] = await Promise.all([
       db.select({ count: sql<number>`count(*)` }).from(clients).where(eq(clients.userId, userId)),
-      db.select({ amount: invoices.amount, status: invoices.status, createdAt: invoices.createdAt })
+      db.select({ id: invoices.id, amount: invoices.amount, status: invoices.status, dueDate: invoices.dueDate, paidAt: invoices.paidAt, createdAt: invoices.createdAt })
         .from(invoices).where(eq(invoices.userId, userId)),
+      db.select({ invoiceId: invoicePayments.invoiceId, amountCents: invoicePayments.amountCents, receivedAt: invoicePayments.receivedAt })
+        .from(invoicePayments).where(eq(invoicePayments.userId, userId)),
       db.select({ count: sql<number>`count(*)` }).from(bookings).where(eq(bookings.userId, userId)),
       db.select({ count: sql<number>`count(*)` }).from(invoices)
-        .where(and(eq(invoices.userId, userId), eq(invoices.status, "sent"))),
+        .where(and(eq(invoices.userId, userId), inArray(invoices.status, ["sent", "overdue"]))),
     ]);
 
-    const paidInvoices = invoiceData.filter(i => i.status === "paid");
-    const totalRevenue = paidInvoices.reduce((sum, i) => sum + Number(i.amount), 0);
+    // Collected revenue comes from the payment ledger so partials and refunds count.
+    const portfolio = summarizeInvoicePortfolio(invoiceData, paymentData);
+    const totalRevenue = portfolio.collectedCents / 100;
 
+    // Bucket ledger cash by UTC receipt month so refunds subtract and partial
+    // payments count in the month the money arrived.
+    const buckets = new Map<string, number>();
+    const addToBucket = (date: Date | string | null | undefined, cents: number) => {
+      if (!date) return;
+      const when = new Date(date);
+      if (!Number.isFinite(when.getTime())) return;
+      const key = `${when.getUTCFullYear()}-${when.getUTCMonth()}`;
+      buckets.set(key, (buckets.get(key) ?? 0) + cents);
+    };
+    for (const p of paymentData) addToBucket(p.receivedAt, p.amountCents);
+    // Legacy paid invoices with no ledger rows count their full amount in the
+    // month they were paid, so the six-month series adds up to totalRevenue.
+    const paymentsByInvoice = groupPaymentsByInvoice(paymentData);
+    for (const inv of invoiceData) {
+      if (inv.status !== "paid" || (paymentsByInvoice.get(inv.id)?.length ?? 0) > 0) continue;
+      addToBucket(inv.paidAt ?? inv.createdAt, invoiceAmountToCents(inv.amount));
+    }
     const monthlyRevenue: { month: string; revenue: number }[] = [];
+    const now = new Date();
     for (let i = 5; i >= 0; i--) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - i);
-      const monthStr = d.toLocaleString("default", { month: "short", year: "2-digit" });
-      const monthRevenue = paidInvoices
-        .filter(inv => {
-          const invDate = new Date(inv.createdAt);
-          return invDate.getMonth() === d.getMonth() && invDate.getFullYear() === d.getFullYear();
-        })
-        .reduce((sum, inv) => sum + Number(inv.amount), 0);
-      monthlyRevenue.push({ month: monthStr, revenue: monthRevenue });
+      const monthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      const key = `${monthDate.getUTCFullYear()}-${monthDate.getUTCMonth()}`;
+      const monthStr = monthDate.toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
+      monthlyRevenue.push({ month: monthStr, revenue: (buckets.get(key) ?? 0) / 100 });
     }
 
     return {

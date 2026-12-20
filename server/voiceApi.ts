@@ -4,7 +4,7 @@
 // Twilio number's Voice URL). Zero new dependencies: hand-built TwiML.
 
 import { Router, type Request, type Response } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "./db";
 import { users, voiceCalls, voiceSettings, voiceLines, leads, auditLogs, communicationWallets } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -192,7 +192,7 @@ voiceApiRouter.post("/gather", withGracefulVoice(async (req: Request, res: Respo
   const speechConfidence = Number(body.Confidence ?? "0");
   const turns: VoiceTurn[] = Array.isArray(call.transcriptJson) ? (call.transcriptJson as VoiceTurn[]) : [];
   const turnCount = call.turns ?? 0;
-  const nextTurns = speech ? appendTurn(newCallTranscript(speech).length ? turns : turns, { role: "caller", text: speech, at: new Date().toISOString() }) : turns;
+  const nextTurns = speech ? appendTurn(turns, { role: "caller", text: speech, at: new Date().toISOString() }) : turns;
 
   const persist = async (patch: Partial<typeof voiceCalls.$inferInsert>) => {
     await ctx.db.update(voiceCalls).set({ ...patch, transcriptJson: nextTurns as never, turns: turnCount + 1 }).where(eq(voiceCalls.id, call.id));
@@ -368,10 +368,12 @@ voiceApiRouter.post("/dial-end", withGracefulVoice(async (req: Request, res: Res
   const body = await gate(req, res);
   if (!body) return;
   const sid = (body.CallSid ?? "").slice(0, 64);
+  const ownerId = Number(req.query.u);
   try {
     const db = await getDb();
-    if (db && sid) {
-      const [call] = await db.select().from(voiceCalls).where(eq(voiceCalls.callSid, sid)).limit(1);
+    if (db && sid && Number.isInteger(ownerId) && ownerId > 0) {
+      const [call] = await db.select().from(voiceCalls)
+        .where(and(eq(voiceCalls.callSid, sid), eq(voiceCalls.userId, ownerId))).limit(1);
       if (call) {
         const dialStatus = (body.DialCallStatus ?? "").slice(0, 40);
         await db.update(voiceCalls).set({
@@ -391,10 +393,13 @@ voiceApiRouter.post("/completed", withGracefulVoice(async (req: Request, res: Re
   const body = await gate(req, res);
   if (!body) return;
   const sid = (body.CallSid ?? "").slice(0, 64);
+  const ownerId = Number(req.query.u);
   try {
     const db = await getDb();
     if (!db) { res.type("text/plain").send("ok"); return; }
-    const [call] = sid ? await db.select().from(voiceCalls).where(eq(voiceCalls.callSid, sid)).limit(1) : [];
+    const [call] = sid && Number.isInteger(ownerId) && ownerId > 0
+      ? await db.select().from(voiceCalls).where(and(eq(voiceCalls.callSid, sid), eq(voiceCalls.userId, ownerId))).limit(1)
+      : [];
     if (call) {
       await db.update(voiceCalls).set({
         status: "completed",

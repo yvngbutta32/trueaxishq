@@ -435,4 +435,39 @@ describe("Stripe webhook invoice settlement transaction", () => {
     expect(fake.updates.at(-1)).toMatchObject({ activeStripeCheckoutSessionId: null });
     expect(mocks.notifyOwner).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining("Partial Payment") }));
   });
+
+  it("tags the ledger row with the checkout session id for idempotent replays", async () => {
+    const invoice = { id: 24, userId: 101, amount: "100.00", status: "sent", invoiceNumber: "INV-24" };
+    const fake = makeLedgerDb(invoice, [], {});
+    mocks.getDb.mockResolvedValue(fake.db);
+
+    await processStripeEvent("checkout.session.completed", { ...session, id: "cs_session_ref", amount_total: 4000, metadata: { invoice_id: "24", client_name: "Jane" } } as any, "acct_test");
+
+    expect(fake.payments).toHaveLength(1);
+    expect(fake.payments[0]).toMatchObject({ amountCents: 4000, stripeCheckoutSessionId: "cs_session_ref" });
+  });
+
+  it("ignores a replayed session that is already in the ledger", async () => {
+    const invoice = { id: 25, userId: 101, amount: "100.00", status: "sent", invoiceNumber: "INV-25" };
+    const fake = makeLedgerDb(invoice, [{ amountCents: 4000, stripeCheckoutSessionId: "cs_test_ledger" }] as any, {});
+    mocks.getDb.mockResolvedValue(fake.db);
+
+    await processStripeEvent("checkout.session.completed", { ...session, metadata: { invoice_id: "25", client_name: "Jane" } } as any, "acct_test");
+
+    expect(fake.payments).toHaveLength(1);
+    expect(invoice.status).toBe("sent");
+    expect(mocks.notifyOwner).not.toHaveBeenCalled();
+  });
+
+  it("fails instead of guessing when Stripe omits the paid amount", async () => {
+    const invoice = { id: 26, userId: 101, amount: "100.00", status: "sent", invoiceNumber: "INV-26" };
+    const fake = makeLedgerDb(invoice, [], {});
+    mocks.getDb.mockResolvedValue(fake.db);
+
+    await expect(processStripeEvent("checkout.session.completed", { ...session, amount_total: null, metadata: { invoice_id: "26", client_name: "Jane" } } as any, "acct_test"))
+      .rejects.toThrow(/did not report a paid amount/);
+
+    expect(fake.payments).toHaveLength(0);
+    expect(invoice.status).toBe("sent");
+  });
 });

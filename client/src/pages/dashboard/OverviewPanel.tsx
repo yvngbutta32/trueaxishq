@@ -74,7 +74,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
   );
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Paid invoices, all time", icon: DollarSign, color: "#7A5210" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Collected payments, all time", icon: DollarSign, color: "#7A5210" },
     { label: "Active Clients", value: String(analytics?.activeClients || 0), change: `${analytics?.totalClients || 0} total`, icon: Users, color: "#1B2D4F" },
     { label: "Sessions Completed", value: String(analytics?.completedSessions || 0), change: `${analytics?.upcomingSessions || 0} upcoming`, icon: CheckCircle, color: "#1E6B45" },
     { label: "Outstanding", value: formatCurrency(analytics?.outstanding || 0), change: "Awaiting payment", icon: Clock, color: "#C0392B" },
@@ -109,7 +109,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-red-600">
-              {overdueInvoices.length} overdue invoice{overdueInvoices.length > 1 ? 's' : ''} — {formatCurrency(overdueInvoices.reduce((s, i) => s + parseFloat(String(i.amount)), 0))} outstanding
+              {overdueInvoices.length} overdue invoice{overdueInvoices.length > 1 ? 's' : ''} — {formatCurrency(overdueInvoices.reduce((s, i) => s + (typeof i.balanceCents === "number" ? i.balanceCents / 100 : parseFloat(String(i.amount))), 0))} outstanding
             </p>
             <p className="text-xs text-[var(--foreground-soft)] mt-0.5">
               {overdueInvoices.slice(0, 2).map(i => i.clientName).join(", ")}{overdueInvoices.length > 2 ? ` +${overdueInvoices.length - 2} more` : ""}

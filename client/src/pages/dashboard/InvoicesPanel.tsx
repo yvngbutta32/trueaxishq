@@ -146,10 +146,14 @@ function InvoicesPanel() {
   const handleEditLinePrice = useCallback((idx: number, v: string) => setEditLineItems(p => p.map((it, i) => i === idx ? { ...it, unitPrice: parseFloat(v) || 0 } : it)), []);
   const handleEditLineRemove = useCallback((idx: number) => setEditLineItems(p => p.filter((_, i) => i !== idx)), []);
   function openEditInvoice(inv: { id: number; invoiceNumber: string; clientName: string; clientEmail?: string | null; service?: string | null; amount: string; status: string; dueDate?: string | null; notes?: string | null; lineItems?: string | null; [key: string]: unknown }) {
-    const items = inv.lineItems ? (typeof inv.lineItems === "string" ? JSON.parse(inv.lineItems) : inv.lineItems) : [];
-    const hasItems = Array.isArray(items) && items.length > 0;
+    let items: unknown = [];
+    try {
+      items = inv.lineItems ? (typeof inv.lineItems === "string" ? JSON.parse(inv.lineItems) : inv.lineItems) : [];
+    } catch { items = []; }
+    const safeItems = Array.isArray(items) ? items.filter((it): it is { description: string; qty: number; unitPrice: number } => Boolean(it) && typeof it === "object") : [];
+    const hasItems = safeItems.length > 0;
     setEditForm({ clientName: inv.clientName || "", clientEmail: inv.clientEmail || "", service: inv.service || "", amount: String(inv.amount || ""), dueDate: inv.dueDate ? inv.dueDate.slice(0, 10) : "", notes: inv.notes || "", status: (inv.status as "draft" | "sent" | "paid" | "overdue") || "draft" });
-    setEditLineItems(hasItems ? items : []);
+    setEditLineItems(hasItems ? safeItems : []);
     setEditUseLineItems(hasItems);
     setEditInvoice(inv);
   }
@@ -186,7 +190,7 @@ function InvoicesPanel() {
 
   const filteredInvoices = (invoiceList || []).filter(inv => {
     if (invFilter === "all") return true;
-    if (invFilter === "unpaid") return inv.status === "draft" || inv.status === "sent";
+    if (invFilter === "unpaid") return inv.status === "draft" || inv.status === "sent" || inv.status === "overdue";
     return inv.status === invFilter;
   });
 
@@ -215,11 +219,18 @@ function InvoicesPanel() {
   function exportInvoicesCSV() {
     if (!invoiceList || invoiceList.length === 0) { toast.info("No invoices to export."); return; }
     const headers = ["Invoice #", "Client", "Email", "Service", "Amount", "Due Date", "Status", "Notes"];
+    // Quote every cell and guard formula prefixes so commas, quotes, and
+    // spreadsheet formulas in notes cannot break or hijack the file.
+    const csvCell = (value: unknown) => {
+      const text = String(value ?? "");
+      const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+      return `"${guarded.replace(/"/g, '""')}"`;
+    };
     const rows = invoiceList.map(inv => [
       inv.invoiceNumber, inv.clientName, inv.clientEmail || "",
-      inv.service || "", inv.amount, inv.dueDate || "", inv.status, (inv.notes || "").replace(/,/g, ";")
-    ]);
-    const csv = [headers, ...rows].map(r => r.join(",")).join("\n");
+      inv.service || "", inv.amount, inv.dueDate || "", inv.status, inv.notes || ""
+    ].map(csvCell).join(","));
+    const csv = [headers.map(csvCell).join(","), ...rows].join("\r\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = `invoices-${new Date().toISOString().slice(0,10)}.csv`; a.click();
@@ -814,7 +825,7 @@ function InvoicesPanel() {
           </div>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), clientId: form.clientId ? Number(form.clientId) : undefined, installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
+            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), clientId: form.clientId ? Number(form.clientId) : undefined, installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.filter(i => i.description.trim()).length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
               {createInvoice.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Invoice"}
             </Button>
           </div>
@@ -952,7 +963,7 @@ function InvoicesPanel() {
                 ? { id: editInvoice.id, ...editForm, amount: undefined, lineItems: editLineItems.filter(i => i.description.trim()) }
                 : { id: editInvoice.id, ...editForm, amount: parseFloat(editForm.amount) || 0 }
               )}
-              disabled={updateInvoice.isPending || (editUseLineItems && editLineItems.length === 0)}
+              disabled={updateInvoice.isPending || (editUseLineItems && editLineItems.filter(i => i.description.trim()).length === 0)}
             >
               {updateInvoice.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save Changes"}
             </Button>
@@ -1003,6 +1014,13 @@ function InvoicesPanel() {
               let parsedItems: { description: string; qty: number; unitPrice: number }[] = [];
               try { if (previewInvoice.lineItems) parsedItems = JSON.parse(previewInvoice.lineItems); } catch {}
               const hasItems = parsedItems.length > 0;
+              const rawCents = Math.round((parseFloat(String(previewInvoice.amount)) || 0) * 100);
+              const previewPaidCents = typeof previewInvoice.paidCents === "number" ? previewInvoice.paidCents : (previewInvoice.status === "paid" ? rawCents : 0);
+              const previewBalanceCents = typeof previewInvoice.balanceCents === "number" ? previewInvoice.balanceCents : Math.max(rawCents - previewPaidCents, 0);
+              const previewPartial = previewInvoice.paymentState === "partial";
+              const previewPaidFull = !previewPartial && (previewInvoice.paymentState === "paid" || previewInvoice.status === "paid");
+              const previewTotalLabel = previewPartial ? "Balance Due" : previewPaidFull ? "Paid in Full" : "Total Due";
+              const previewTotalValue = previewPartial ? previewBalanceCents / 100 : previewPaidFull ? previewPaidCents / 100 : previewInvoice.amount;
               return (
                 <div className="overflow-x-auto mb-4">
                 <div className="border border-[var(--border)] rounded-lg overflow-hidden min-w-[280px]">
@@ -1028,8 +1046,8 @@ function InvoicesPanel() {
                     </div>
                   )}
                   <div className="grid grid-cols-[1fr_auto] bg-amber-500/10 border-t border-[var(--border)]">
-                    <div className="px-4 py-3 text-xs font-bold text-[var(--foreground-soft)] uppercase tracking-wide">{previewInvoice.paymentState === "partial" ? "Balance Due" : "Total Due"}</div>
-                    <div className="px-4 py-3 text-xl font-extrabold text-amber-ink text-right">{formatCurrency(previewInvoice.paymentState === "partial" ? (previewInvoice.balanceCents || 0) / 100 : previewInvoice.amount)}{previewInvoice.paymentState === "partial" && <span className="block text-[11px] font-semibold text-[var(--foreground-soft)]">of {formatCurrency(previewInvoice.amount)} · paid {formatCurrency((previewInvoice.paidCents || 0) / 100)}</span>}</div>
+                    <div className="px-4 py-3 text-xs font-bold text-[var(--foreground-soft)] uppercase tracking-wide">{previewTotalLabel}</div>
+                    <div className="px-4 py-3 text-xl font-extrabold text-amber-ink text-right">{formatCurrency(previewTotalValue)}{previewPartial && <span className="block text-[11px] font-semibold text-[var(--foreground-soft)]">of {formatCurrency(previewInvoice.amount)} · paid {formatCurrency(previewPaidCents / 100)}</span>}</div>
                   </div>
                 </div>
                 </div>

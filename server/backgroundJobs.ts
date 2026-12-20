@@ -48,6 +48,13 @@ function nextDueDate(
   frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly"
 ): Date {
   const d = new Date(from);
+  const clampMonthAdd = (months: number) => {
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + months);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, lastDay));
+  };
   switch (frequency) {
     case "weekly":
       d.setDate(d.getDate() + 7);
@@ -56,14 +63,19 @@ function nextDueDate(
       d.setDate(d.getDate() + 14);
       break;
     case "monthly":
-      d.setMonth(d.getMonth() + 1);
+      clampMonthAdd(1);
       break;
     case "quarterly":
-      d.setMonth(d.getMonth() + 3);
+      clampMonthAdd(3);
       break;
-    case "yearly":
+    case "yearly": {
+      const day = d.getDate();
+      d.setDate(1);
       d.setFullYear(d.getFullYear() + 1);
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, lastDay));
       break;
+    }
   }
   return d;
 }
@@ -91,25 +103,39 @@ async function runRecurringInvoices() {
           const invoiceNumber = generateInvoiceNumber();
           const dueAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
           const dueDateStr = dueAt.toISOString().split("T")[0];
-          const [result] = await db.insert(invoices).values({
-            userId: rec.userId,
-            clientId: rec.clientId ?? null,
-            invoiceNumber,
-            clientName: rec.clientName,
-            clientEmail: rec.clientEmail ?? null,
-            service: rec.description ?? "Recurring Service",
-            amount: rec.amount,
-            status: "draft",
-            dueDate: dueDateStr,
-            notes: `Auto-generated recurring invoice (${rec.frequency})`,
-          });
-          const invoiceId = (result as any).insertId;
-
           const newNextDue = nextDueDate(rec.nextDueAt, rec.frequency);
-          await db
-            .update(recurringInvoices)
-            .set({ nextDueAt: newNextDue, lastInvoiceId: invoiceId })
-            .where(eq(recurringInvoices.id, rec.id));
+          // Claim the schedule and create the invoice in one transaction. The
+          // conditional update on the old due date stops two workers (or a
+          // retry after a crash) from creating the same invoice twice.
+          const created = await db.transaction(async (tx) => {
+            const claim = await tx.update(recurringInvoices)
+              .set({ nextDueAt: newNextDue })
+              .where(and(
+                eq(recurringInvoices.id, rec.id),
+                eq(recurringInvoices.active, true),
+                eq(recurringInvoices.nextDueAt, rec.nextDueAt),
+              ));
+            if (!claim[0]?.affectedRows) return null;
+            const [result] = await tx.insert(invoices).values({
+              userId: rec.userId,
+              clientId: rec.clientId ?? null,
+              invoiceNumber,
+              clientName: rec.clientName,
+              clientEmail: rec.clientEmail ?? null,
+              service: rec.description ?? "Recurring Service",
+              amount: rec.amount,
+              status: "draft",
+              dueDate: dueDateStr,
+              notes: `Auto-generated recurring invoice (${rec.frequency})`,
+            });
+            const insertedId = Number((result as any).insertId);
+            await tx.update(recurringInvoices)
+              .set({ lastInvoiceId: insertedId })
+              .where(eq(recurringInvoices.id, rec.id));
+            return { invoiceId: insertedId };
+          });
+          if (!created) continue;
+          const invoiceId = created.invoiceId;
 
           let emailResult = null;
           if (rec.clientEmail) {
@@ -169,18 +195,25 @@ async function runOverdueDetection() {
       const [flipping] = await db.execute(
         sql`SELECT id, userId, invoiceNumber, amount, clientName, dueDate FROM invoices WHERE status = 'sent' AND dueDate IS NOT NULL AND dueDate != '' AND dueDate < ${todayStr}`
       );
-      await db.execute(
-        sql`UPDATE invoices SET status = 'overdue' WHERE status = 'sent' AND dueDate IS NOT NULL AND dueDate != '' AND dueDate < ${todayStr}`
-      );
-      // One app.invoice.overdue webhook per invoice, fired exactly once at the moment it flips
+      // Flip each invoice with a conditional update and fire the overdue webhook
+      // only when this worker actually won the status change. Parallel workers
+      // can select the same rows, but only one update affects each invoice.
       const dueRows = (Array.isArray(flipping) ? flipping : []) as Array<{ id: number; userId: number; invoiceNumber: string | null; amount: string | number | null; clientName: string | null; dueDate: string | null }>;
+      let flippedCount = 0;
       for (const row of dueRows) {
         try {
+          const flip = await db.update(invoices).set({ status: "overdue" }).where(and(
+            eq(invoices.id, row.id),
+            eq(invoices.status, "sent"),
+            sql`${invoices.dueDate} IS NOT NULL AND ${invoices.dueDate} != '' AND ${invoices.dueDate} < ${todayStr}`,
+          ));
+          if (!flip[0]?.affectedRows) continue;
+          flippedCount++;
           await deliverWorkflowWebhookEvent(db, row.userId, "app.invoice.overdue", { invoiceId: row.id, invoiceNumber: row.invoiceNumber, amount: row.amount === null ? null : Number(row.amount), clientName: row.clientName, dueDate: row.dueDate });
         } catch { /* webhook failures never block the overdue sweep */ }
       }
 
-      console.log(`[Jobs] Overdue detection complete for ${todayStr}${dueRows.length ? ` (${dueRows.length} newly overdue)` : ""}`);
+      console.log(`[Jobs] Overdue detection complete for ${todayStr}${flippedCount ? ` (${flippedCount} newly overdue)` : ""}`);
       return;
     } catch (err: any) {
       const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
@@ -424,10 +457,11 @@ async function runMonthlyReport() {
         try {
           // Revenue from paid invoices last month
           const revenueResult = await db.execute(
-            sql`SELECT COALESCE(SUM(CAST(amount AS DECIMAL(10,2))), 0) as total FROM invoices WHERE userId = ${user.id} AND status = 'paid' AND paidAt BETWEEN ${lastMonthStartStr} AND ${lastMonthEndStr}`
+            sql`SELECT COALESCE(SUM(amountCents), 0) as total FROM invoicePayments WHERE userId = ${user.id} AND receivedAt BETWEEN ${lastMonthStartStr} AND ${lastMonthEndStr}`
           ) as any;
           const revenueRows = Array.isArray(revenueResult) ? revenueResult[0] ?? [] : revenueResult?.rows ?? [];
-          const totalRevenue = parseFloat(String(revenueRows[0]?.total ?? 0)).toFixed(2);
+          // Ledger cents -> dollars; refunds are negative rows and subtract.
+          const totalRevenue = (Number(revenueRows[0]?.total ?? 0) / 100).toFixed(2);
 
           // New clients last month
           const newClientsResult = await db.execute(
@@ -516,9 +550,12 @@ async function runBookingReminders() {
             JOIN users u ON u.id = b.userId
             LEFT JOIN clients c ON c.id = b.clientId
             WHERE b.status = 'scheduled'
-              AND b.clientEmail IS NOT NULL AND b.clientEmail != ''
               AND b.reminderSentAt IS NULL
               AND b.date >= ${startStr} AND b.date <= ${endStr}
+              AND (
+                (b.clientEmail IS NOT NULL AND b.clientEmail != '')
+                OR (c.smsOptIn = 1 AND COALESCE(c.phone, b.clientPhone) IS NOT NULL AND COALESCE(c.phone, b.clientPhone) != '')
+              )
             LIMIT 50`
       ) as any;
 
@@ -530,25 +567,29 @@ async function runBookingReminders() {
           const siteOrigin = process.env.SITE_ORIGIN || process.env.VITE_SITE_URL || "https://trueaxishq.com";
           const bookingUrl = booking.bookingUsername ? `${siteOrigin}/book/${booking.bookingUsername}` : siteOrigin;
 
-          const emailResult = await sendEmail({
-            to: booking.clientEmail,
-            subject: `Reminder: Your session is tomorrow — ${booking.service || "Appointment"}`,
-            html: bookingReminderEmail({
-              clientName: booking.clientName,
-              serviceName: booking.service || "Your session",
-              date: booking.date,
-              time: booking.time,
-              freelancerName,
-            }),
-          });
-
-          if (wasAcceptedByConfiguredSmtp(emailResult)) {
-            await db.update(bookings)
-              .set({ reminderSentAt: new Date() })
-              .where(eq(bookings.id, booking.id));
+          let emailAccepted = false;
+          if (booking.clientEmail) {
+            const emailResult = await sendEmail({
+              to: booking.clientEmail,
+              subject: `Reminder: Your session is tomorrow — ${booking.service || "Appointment"}`,
+              html: bookingReminderEmail({
+                clientName: booking.clientName,
+                serviceName: booking.service || "Your session",
+                date: booking.date,
+                time: booking.time,
+                freelancerName,
+              }),
+            });
+            emailAccepted = wasAcceptedByConfiguredSmtp(emailResult);
+            if (wasAcceptedByConfiguredSmtp(emailResult)) {
+              await db.update(bookings)
+                .set({ reminderSentAt: new Date() })
+                .where(eq(bookings.id, booking.id));
+            }
+            console.log(`[Jobs] Booking reminder ${emailAccepted ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
+          } else {
+            console.log(`[Jobs] Booking reminder email skipped (no email address) for booking ${booking.id}`);
           }
-
-          console.log(`[Jobs] Booking reminder ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
 
           // SMS reminder — only for clients with an explicit opt-in on record (TCPA).
           const smsTarget = normalizePhoneToE164(booking.clientRecordPhone || booking.clientPhone);
@@ -558,6 +599,13 @@ async function runBookingReminders() {
               body: `${freelancerName}: Reminder — ${booking.service || "your session"} is tomorrow, ${booking.date} at ${booking.time}. Reply STOP to opt out.`,
             }, "reminder");
             console.log(`[Jobs] Booking reminder SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
+            // Stamp delivery after a successful SMS so the hourly sweep does not
+            // send the same reminder again when email is not configured.
+            if (smsResult.success && !emailAccepted) {
+              await db.update(bookings)
+                .set({ reminderSentAt: new Date() })
+                .where(eq(bookings.id, booking.id));
+            }
           }
         } catch (err) {
           console.error(`[Jobs] Failed to send reminder for booking ${booking.id}:`, err);
@@ -599,9 +647,12 @@ async function runPostSessionCheckIns() {
             JOIN users u ON u.id = b.userId
             LEFT JOIN clients c ON c.id = b.clientId
             WHERE b.status IN ('completed', 'scheduled')
-              AND b.clientEmail IS NOT NULL AND b.clientEmail != ''
               AND b.checkInSentAt IS NULL
               AND b.date >= ${startStr} AND b.date <= ${endStr}
+              AND (
+                (b.clientEmail IS NOT NULL AND b.clientEmail != '')
+                OR (c.smsOptIn = 1 AND COALESCE(c.phone, b.clientPhone) IS NOT NULL AND COALESCE(c.phone, b.clientPhone) != '')
+              )
             LIMIT 50`
       ) as any;
 
@@ -615,24 +666,28 @@ async function runPostSessionCheckIns() {
             ? `${siteOrigin}/book/${booking.bookingUsername}`
             : siteOrigin;
 
-          const emailResult = await sendEmail({
-            to: booking.clientEmail,
-            subject: `How did your session go? — ${booking.service || "Your recent session"}`,
-            html: postSessionCheckInEmail({
-              clientName: booking.clientName,
-              serviceName: booking.service || "Your session",
-              freelancerName,
-              bookingUrl,
-            }),
-          });
-
-          if (wasAcceptedByConfiguredSmtp(emailResult)) {
-            await db.update(bookings)
-              .set({ checkInSentAt: new Date() })
-              .where(eq(bookings.id, booking.id));
+          let emailAccepted = false;
+          if (booking.clientEmail) {
+            const emailResult = await sendEmail({
+              to: booking.clientEmail,
+              subject: `How did your session go? — ${booking.service || "Your recent session"}`,
+              html: postSessionCheckInEmail({
+                clientName: booking.clientName,
+                serviceName: booking.service || "Your session",
+                freelancerName,
+                bookingUrl,
+              }),
+            });
+            emailAccepted = wasAcceptedByConfiguredSmtp(emailResult);
+            if (wasAcceptedByConfiguredSmtp(emailResult)) {
+              await db.update(bookings)
+                .set({ checkInSentAt: new Date() })
+                .where(eq(bookings.id, booking.id));
+            }
+            console.log(`[Jobs] Post-session check-in ${emailAccepted ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
+          } else {
+            console.log(`[Jobs] Post-session check-in email skipped (no email address) for booking ${booking.id}`);
           }
-
-          console.log(`[Jobs] Post-session check-in ${wasAcceptedByConfiguredSmtp(emailResult) ? "accepted by configured SMTP" : "not marked sent without SMTP acceptance"} for booking ${booking.id}`);
 
           // SMS check-in — only for clients with an explicit opt-in on record (TCPA).
           const smsTarget = normalizePhoneToE164(booking.clientRecordPhone || booking.clientPhone);
@@ -642,6 +697,13 @@ async function runPostSessionCheckIns() {
               body: `${freelancerName}: How did your ${booking.service || "recent session"} go? Reply with any feedback${booking.bookingUsername ? ` or book again: ${bookingUrl}` : ""}. Reply STOP to opt out.`,
             }, "checkin");
             console.log(`[Jobs] Check-in SMS ${smsResult.success ? "sent" : `failed (${smsResult.error})`} for booking ${booking.id}`);
+            // Stamp delivery after a successful SMS so the hourly sweep does not
+            // send the same check-in again when email is not configured.
+            if (smsResult.success && !emailAccepted) {
+              await db.update(bookings)
+                .set({ checkInSentAt: new Date() })
+                .where(eq(bookings.id, booking.id));
+            }
           }
         } catch (err) {
           console.error(`[Jobs] Failed to send check-in for booking ${booking.id}:`, err);

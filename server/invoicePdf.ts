@@ -2,9 +2,10 @@ import { Router, type Request, type Response } from "express";
 import { asyncRoute } from "./_core/asyncRoute";
 import PDFDocument from "pdfkit";
 import { getDb } from "./db";
-import { invoices, users } from "../drizzle/schema";
+import { invoices, invoicePayments, users } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { authenticateRequest } from "./auth";
+import { invoiceAmountToCents, summarizeInvoicePayments } from "./invoicePayments";
 
 export const invoicePdfRouter = Router();
 
@@ -34,6 +35,31 @@ invoicePdfRouter.get("/api/invoices/:id/pdf", asyncRoute(async (req: Request, re
       businessAddress: users.businessAddress,
       businessWebsite: users.businessWebsite,
     }).from(users).where(eq(users.id, authUser.id)).limit(1);
+
+    // Ledger rows decide what is still due. Legacy paid invoices with no rows
+    // are treated as fully paid, matching every dashboard total.
+    const payments = await db.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
+      .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, authUser.id)));
+    const amountCents = invoiceAmountToCents(inv.amount);
+    let paymentSummary = summarizeInvoicePayments(amountCents, payments);
+    if (inv.status === "paid" && payments.length === 0) {
+      paymentSummary = { amountCents, paidCents: amountCents, balanceCents: 0, state: "paid" };
+    }
+    let lineItems: Array<{ description: string; qty: number; unitPrice: number }> = [];
+    if (inv.lineItems) {
+      try {
+        const parsed = JSON.parse(inv.lineItems);
+        if (Array.isArray(parsed)) {
+          lineItems = parsed
+            .map((item: { description?: unknown; qty?: unknown; unitPrice?: unknown }) => ({
+              description: String(item?.description ?? "").trim(),
+              qty: Number(item?.qty),
+              unitPrice: Number(item?.unitPrice),
+            }))
+            .filter(item => item.description && Number.isFinite(item.qty) && item.qty > 0 && Number.isFinite(item.unitPrice) && item.unitPrice >= 0);
+        }
+      } catch { lineItems = []; }
+    }
 
     // ── PDF Generation ──────────────────────────────────────────────────────
     const doc = new PDFDocument({ margin: 0, size: "A4" });
@@ -152,7 +178,6 @@ invoicePdfRouter.get("/api/invoices/:id/pdf", asyncRoute(async (req: Request, re
     // ── Line Items Table ──────────────────────────────────────────────────────
     const tableY = billY + 60;
     const colDesc = MARGIN;
-    const colService = MARGIN + 220;
     const colQty = MARGIN + 380;
     const colAmt = W - MARGIN - 80;
     const colAmtW = 80;
@@ -163,7 +188,6 @@ invoicePdfRouter.get("/api/invoices/:id/pdf", asyncRoute(async (req: Request, re
     // Table header text
     doc.fontSize(8).font("Helvetica-Bold").fillColor(GRAY);
     doc.text("DESCRIPTION", colDesc + 10, tableY + 9);
-    doc.text("SERVICE", colService, tableY + 9);
     doc.text("QTY", colQty, tableY + 9, { width: 40, align: "center" });
     doc.text("AMOUNT", colAmt, tableY + 9, { width: colAmtW, align: "right" });
 
@@ -171,33 +195,72 @@ invoicePdfRouter.get("/api/invoices/:id/pdf", asyncRoute(async (req: Request, re
     doc.moveTo(MARGIN, tableY + 26).lineTo(W - MARGIN, tableY + 26)
       .strokeColor(BORDER).lineWidth(0.5).stroke();
 
-    // Row
-    const rowY = tableY + 38;
-    doc.fontSize(11).font("Helvetica").fillColor(DARK)
-      .text(inv.clientName, colDesc + 10, rowY, { width: 200 });
-    doc.fontSize(10).font("Helvetica").fillColor(GRAY)
-      .text(inv.service || "Professional Services", colService, rowY, { width: 150 });
-    doc.fontSize(11).font("Helvetica").fillColor(DARK)
-      .text("1", colQty, rowY, { width: 40, align: "center" });
-    doc.fontSize(11).font("Helvetica-Bold").fillColor(DARK)
-      .text(`$${Number(inv.amount).toFixed(2)}`, colAmt, rowY, { width: colAmtW, align: "right" });
+    // Rows: itemized lines when present, otherwise one service line.
+    const rows = lineItems.length > 0
+      ? lineItems.map(item => ({
+          description: item.description,
+          qty: item.qty,
+          amount: Math.round(item.qty * item.unitPrice * 100) / 100,
+        }))
+      : [{
+          description: inv.service || "Professional Services",
+          qty: 1,
+          amount: amountCents / 100,
+        }];
 
-    // Row bottom border
-    const rowBottomY = rowY + 28;
-    doc.moveTo(MARGIN, rowBottomY).lineTo(W - MARGIN, rowBottomY)
-      .strokeColor(BORDER).lineWidth(0.5).stroke();
+    let rowY = tableY + 38;
+    for (const row of rows) {
+      if (rowY > H - 150) {
+        doc.addPage();
+        rowY = 48;
+      }
+      doc.fontSize(10).font("Helvetica").fillColor(DARK)
+        .text(row.description, colDesc + 10, rowY, { width: 340, height: 24, ellipsis: true });
+      doc.fontSize(11).font("Helvetica").fillColor(DARK)
+        .text(String(row.qty), colQty, rowY, { width: 40, align: "center" });
+      doc.fontSize(11).font("Helvetica-Bold").fillColor(DARK)
+        .text(`$${row.amount.toFixed(2)}`, colAmt, rowY, { width: colAmtW, align: "right" });
+      doc.moveTo(MARGIN, rowY + 24).lineTo(W - MARGIN, rowY + 24)
+        .strokeColor(BORDER).lineWidth(0.5).stroke();
+      rowY += 32;
+    }
+    const rowBottomY = rowY - 8;
 
-    // ── Total row ─────────────────────────────────────────────────────────────
-    const totalY = rowBottomY + 14;
-    doc.rect(W - MARGIN - 200, totalY - 8, 200, 40).fill(LIGHT);
+    // ── Totals ────────────────────────────────────────────────────────────────
+    let totalY = rowBottomY + 12;
+    const totalLines: Array<{ label: string; value: string }> = [];
+    if (paymentSummary.paidCents > 0) {
+      totalLines.push({ label: "Invoice Total", value: `$${(amountCents / 100).toFixed(2)}` });
+      totalLines.push({ label: "Paid to Date", value: `-$${(paymentSummary.paidCents / 100).toFixed(2)}` });
+    }
+    const boxY = totalY + totalLines.length * 16 - 4;
+    if (boxY > H - 130) {
+      doc.addPage();
+      totalY = 60;
+    }
+    const finalBoxY = totalY + totalLines.length * 16 - 4;
+    doc.rect(W - MARGIN - 210, finalBoxY, 210, 40).fill(LIGHT);
+    for (const line of totalLines) {
+      doc.fontSize(10).font("Helvetica").fillColor(GRAY)
+        .text(line.label, W - MARGIN - 200, totalY + 2, { width: 110 });
+      doc.fontSize(10).font("Helvetica").fillColor(DARK)
+        .text(line.value, W - MARGIN - 95, totalY + 2, { width: 85, align: "right" });
+      totalY += 16;
+    }
+    const dueLabel = paymentSummary.paidCents > 0 ? "BALANCE DUE" : "TOTAL DUE";
     doc.fontSize(10).font("Helvetica-Bold").fillColor(GRAY)
-      .text("TOTAL DUE", W - MARGIN - 190, totalY + 2, { width: 100 });
+      .text(dueLabel, W - MARGIN - 200, finalBoxY + 12, { width: 110 });
     doc.fontSize(18).font("Helvetica-Bold").fillColor(AMBER)
-      .text(`$${Number(inv.amount).toFixed(2)}`, W - MARGIN - 90, totalY - 2, { width: 90, align: "right" });
+      .text(`$${(paymentSummary.balanceCents / 100).toFixed(2)}`, W - MARGIN - 95, finalBoxY + 8, { width: 85, align: "right" });
+    const totalBottom = finalBoxY + 40;
 
     // ── Notes ─────────────────────────────────────────────────────────────────
     if (inv.notes) {
-      const notesY = totalY + 56;
+      let notesY = totalBottom + 16;
+      if (notesY > H - 140) {
+        doc.addPage();
+        notesY = 48;
+      }
       doc.fontSize(8).font("Helvetica-Bold").fillColor(GRAY)
         .text("NOTES", MARGIN, notesY, { characterSpacing: 1 });
       doc.rect(MARGIN, notesY + 14, CONTENT_W, 1).fill(BORDER);

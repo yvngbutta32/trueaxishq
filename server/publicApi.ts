@@ -20,7 +20,7 @@ import { z } from "zod";
 import { getDb } from "./db";
 import { userApiKeys, clients, jobs, invoices, invoicePayments, proposals, serviceVisits, serviceVisitTrackLinks, users, jobSubcontractors, jobSubcontractorNotes, jobActivities, customerAssets, assetServiceRequests, auditLogs } from "../drizzle/schema";
 import { sendPushToUser } from "./_core/push";
-import { invoiceAmountToCents, summarizeInvoicePayments, validatePaymentAmount } from "./invoicePayments";
+import { invoiceAmountToCents, isValidDateOnly, summarizeInvoiceWithStatus, validatePaymentAmount, validateReceivedAt } from "./invoicePayments";
 import { deliverWorkflowWebhookEvent } from "./workflowWebhookDelivery";
 
 export const publicApiRouter = Router();
@@ -192,10 +192,15 @@ publicApiRouter.patch("/jobs/:id", asyncRoute(async (req: Request, res: Response
   const parsed = updateJobSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: { code: "invalid_request", message: bodyError(parsed) } }); return; }
   if (Object.keys(parsed.data).length === 0) { res.status(400).json({ error: { code: "invalid_request", message: "Provide at least one field to update (status, title, targetDate)." } }); return; }
-  const updates: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
-  if (parsed.data.status === "completed") updates.completedAt = new Date();
-  const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, id), eq(jobs.userId, req.apiKeyUserId!))).limit(1);
+  if (parsed.data.targetDate && !isValidDateOnly(parsed.data.targetDate)) {
+    res.status(400).json({ error: { code: "invalid_request", message: "targetDate: targetDate must be a real date in YYYY-MM-DD format." } });
+    return;
+  }
+  const [job] = await db.select({ id: jobs.id, status: jobs.status, completedAt: jobs.completedAt }).from(jobs).where(and(eq(jobs.id, id), eq(jobs.userId, req.apiKeyUserId!))).limit(1);
   if (!job) { res.status(404).json({ error: { code: "not_found", message: `No job with id ${id}.` } }); return; }
+  const updates: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
+  if (parsed.data.status === "completed" && !job.completedAt) updates.completedAt = new Date();
+  if (parsed.data.status !== undefined && parsed.data.status !== "completed") updates.completedAt = null;
   await db.update(jobs).set(updates).where(and(eq(jobs.id, id), eq(jobs.userId, req.apiKeyUserId!)));
   res.json({ data: { id, ...parsed.data } });
 }));
@@ -219,7 +224,7 @@ const createInvoiceSchema = z.object({
   clientEmail: z.string().trim().email("Invalid email address").max(320).optional(),
   service: z.string().trim().max(2000).optional(),
   amount: z.number().positive("Amount must be greater than zero").max(10_000_000),
-  dueDate: z.string().trim().max(32).optional(),
+  dueDate: z.union([z.literal(""), z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "dueDate must use YYYY-MM-DD")]).optional(),
 });
 
 publicApiRouter.post("/invoices", asyncRoute(async (req: Request, res: Response) => {
@@ -227,12 +232,16 @@ publicApiRouter.post("/invoices", asyncRoute(async (req: Request, res: Response)
   if (!db) { res.status(503).json({ error: { code: "service_unavailable", message: "Database temporarily unavailable." } }); return; }
   const parsed = createInvoiceSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: { code: "invalid_request", message: bodyError(parsed) } }); return; }
+  if (parsed.data.dueDate && !isValidDateOnly(parsed.data.dueDate)) {
+    res.status(400).json({ error: { code: "invalid_request", message: "dueDate: dueDate must be a real date in YYYY-MM-DD format." } });
+    return;
+  }
   const now = new Date();
   const invoiceNumber = `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}-${randomBytes(5).toString("hex").toUpperCase()}`;
   const [result] = await db.insert(invoices).values({
     userId: req.apiKeyUserId!, invoiceNumber, clientName: parsed.data.clientName,
     clientEmail: parsed.data.clientEmail || null, service: parsed.data.service || null,
-    amount: String(parsed.data.amount), dueDate: parsed.data.dueDate || null,
+    amount: (invoiceAmountToCents(parsed.data.amount) / 100).toFixed(2), dueDate: parsed.data.dueDate || null,
   });
   res.status(201).json({ data: { id: Number(result.insertId), invoiceNumber } });
 }));
@@ -247,7 +256,7 @@ publicApiRouter.get("/invoices/:id", asyncRoute(async (req: Request, res: Respon
   const payments = await db.select().from(invoicePayments)
     .where(and(eq(invoicePayments.invoiceId, id), eq(invoicePayments.userId, req.apiKeyUserId!)))
     .orderBy(desc(invoicePayments.receivedAt));
-  const summary = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), payments);
+  const summary = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, payments);
   res.json({ data: { ...inv, paidCents: summary.paidCents, balanceCents: summary.balanceCents, paymentState: summary.state, payments } });
 }));
 
@@ -289,13 +298,23 @@ publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, r
   const userId = req.apiKeyUserId!;
   const [inv] = await db.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.userId, userId))).limit(1);
   if (!inv) { res.status(404).json({ error: { code: "not_found", message: `No invoice with id ${id}.` } }); return; }
+  if (inv.status === "draft") {
+    res.status(400).json({ error: { code: "invalid_request", message: "Draft invoices cannot receive payments. Send the invoice first." } });
+    return;
+  }
   const receivedAt = parsed.data.receivedAt ? new Date(parsed.data.receivedAt) : new Date();
+  try {
+    validateReceivedAt(receivedAt);
+  } catch (error) {
+    res.status(400).json({ error: { code: "invalid_request", message: error instanceof RangeError ? error.message : "Invalid payment date." } });
+    return;
+  }
   let after;
   try {
     after = await db.transaction(async (tx) => {
       const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
         .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, userId)));
-      const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
+      const before = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, existing);
       validatePaymentAmount(before.balanceCents, amountCents);
       await tx.insert(invoicePayments).values({
         userId,
@@ -305,9 +324,9 @@ publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, r
         note: parsed.data.note || null,
         receivedAt,
       });
-      const summaryAfter = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), [...existing, { amountCents }]);
+      const summaryAfter = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, [...existing, { amountCents }]);
       if (summaryAfter.balanceCents === 0) {
-        await tx.update(invoices).set({ status: "paid", paidAt: receivedAt, updatedAt: new Date() })
+        await tx.update(invoices).set({ status: "paid", paidAt: inv.paidAt ?? receivedAt, updatedAt: new Date() })
           .where(and(eq(invoices.id, inv.id), eq(invoices.userId, userId)));
       }
       return summaryAfter;
@@ -366,7 +385,7 @@ trackApiRouter.get("/:token", asyncRoute(async (req: Request, res: Response) => 
   if (!link || !link.active || link.revokedAt || link.expiresAt.getTime() <= Date.now()) {
     res.status(404).json({ error: { code: "not_found", message: "This tracking link is no longer active." } }); return;
   }
-  const [visit] = await db.select().from(serviceVisits).where(eq(serviceVisits.id, link.visitId)).limit(1);
+  const [visit] = await db.select().from(serviceVisits).where(and(eq(serviceVisits.id, link.visitId), eq(serviceVisits.userId, link.userId))).limit(1);
   if (!visit) {
     res.status(404).json({ error: { code: "not_found", message: "This tracking link is no longer active." } }); return;
   }
@@ -423,7 +442,7 @@ const loadSubAssignment = async (db: NonNullable<Awaited<ReturnType<typeof getDb
   const [assignment] = await db.select().from(jobSubcontractors)
     .where(eq(jobSubcontractors.token, rawToken)).limit(1);
   if (!assignment || !assignment.active || assignment.revokedAt || assignment.expiresAt.getTime() <= Date.now()) return null;
-  const [job] = await db.select().from(jobs).where(eq(jobs.id, assignment.jobId)).limit(1);
+  const [job] = await db.select().from(jobs).where(and(eq(jobs.id, assignment.jobId), eq(jobs.userId, assignment.userId))).limit(1);
   if (!job) return null;
   return { assignment, job };
 };
@@ -437,7 +456,7 @@ subApiRouter.get("/:token", asyncRoute(async (req: Request, res: Response) => {
   const [owner] = await db.select({ businessName: users.businessName }).from(users).where(eq(users.id, assignment.userId)).limit(1);
   let clientContact: { name: string; phone: string | null } | null = null;
   if (assignment.shareClientContact) {
-    const [client] = await db.select({ name: clients.name, phone: clients.phone }).from(clients).where(eq(clients.id, job.clientId)).limit(1);
+    const [client] = await db.select({ name: clients.name, phone: clients.phone }).from(clients).where(and(eq(clients.id, job.clientId), eq(clients.userId, assignment.userId))).limit(1);
     if (client) clientContact = { name: client.name, phone: client.phone };
   }
   if (!assignment.lastViewedAt || Date.now() - assignment.lastViewedAt.getTime() > 60_000) {
@@ -473,33 +492,54 @@ subApiRouter.post("/:token", asyncRoute(async (req: Request, res: Response) => {
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
   const now = new Date();
 
+  // Every state change is a conditional update on the old status inside a
+  // transaction with its note and timeline row. Two concurrent responses can
+  // never both win, and a failed insert rolls the status change back.
   if (action === "accept" && assignment.status === "invited") {
-    await db.update(jobSubcontractors).set({ status: "accepted", respondedAt: now }).where(eq(jobSubcontractors.id, assignment.id));
-    await db.insert(jobSubcontractorNotes).values({ userId: assignment.userId, assignmentId: assignment.id, note: "Invitation accepted." });
-    await db.insert(jobActivities).values({
-      userId: assignment.userId, jobId: assignment.jobId, actor: "subcontractor", eventType: "subcontractor_accepted",
-      message: "Subcontractor accepted the job invitation.", metadata: JSON.stringify({ assignmentId: assignment.id }),
+    const applied = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(jobSubcontractors).set({ status: "accepted", respondedAt: now })
+        .where(and(eq(jobSubcontractors.id, assignment.id), eq(jobSubcontractors.userId, assignment.userId), eq(jobSubcontractors.status, "invited")));
+      if (!updated.affectedRows) return false;
+      await tx.insert(jobSubcontractorNotes).values({ userId: assignment.userId, assignmentId: assignment.id, note: "Invitation accepted." });
+      await tx.insert(jobActivities).values({
+        userId: assignment.userId, jobId: assignment.jobId, actor: "subcontractor", eventType: "subcontractor_accepted",
+        message: "Subcontractor accepted the job invitation.", metadata: JSON.stringify({ assignmentId: assignment.id }),
+      });
+      return true;
     });
+    if (!applied) { res.status(409).json({ error: { code: "conflict", message: "This invite was already answered. Refresh the page." } }); return; }
     res.json({ data: { status: "accepted" } });
     return;
   }
   if (action === "decline" && assignment.status === "invited") {
-    await db.update(jobSubcontractors).set({ status: "declined", respondedAt: now }).where(eq(jobSubcontractors.id, assignment.id));
-    await db.insert(jobSubcontractorNotes).values({ userId: assignment.userId, assignmentId: assignment.id, note: note || "Invitation declined." });
-    await db.insert(jobActivities).values({
-      userId: assignment.userId, jobId: assignment.jobId, actor: "subcontractor", eventType: "subcontractor_declined",
-      message: "Subcontractor declined the job invitation.", metadata: JSON.stringify({ assignmentId: assignment.id }),
+    const applied = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(jobSubcontractors).set({ status: "declined", respondedAt: now })
+        .where(and(eq(jobSubcontractors.id, assignment.id), eq(jobSubcontractors.userId, assignment.userId), eq(jobSubcontractors.status, "invited")));
+      if (!updated.affectedRows) return false;
+      await tx.insert(jobSubcontractorNotes).values({ userId: assignment.userId, assignmentId: assignment.id, note: note || "Invitation declined." });
+      await tx.insert(jobActivities).values({
+        userId: assignment.userId, jobId: assignment.jobId, actor: "subcontractor", eventType: "subcontractor_declined",
+        message: "Subcontractor declined the job invitation.", metadata: JSON.stringify({ assignmentId: assignment.id }),
+      });
+      return true;
     });
+    if (!applied) { res.status(409).json({ error: { code: "conflict", message: "This invite was already answered. Refresh the page." } }); return; }
     res.json({ data: { status: "declined" } });
     return;
   }
   if (action === "complete" && assignment.status === "accepted") {
-    await db.update(jobSubcontractors).set({ status: "completed", respondedAt: now }).where(eq(jobSubcontractors.id, assignment.id));
-    await db.insert(jobSubcontractorNotes).values({ userId: assignment.userId, assignmentId: assignment.id, note: note || "Work reported complete." });
-    await db.insert(jobActivities).values({
-      userId: assignment.userId, jobId: assignment.jobId, actor: "subcontractor", eventType: "subcontractor_completed",
-      message: "Subcontractor reported the work complete.", metadata: JSON.stringify({ assignmentId: assignment.id }),
+    const applied = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(jobSubcontractors).set({ status: "completed", respondedAt: now })
+        .where(and(eq(jobSubcontractors.id, assignment.id), eq(jobSubcontractors.userId, assignment.userId), eq(jobSubcontractors.status, "accepted")));
+      if (!updated.affectedRows) return false;
+      await tx.insert(jobSubcontractorNotes).values({ userId: assignment.userId, assignmentId: assignment.id, note: note || "Work reported complete." });
+      await tx.insert(jobActivities).values({
+        userId: assignment.userId, jobId: assignment.jobId, actor: "subcontractor", eventType: "subcontractor_completed",
+        message: "Subcontractor reported the work complete.", metadata: JSON.stringify({ assignmentId: assignment.id }),
+      });
+      return true;
     });
+    if (!applied) { res.status(409).json({ error: { code: "conflict", message: "This job changed. Refresh the page before sending another update." } }); return; }
     res.json({ data: { status: "completed" } });
     return;
   }

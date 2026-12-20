@@ -126,37 +126,49 @@ export async function sendMeteredSms(
     const priceCents = prepaidSmsPriceCents();
     const monthStart = new Date();
     monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
-    const [spend] = await db.select({ total: sql<number>`COALESCE(SUM(${smsSends.chargeCents}), 0)` })
-      .from(smsSends)
-      .where(and(
-        eq(smsSends.userId, userId),
-        eq(smsSends.fundingMode, "prepaid"),
-        gte(smsSends.createdAt, monthStart),
-      ));
-    const monthToDateCents = Number(spend?.total ?? 0);
+    const monthKey = monthStart.toISOString().slice(0, 7);
 
     // Reserve the credit first, under a row lock, so two concurrent sends can
-    // never spend the same cents.
+    // never spend the same cents. The reserved month counter lives on the
+    // locked wallet row, so the monthly cap is enforced serially and resets on
+    // the UTC month boundary.
     let refusal: "insufficient_balance" | "monthly_cap" | "wallet_missing" | "disabled" | null = null;
     let reserved = false;
     await db.transaction(async (tx) => {
       const [locked] = await tx.select({
         balanceCents: communicationWallets.balanceCents,
         monthlyCapCents: communicationWallets.monthlyCapCents,
+        monthToDateCents: communicationWallets.monthToDateCents,
+        smsMonthKey: communicationWallets.smsMonthKey,
         paidUsageEnabled: communicationWallets.paidUsageEnabled,
       }).from(communicationWallets).where(eq(communicationWallets.userId, userId)).limit(1).for("update");
       if (!locked) { refusal = "wallet_missing"; return; }
       if (!locked.paidUsageEnabled) { refusal = "disabled"; return; }
+      let priorMonthCents: number;
+      if (locked.smsMonthKey === monthKey) {
+        priorMonthCents = Number(locked.monthToDateCents ?? 0);
+      } else {
+        // First reservation of the month: seed from already-delivered sends.
+        const [spend] = await tx.select({ total: sql<number>`COALESCE(SUM(${smsSends.chargeCents}), 0)` })
+          .from(smsSends)
+          .where(and(
+            eq(smsSends.userId, userId),
+            eq(smsSends.fundingMode, "prepaid"),
+            gte(smsSends.createdAt, monthStart),
+          ));
+        priorMonthCents = Number(spend?.total ?? 0);
+      }
       const decision = decidePrepaidSmsCharge({
         balanceCents: locked.balanceCents,
         priceCents,
-        monthToDateCents,
+        monthToDateCents: priorMonthCents,
         monthlyCapCents: locked.monthlyCapCents,
       });
       if (!decision.allowed) { refusal = decision.reason; return; }
       await tx.update(communicationWallets).set({
         balanceCents: sql`${communicationWallets.balanceCents} - ${priceCents}`,
-        monthToDateCents: monthToDateCents + priceCents,
+        monthToDateCents: priorMonthCents + priceCents,
+        smsMonthKey: monthKey,
         updatedAt: new Date(),
       }).where(eq(communicationWallets.userId, userId));
       reserved = true;

@@ -34,7 +34,7 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import { getDb } from "./db";
-import { bookings, clientPulse, clients, followUps, invoices } from "../drizzle/schema";
+import { bookings, clientPulse, clients, followUps, invoicePayments, invoices } from "../drizzle/schema";
 import { withTimeout } from "./utils";
 
 // ─── Types & constants ────────────────────────────────────────────────────────
@@ -214,35 +214,36 @@ export async function collectSignals(
     );
   const totalInvoicesPaid = Number(paidCount?.count ?? 0);
 
-  // Revenue last 30 days (paid inside the window, never future-dated)
+  // Revenue last 30 days comes from the payment ledger (partial payments,
+  // refunds, and Stripe receipts), never from gross paid-invoice totals.
   const [rev30] = await db
-    .select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
-    .from(invoices)
+    .select({ total: sql<string>`COALESCE(SUM(${invoicePayments.amountCents}), 0)` })
+    .from(invoicePayments)
+    .innerJoin(invoices, and(eq(invoicePayments.invoiceId, invoices.id), eq(invoices.userId, userId)))
     .where(
       and(
-        eq(invoices.userId, userId),
+        eq(invoicePayments.userId, userId),
         eq(invoices.clientId, clientId),
-        eq(invoices.status, "paid"),
-        gte(invoices.paidAt, thirtyDaysAgo),
-        lte(invoices.paidAt, now)
+        gte(invoicePayments.receivedAt, thirtyDaysAgo),
+        lte(invoicePayments.receivedAt, now)
       )
     );
-  const revenueLastThirtyDays = Number(rev30?.total ?? 0) || 0;
+  const revenueLastThirtyDays = (Number(rev30?.total ?? 0) || 0) / 100;
 
-  // Revenue last 90 days (same window rules as the 30-day sum)
+  // Revenue last 90 days (same ledger and window rules as the 30-day sum)
   const [rev90] = await db
-    .select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
-    .from(invoices)
+    .select({ total: sql<string>`COALESCE(SUM(${invoicePayments.amountCents}), 0)` })
+    .from(invoicePayments)
+    .innerJoin(invoices, and(eq(invoicePayments.invoiceId, invoices.id), eq(invoices.userId, userId)))
     .where(
       and(
-        eq(invoices.userId, userId),
+        eq(invoicePayments.userId, userId),
         eq(invoices.clientId, clientId),
-        eq(invoices.status, "paid"),
-        gte(invoices.paidAt, ninetyDaysAgo),
-        lte(invoices.paidAt, now)
+        gte(invoicePayments.receivedAt, ninetyDaysAgo),
+        lte(invoicePayments.receivedAt, now)
       )
     );
-  const revenueLastNinetyDays = Number(rev90?.total ?? 0) || 0;
+  const revenueLastNinetyDays = (Number(rev90?.total ?? 0) || 0) / 100;
 
   // Follow-up send rate: sent vs total for this client (0-100)
   const [fuTotal] = await db
