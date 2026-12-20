@@ -58,6 +58,7 @@ import { QBO_PAYING_PLANS, QBO_SYNC_DEMAND_THRESHOLD } from "../shared/qboDemand
 import { WORKFLOW_WEBHOOK_EVENTS, parseWebhookEvents } from "../shared/workflowWebhooks";
 import { createWebhookSigningSecret, deliverWorkflowWebhookEvent, encryptWebhookSecret, processDueWorkflowWebhookDeliveries, validateWebhookEndpoint } from "./workflowWebhookDelivery";
 import { getTrustedPaymentReturnOrigin } from "./paymentReturnOrigin";
+import { createPendingCheckoutMarker, isStalePendingCheckoutMarker } from "./checkoutSessionLock";
 import { buildClientCsv } from "./clientCsvExport";
 import { buildQuickBooksInvoiceCsv, buildPaymentsCsv, buildMonthlySummaryCsv, summarizeAccounting } from "./accountingExport";
 import { buildJobCostCsv, type ExportableJobCostRow } from "./jobCostCsvExport";
@@ -2306,8 +2307,8 @@ export const appRouter = router({
      */
     accountingExport: protectedProcedure
       .input(z.object({
-        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "from must be YYYY-MM-DD").optional(),
-        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "to must be YYYY-MM-DD").optional(),
+        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "from must be YYYY-MM-DD").refine(isValidDateOnly, "from must be a real date").optional(),
+        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "to must be YYYY-MM-DD").refine(isValidDateOnly, "to must be a real date").optional(),
       }).optional())
       .query(async ({ ctx, input }) => {
         const db = await requireDb();
@@ -2783,7 +2784,7 @@ export const appRouter = router({
         const amountDue = (reminderBalanceCents / 100).toFixed(2);
         const subject = `Friendly Reminder: Invoice #${inv.invoiceNumber} is due`;
         const body = `Hi ${inv.clientName},\n\nI wanted to send a friendly reminder that invoice #${inv.invoiceNumber} for ${inv.service || "services rendered"} in the amount of $${amountDue} is currently outstanding.\n\nIf you have any questions or need to discuss payment arrangements, please don't hesitate to reach out.\n\nThank you for your continued support!\n\nBest regards,\n${senderName}`;
-        await db.insert(followUps).values({
+        const [followUpResult] = await db.insert(followUps).values({
           userId: ctx.user.id,
           clientId: inv.clientId || null,
           clientName: inv.clientName,
@@ -2792,6 +2793,7 @@ export const appRouter = router({
           body,
           status: "draft",
         });
+        const followUpId = Number((followUpResult as any).insertId);
         // Send real email to client if email is available
         let emailSent = false;
         if (inv.clientEmail) {
@@ -2806,6 +2808,10 @@ export const appRouter = router({
             }),
           });
           emailSent = wasAcceptedByConfiguredSmtp(result);
+        }
+        if (emailSent && followUpId) {
+          await db.update(followUps).set({ status: "sent", sentAt: new Date() })
+            .where(and(eq(followUps.id, followUpId), eq(followUps.userId, ctx.user.id)));
         }
         return { success: true, subject, emailSent };
       }),
@@ -3065,10 +3071,17 @@ export const appRouter = router({
           await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
             .where(and(eq(invoices.id, inv.id), releaseMatch));
         }
-        const pendingSessionMarker = `pending_${randomBytes(16).toString("hex")}`;
+        // Release a pending claim whose request crashed or timed out.
+        const existingPendingMarker = inv.activeStripeCheckoutSessionId;
+        if (existingPendingMarker && isStalePendingCheckoutMarker(existingPendingMarker, inv.updatedAt)) {
+          await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
+            .where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, existingPendingMarker)));
+        }
+        const pendingSessionMarker = createPendingCheckoutMarker();
         const claimed = await db.update(invoices).set({
           paymentAttemptCount: sql`${invoices.paymentAttemptCount} + 1`,
           activeStripeCheckoutSessionId: pendingSessionMarker,
+          updatedAt: new Date(),
         }).where(and(
           eq(invoices.id, inv.id),
           ne(invoices.status, "paid"),
@@ -3102,10 +3115,16 @@ export const appRouter = router({
             metadata: { invoice_id: String(inv.id), payLinkToken: input.token, partial_amount_cents: String(amountCents) },
           }, { stripeAccount: stripeAccountId });
           if (!session.url) throw new Error("Stripe did not return a checkout URL.");
-          await db.update(invoices).set({
+          const stored = await db.update(invoices).set({
             activeStripeCheckoutSessionId: session.id,
             activeStripeCheckoutUrl: session.url,
+            updatedAt: new Date(),
           }).where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, pendingSessionMarker)));
+          if (!stored[0].affectedRows) {
+            const [current] = await db.select({ status: invoices.status }).from(invoices).where(eq(invoices.id, inv.id)).limit(1);
+            if (current?.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice already paid" });
+            throw new TRPCError({ code: "CONFLICT", message: "A payment session is already being created. Please try again." });
+          }
           return { checkoutUrl: session.url };
         } catch (error) {
           await db.update(invoices).set({
@@ -3832,54 +3851,72 @@ Only include actions when you have actually generated a complete draft. For gene
       .mutation(async ({ input, ctx }) => {
         const db = await requireDb();
         const userId = ctx.user.id;
+        const draftText = (value: unknown, fallback: string, max: number, label: string) => {
+          const text = typeof value === "string" ? value.trim() : "";
+          if (text.length > max) throw new TRPCError({ code: "BAD_REQUEST", message: `${label} is too long for an AI draft.` });
+          return text || fallback;
+        };
+        const draftOptionalText = (value: unknown, max: number, label: string) => {
+          const text = typeof value === "string" ? value.trim() : "";
+          if (text.length > max) throw new TRPCError({ code: "BAD_REQUEST", message: `${label} is too long for an AI draft.` });
+          return text || undefined;
+        };
+        const draftEmail = (value: unknown) => {
+          const text = typeof value === "string" ? value.trim() : "";
+          if (!text) return undefined;
+          const parsed = safeEmail.safeParse(text);
+          if (!parsed.success) throw new TRPCError({ code: "BAD_REQUEST", message: "The AI draft email address is not valid." });
+          return parsed.data;
+        };
         if (input.type === "save_invoice_draft") {
-          const d = input.data as any;
+          const rawAmount = input.data.amount;
+          const normalizedAmount = typeof rawAmount === "number" ? rawAmount : Number(String(rawAmount ?? 0).replace(/[$,]/g, "").trim() || 0);
+          if (!Number.isFinite(normalizedAmount) || normalizedAmount < 0 || normalizedAmount > 999999) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "The AI invoice draft amount is not valid." });
+          }
           const invNum = generateInvoiceNumber();
           const [row] = await db.insert(invoices).values({
             userId,
             invoiceNumber: invNum,
-            clientName: String(d.clientName ?? "New Client"),
-            clientEmail: d.clientEmail ? String(d.clientEmail) : undefined,
-            service: d.service ? String(d.service) : undefined,
-            amount: String(parseFloat(String(d.amount ?? 0)).toFixed(2)),
+            clientName: draftText(input.data.clientName, "New Client", 255, "Client name"),
+            clientEmail: draftEmail(input.data.clientEmail),
+            service: draftOptionalText(input.data.service, 1000, "Service"),
+            amount: (invoiceAmountToCents(normalizedAmount) / 100).toFixed(2),
             status: "draft",
-            notes: d.notes ? String(d.notes) : undefined,
+            notes: draftOptionalText(input.data.notes, 2000, "Notes"),
           });
           return { id: (row as any).insertId ?? 0, panel: "invoices", label: "Invoice Draft" };
         }
         if (input.type === "save_contract_draft") {
-          const d = input.data as any;
           const [row] = await db.insert(contracts).values({
             userId,
-            clientName: String(d.clientName ?? "New Client"),
-            clientEmail: d.clientEmail ? String(d.clientEmail) : undefined,
-            title: String(d.title ?? "AI-Generated Contract Draft"),
+            clientName: draftText(input.data.clientName, "New Client", 255, "Client name"),
+            clientEmail: draftEmail(input.data.clientEmail),
+            title: draftText(input.data.title, "AI-Generated Contract Draft", 512, "Title"),
             type: "contract",
             status: "draft",
-            body: String(d.body ?? ""),
+            body: draftText(input.data.body, "", 20000, "Contract body"),
           });
           return { id: (row as any).insertId ?? 0, panel: "contracts", label: "Contract Draft" };
         }
         if (input.type === "save_followup_draft") {
-          const d = input.data as any;
           const [row] = await db.insert(followUps).values({
             userId,
-            clientName: String(d.clientName ?? "New Client"),
-            clientEmail: d.clientEmail ? String(d.clientEmail) : undefined,
-            subject: d.subject ? String(d.subject) : "Follow-up",
-            body: String(d.body ?? ""),
+            clientName: draftText(input.data.clientName, "New Client", 255, "Client name"),
+            clientEmail: draftEmail(input.data.clientEmail),
+            subject: draftText(input.data.subject, "Follow-up", 512, "Subject"),
+            body: draftText(input.data.body, "", 20000, "Follow-up body"),
             status: "draft",
           });
           return { id: (row as any).insertId ?? 0, panel: "followups", label: "Follow-up Draft" };
         }
         if (input.type === "save_note") {
-          const d = input.data as any;
           // Save as a follow-up draft with type note
           const [row] = await db.insert(followUps).values({
             userId,
-            clientName: String(d.clientName ?? "General"),
-            subject: String(d.title ?? "AI Note"),
-            body: String(d.body ?? ""),
+            clientName: draftText(input.data.clientName, "General", 255, "Client name"),
+            subject: draftText(input.data.title, "AI Note", 512, "Title"),
+            body: draftText(input.data.body, "", 20000, "Note body"),
             status: "draft",
           });
           return { id: (row as any).insertId ?? 0, panel: "followups", label: "Note" };
@@ -5294,30 +5331,99 @@ Only include actions when you have actually generated a complete draft. For gene
         const portalAmountCents = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), portalPaidRows).balanceCents;
         if (portalAmountCents <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
         if (portalAmountCents < 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice amount must be at least $0.50 to process payment." });
-                const stripeAccountId = await requireClientPaymentsAccount(portalRecord.userId); // client money -> freelancer's own connected Stripe account
-        const stripe = getStripe();
-        const session = await createSessionWithMethodFallback(stripe, {
-          payment_method_types: checkoutPaymentMethodTypes("payment", "usd"),
-          mode: "payment",
-          line_items: [{
-            price_data: {
-              currency: "usd",
-              product_data: { name: inv.service || "Professional Services", description: `Invoice ${inv.invoiceNumber}` },
-              unit_amount: portalAmountCents,
+        // Reuse an open full-balance session; expire any stale session first.
+        if (inv.activeStripeCheckoutUrl) {
+          let reusable = false;
+          if (inv.activeStripeCheckoutSessionId && !inv.activeStripeCheckoutSessionId.startsWith("pending_")) {
+            try {
+              const stripe = getStripe();
+              const accountId = await requireClientPaymentsAccount(portalRecord.userId);
+              const existingSession = await stripe.checkout.sessions.retrieve(inv.activeStripeCheckoutSessionId, {}, { stripeAccount: accountId });
+              reusable = existingSession.status === "open" && existingSession.payment_status === "unpaid" && existingSession.amount_total === portalAmountCents;
+            } catch { reusable = false; }
+          }
+          if (reusable) return { checkoutUrl: inv.activeStripeCheckoutUrl };
+          if (inv.activeStripeCheckoutSessionId && !inv.activeStripeCheckoutSessionId.startsWith("pending_")) {
+            try {
+              const stripe = getStripe();
+              const accountId = await requireClientPaymentsAccount(portalRecord.userId);
+              await stripe.checkout.sessions.expire(inv.activeStripeCheckoutSessionId, {}, { stripeAccount: accountId });
+            } catch { /* best-effort: the old session may already be expired or completed */ }
+          }
+          const releaseMatch = inv.activeStripeCheckoutSessionId
+            ? eq(invoices.activeStripeCheckoutSessionId, inv.activeStripeCheckoutSessionId)
+            : isNull(invoices.activeStripeCheckoutSessionId);
+          await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
+            .where(and(eq(invoices.id, inv.id), releaseMatch));
+        }
+        // Release a pending claim whose request crashed or timed out.
+        const existingPendingMarker = inv.activeStripeCheckoutSessionId;
+        if (existingPendingMarker && isStalePendingCheckoutMarker(existingPendingMarker, inv.updatedAt)) {
+          await db.update(invoices).set({ activeStripeCheckoutSessionId: null, activeStripeCheckoutUrl: null })
+            .where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, existingPendingMarker)));
+        }
+        const pendingSessionMarker = createPendingCheckoutMarker();
+        const claimed = await db.update(invoices).set({
+          paymentAttemptCount: sql`${invoices.paymentAttemptCount} + 1`,
+          activeStripeCheckoutSessionId: pendingSessionMarker,
+          updatedAt: new Date(),
+        }).where(and(
+          eq(invoices.id, inv.id),
+          eq(invoices.userId, portalRecord.userId),
+          eq(invoices.clientId, portalRecord.clientId),
+          ne(invoices.status, "paid"),
+          ne(invoices.status, "draft"),
+          isNull(invoices.activeStripeCheckoutSessionId),
+        ));
+        if (!claimed[0].affectedRows) {
+          const [current] = await db.select({ status: invoices.status }).from(invoices).where(eq(invoices.id, inv.id)).limit(1);
+          if (current?.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
+          throw new TRPCError({ code: "CONFLICT", message: "A payment session is already being created. Please try again." });
+        }
+        try {
+          const stripeAccountId = await requireClientPaymentsAccount(portalRecord.userId); // client money -> freelancer's own connected Stripe account
+          const stripe = getStripe();
+          const session = await createSessionWithMethodFallback(stripe, {
+            payment_method_types: checkoutPaymentMethodTypes("payment", "usd"),
+            mode: "payment",
+            line_items: [{
+              price_data: {
+                currency: "usd",
+                product_data: { name: inv.service || "Professional Services", description: `Invoice ${inv.invoiceNumber}` },
+                unit_amount: portalAmountCents,
+              },
+              quantity: 1,
+            }],
+            metadata: {
+              invoice_id: String(inv.id),
+              invoice_number: inv.invoiceNumber,
+              client_name: inv.clientName,
             },
-            quantity: 1,
-          }],
-          metadata: {
-            invoice_id: String(inv.id),
-            invoice_number: inv.invoiceNumber,
-            client_name: inv.clientName,
-          },
-          customer_email: inv.clientEmail || undefined,
-          success_url: `${returnOrigin}/portal/${input.token}?payment_returned=1`,
-          cancel_url: `${returnOrigin}/portal/${input.token}`,
-          allow_promotion_codes: true,
-        }, { stripeAccount: stripeAccountId });
-                return { checkoutUrl: session.url };
+            customer_email: inv.clientEmail || undefined,
+            success_url: `${returnOrigin}/portal/${input.token}?payment_returned=1`,
+            cancel_url: `${returnOrigin}/portal/${input.token}`,
+            allow_promotion_codes: true,
+          }, { stripeAccount: stripeAccountId });
+          if (!session.url) throw new Error("Stripe did not return a checkout URL.");
+          const stored = await db.update(invoices).set({
+            activeStripeCheckoutSessionId: session.id,
+            activeStripeCheckoutUrl: session.url,
+            updatedAt: new Date(),
+          }).where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, pendingSessionMarker)));
+          if (!stored[0].affectedRows) {
+            const [current] = await db.select({ status: invoices.status }).from(invoices).where(eq(invoices.id, inv.id)).limit(1);
+            if (current?.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "This invoice is already paid." });
+            throw new TRPCError({ code: "CONFLICT", message: "A payment session is already being created. Please try again." });
+          }
+          return { checkoutUrl: session.url };
+        } catch (error) {
+          await db.update(invoices).set({
+            paymentAttemptCount: sql`GREATEST(${invoices.paymentAttemptCount} - 1, 0)`,
+            activeStripeCheckoutSessionId: null,
+            activeStripeCheckoutUrl: null,
+          }).where(and(eq(invoices.id, inv.id), eq(invoices.activeStripeCheckoutSessionId, pendingSessionMarker), ne(invoices.status, "paid")));
+          throw error;
+        }
       }),
 
     getBookingAvailability: publicProcedure
