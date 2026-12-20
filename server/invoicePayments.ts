@@ -119,6 +119,25 @@ export function utcDateString(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Formats an instant or YYYY-MM-DD date in UTC so date-only values never shift by server time zone. */
+export function formatUtcDisplayDate(value: Date | string | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  let date: Date;
+  if (value instanceof Date) {
+    date = value;
+  } else {
+    const trimmed = value.trim();
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+    if (!match) return trimmed;
+    const dateOnly = match[1];
+    const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dateOnly) return trimmed;
+    date = parsed;
+  }
+  if (!Number.isFinite(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 function normalizedDueDate(dueDate: string | null | undefined): string {
   const due = typeof dueDate === "string" ? dueDate.trim().slice(0, 10) : "";
   return /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : "";

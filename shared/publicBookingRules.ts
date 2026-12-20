@@ -139,6 +139,19 @@ export function publicBookingTimeToMinutes(time: string): number | null {
   return normalizedHour * 60 + minutes;
 }
 
+/** Parses a booking date and 12-hour or 24-hour time into a UTC start Date. */
+export function parseBookingStartUtc(date: string, time: string | null | undefined): Date | null {
+  const trimmedTime = typeof time === "string" ? time.trim() : "";
+  if (!trimmedTime) return null;
+  const minutes = publicBookingTimeToMinutes(trimmedTime);
+  if (minutes === null) return null;
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(minutes % 60).padStart(2, "0");
+  const parsed = new Date(`${date}T${hh}:${mm}:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return null;
+  return parsed;
+}
+
 /** True when two same-day appointment intervals overlap; zero-length boundaries do not overlap. */
 export function doPublicBookingIntervalsOverlap(startTime: string, durationMinutes: number, otherStartTime: string, otherDurationMinutes: number): boolean {
   const start = publicBookingTimeToMinutes(startTime);

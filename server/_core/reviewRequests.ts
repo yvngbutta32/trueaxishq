@@ -112,13 +112,16 @@ export async function sendReviewRequest(input: SendReviewRequestInput): Promise<
 
   if (optedIn && phone) {
     const allowance = await getSmsAllowanceOverview(db, userId, (await db.select({ planId: users.planId }).from(users).where(eq(users.id, userId)).limit(1))[0]?.planId);
-    if (allowance.overFairUse) {
-      return record(detailFor("skipped", "sms", "SMS is not included in the TrueAxis plan. Connect your own Twilio account or add prepaid communications credit before sending."));
-    }
     const body = `${freelancerName}: Thanks for choosing us for ${serviceName}! Would you take 30 seconds to share your experience? ${reviewSiteUrl} (Reply STOP to opt out.)`;
     const smsResult = await sendMeteredSms(db, userId, { to: phone, body }, "review");
     if (smsResult.success && !smsResult.allowanceExceeded) {
       return record(detailFor("sent", "sms", smsConfigured ? "Delivered through the configured customer-funded provider." : "Recorded in console mode (no Twilio credentials configured — nothing was really sent)."));
+    }
+    if (smsResult.allowanceExceeded) {
+      const reason = smsResult.error ?? "SMS send failed: unknown error.";
+      return record(detailFor("failed", "sms", allowance.overFairUse
+        ? `SMS is not included in the TrueAxis plan. ${reason}`
+        : reason));
     }
     return record(detailFor("failed", "sms", `SMS send failed: ${smsResult.error ?? "unknown error"}.`));
   }

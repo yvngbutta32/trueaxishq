@@ -21,6 +21,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import { bookings, googleCalendarTokens } from "../drizzle/schema";
+import { parseBookingStartUtc } from "../shared/publicBookingRules";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -90,8 +91,8 @@ const TOKEN_REFRESH_MARGIN_MS = 30_000;
 export function bookingToEventResource(
   booking: Pick<typeof bookings.$inferSelect, "id" | "clientName" | "service" | "date" | "time" | "duration">
 ): BookingEventResource | null {
-  const startDate = new Date(`${booking.date}T${booking.time || "09:00"}:00Z`);
-  if (Number.isNaN(startDate.getTime())) return null;
+  const startDate = parseBookingStartUtc(booking.date, booking.time);
+  if (!startDate) return null;
   const durationMinutes = booking.duration || 60;
   const endDate = new Date(startDate.getTime() + durationMinutes * 60_000);
   const summary = `${booking.service || "Session"} — ${booking.clientName}`.trim();

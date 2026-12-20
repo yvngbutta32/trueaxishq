@@ -20,7 +20,7 @@ export function normalizeProposalLineItems(items: ProposalPackageLineItem[]): Pr
 }
 
 export function getProposalPackageSubtotal(proposalPackage: ProposalPackage): number {
-  return normalizeProposalLineItems(proposalPackage.lineItems).reduce((sum, item) => sum + item.total, 0);
+  return Math.round(normalizeProposalLineItems(proposalPackage.lineItems).reduce((sum, item) => sum + item.total, 0) * 100) / 100;
 }
 
 /** Parses stored package JSON defensively for public token rendering. */

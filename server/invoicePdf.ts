@@ -5,7 +5,7 @@ import { getDb } from "./db";
 import { invoices, invoicePayments, users } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { authenticateRequest } from "./auth";
-import { invoiceAmountToCents, summarizeInvoicePayments } from "./invoicePayments";
+import { formatUtcDisplayDate, invoiceAmountToCents, summarizeInvoicePayments } from "./invoicePayments";
 
 export const invoicePdfRouter = Router();
 
@@ -136,10 +136,10 @@ invoicePdfRouter.get("/api/invoices/:id/pdf", asyncRoute(async (req: Request, re
 
     const metaItems: { label: string; value: string; highlight?: boolean }[] = [
       { label: "Invoice #", value: inv.invoiceNumber || String(inv.id) },
-      { label: "Date", value: new Date(inv.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) },
+      { label: "Date", value: formatUtcDisplayDate(inv.createdAt) },
     ];
     if (inv.dueDate) {
-      metaItems.push({ label: "Due Date", value: new Date(inv.dueDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) });
+      metaItems.push({ label: "Due Date", value: formatUtcDisplayDate(inv.dueDate) });
     }
     const statusLabel = inv.status.charAt(0).toUpperCase() + inv.status.slice(1);
     const statusColor = inv.status === "paid" ? "#059669" : inv.status === "overdue" ? "#DC2626" : AMBER;

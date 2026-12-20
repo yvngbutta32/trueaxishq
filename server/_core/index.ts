@@ -209,12 +209,13 @@ async function startServer() {
       if (db) {
         const encryptedAccessToken = encryptWebhookSecret(tokenData.access_token);
         const encryptedRefreshToken = tokenData.refresh_token ? encryptWebhookSecret(tokenData.refresh_token) : null;
-        const existing = await db.select({ id: googleCalendarTokens.id })
+        const existing = await db.select({ id: googleCalendarTokens.id, refreshToken: googleCalendarTokens.refreshToken })
           .from(googleCalendarTokens).where(eq(googleCalendarTokens.userId, userId)).limit(1);
+        // Google can omit refresh_token on reconnect consent; keep the saved one.
         if (existing.length > 0) {
           await db.update(googleCalendarTokens).set({
             accessToken: encryptedAccessToken,
-            refreshToken: encryptedRefreshToken,
+            refreshToken: encryptedRefreshToken ?? existing[0]?.refreshToken ?? null,
             expiresAt: new Date(Date.now() + (tokenData.expires_in || 3600) * 1000),
             calendarId,
             syncEnabled: true,

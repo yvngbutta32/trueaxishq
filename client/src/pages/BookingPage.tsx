@@ -10,7 +10,27 @@ import {
 import { Button } from "@/components/ui/button";
 import { PublicRecoveryState } from "@/components/PublicRecoveryState";
 import { ClientJourneyProgress } from "@/components/ClientJourneyProgress";
-import { DEFAULT_PUBLIC_BOOKING_SCHEDULE, DEFAULT_PUBLIC_BOOKING_SERVICES, doPublicBookingIntervalsOverlap, PUBLIC_BOOKING_TIME_SLOTS } from "@shared/publicBookingRules";
+import { DEFAULT_PUBLIC_BOOKING_SCHEDULE, DEFAULT_PUBLIC_BOOKING_SERVICES, doPublicBookingIntervalsOverlap, parseBookingStartUtc, PUBLIC_BOOKING_TIME_SLOTS } from "@shared/publicBookingRules";
+
+function parseBookingCalendarStart(dateStr: string, timeStr: string): Date {
+  const parsed = parseBookingStartUtc(dateStr, timeStr);
+  if (parsed) return parsed;
+  const fallback = new Date(`${dateStr} ${timeStr}`);
+  if (!Number.isNaN(fallback.getTime())) return fallback;
+  const tomorrow = new Date();
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  tomorrow.setUTCHours(9, 0, 0, 0);
+  return tomorrow;
+}
+
+function formatUtcCalendarDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+}
+
+function escapeIcsText(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+}
 
 // ─── .ics calendar file generator ────────────────────────────────────────────
 function generateICS({
@@ -20,42 +40,7 @@ function generateICS({
   durationMins: number; organizerName: string; organizerEmail: string;
   attendeeEmail: string; attendeeName: string; whiteLabel: boolean;
 }): string {
-  // Parse date (YYYY-MM-DD or "Mon Apr 14, 2026") and time ("2:00 PM")
-  const parseDateTime = (dateStr: string, timeStr: string): Date => {
-    // Try ISO format first
-    const isoMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (isoMatch) {
-      const [, y, m, d] = isoMatch;
-      const t = parseTime12(timeStr);
-      return new Date(`${y}-${m}-${d}T${t}:00`);
-    }
-    // Try "Mon Apr 14, 2026" format
-    const parsed = new Date(`${dateStr} ${timeStr}`);
-    if (!isNaN(parsed.getTime())) return parsed;
-    // Fallback: tomorrow
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(9, 0, 0, 0);
-    return tomorrow;
-  };
-
-  const parseTime12 = (t: string): string => {
-    const m = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
-    if (!m) return "09:00";
-    let h = parseInt(m[1], 10);
-    const min = m[2];
-    const ampm = m[3].toUpperCase();
-    if (ampm === "PM" && h !== 12) h += 12;
-    if (ampm === "AM" && h === 12) h = 0;
-    return `${String(h).padStart(2, "0")}:${min}`;
-  };
-
-  const formatICSDate = (d: Date): string => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-  };
-
-  const start = parseDateTime(date, time);
+  const start = parseBookingCalendarStart(date, time);
   const end = new Date(start.getTime() + durationMins * 60 * 1000);
   const now = new Date();
   const uid = `booking-${Date.now()}@trueaxishq.com`;
@@ -68,18 +53,18 @@ function generateICS({
     "METHOD:REQUEST",
     "BEGIN:VEVENT",
     `UID:${uid}`,
-    `DTSTAMP:${formatICSDate(now)}`,
-    `DTSTART:${formatICSDate(start)}`,
-    `DTEND:${formatICSDate(end)}`,
-    `SUMMARY:${title}`,
-    `DESCRIPTION:${description.replace(/\n/g, "\\n")}`,
+    `DTSTAMP:${formatUtcCalendarDate(now)}`,
+    `DTSTART:${formatUtcCalendarDate(start)}`,
+    `DTEND:${formatUtcCalendarDate(end)}`,
+    `SUMMARY:${escapeIcsText(title)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
     `ORGANIZER;CN=${organizerName}:mailto:${organizerEmail}`,
     `ATTENDEE;CN=${attendeeName};RSVP=TRUE:mailto:${attendeeEmail}`,
     "STATUS:TENTATIVE",
     "BEGIN:VALARM",
     "TRIGGER:-PT1H",
     "ACTION:DISPLAY",
-    `DESCRIPTION:Reminder: ${title} in 1 hour`,
+    `DESCRIPTION:${escapeIcsText(`Reminder: ${title} in 1 hour`)}`,
     "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
@@ -99,36 +84,13 @@ function downloadICS(icsContent: string, filename: string) {
 function buildGoogleCalendarUrl({
   title, description, date, time, durationMins,
 }: { title: string; description: string; date: string; time: string; durationMins: number }): string {
-  const parseDateTime = (dateStr: string, timeStr: string): Date => {
-    const isoMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (isoMatch) {
-      const [, y, m, d] = isoMatch;
-      const t = parseTime12(timeStr);
-      return new Date(`${y}-${m}-${d}T${t}:00`);
-    }
-    const parsed = new Date(`${dateStr} ${timeStr}`);
-    if (!isNaN(parsed.getTime())) return parsed;
-    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(9, 0, 0, 0); return tomorrow;
-  };
-  const parseTime12 = (t: string): string => {
-    const m = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
-    if (!m) return "09:00";
-    let h = parseInt(m[1], 10); const min = m[2]; const ampm = m[3].toUpperCase();
-    if (ampm === "PM" && h !== 12) h += 12;
-    if (ampm === "AM" && h === 12) h = 0;
-    return `${String(h).padStart(2, "0")}:${min}`;
-  };
-  const formatGCal = (d: Date): string => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-  };
-  const start = parseDateTime(date, time);
+  const start = parseBookingCalendarStart(date, time);
   const end = new Date(start.getTime() + durationMins * 60 * 1000);
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: title,
     details: description,
-    dates: `${formatGCal(start)}/${formatGCal(end)}`,
+    dates: `${formatUtcCalendarDate(start)}/${formatUtcCalendarDate(end)}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
@@ -261,7 +223,13 @@ export default function BookingPage() {
   if (step === "success") {
     const selectedDurationMins = host.bookingServiceCatalog?.find(service => service.name === form.service)?.durationMinutes ?? 60;
     const icsTitle = `${form.service} with ${host.name}`;
-    const icsDescription = `Service: ${form.service}\nClient: ${form.clientName}\nEmail: ${form.clientEmail}${form.message ? `\nMessage: ${form.message}` : ""}${whiteLabel ? "" : "\\n\\nBooked via TrueAxis HQ"}`;
+    const icsDescription = [
+      `Service: ${form.service}`,
+      `Client: ${form.clientName}`,
+      `Email: ${form.clientEmail}`,
+      ...(form.message ? [`Message: ${form.message}`] : []),
+      ...(whiteLabel ? [] : ["", "Booked via TrueAxis HQ"]),
+    ].join("\n");
     const icsContent = generateICS({
       title: icsTitle,
       description: icsDescription,

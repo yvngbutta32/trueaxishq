@@ -62,26 +62,17 @@ import { buildClientCsv } from "./clientCsvExport";
 import { buildQuickBooksInvoiceCsv, buildPaymentsCsv, buildMonthlySummaryCsv, summarizeAccounting } from "./accountingExport";
 import { buildJobCostCsv, type ExportableJobCostRow } from "./jobCostCsvExport";
 import { getProposalPackageSubtotal, normalizeProposalLineItems, parseProposalPackages, type ProposalPackage } from "../shared/proposalPackages";
-import { daysUntilProposalExpiry, isProposalExpired } from "../shared/proposalValidity";
+import { daysUntilProposalExpiry, isProposalExpired, isValidProposalDate } from "../shared/proposalValidity";
 import { isClientSafeJobActivityEvent } from "../shared/clientSafeJobActivity";
-import { doPublicBookingIntervalsOverlap, getPublishedBookingSchedule, getPublishedBookingServiceCatalog, getPublishedBookingServices, isOfferedPublicBookingSlot, isPublishedPublicBookingSlot, parseStoredBookingServices, PUBLIC_BOOKING_TIME_SLOTS } from "../shared/publicBookingRules";
+import { doPublicBookingIntervalsOverlap, getPublishedBookingSchedule, getPublishedBookingServiceCatalog, getPublishedBookingServices, isOfferedPublicBookingSlot, isPublishedPublicBookingSlot, parseBookingStartUtc, parseStoredBookingServices, PUBLIC_BOOKING_TIME_SLOTS } from "../shared/publicBookingRules";
 import { isValidRecurringServicePlanInput, nextRecurringServiceDate } from "../shared/recurringServicePlans";
 
 // LLM timeout: 25 seconds
 const LLM_TIMEOUT_MS = 25_000;
 
 function hoursUntilBooking(date: string, time: string): number | null {
-  const match = time.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  let normalizedTime = time.trim();
-  if (match) {
-    let hour = Number(match[1]);
-    const minute = match[2];
-    if (match[3].toUpperCase() === "PM" && hour !== 12) hour += 12;
-    if (match[3].toUpperCase() === "AM" && hour === 12) hour = 0;
-    normalizedTime = `${String(hour).padStart(2, "0")}:${minute}`;
-  }
-  const start = new Date(`${date}T${normalizedTime}:00`);
-  return Number.isNaN(start.getTime()) ? null : (start.getTime() - Date.now()) / 3_600_000;
+  const start = parseBookingStartUtc(date, time);
+  return start ? (start.getTime() - Date.now()) / 3_600_000 : null;
 }
 
 function enforceBookingChangeWindow(date: string, time: string) {
@@ -340,6 +331,8 @@ function isInvoiceNumberConflict(error: unknown): boolean {
     (message.includes("Duplicate") && message.includes("invoice"));
 }
 
+const hourlyRateInput = z.string().trim().max(12).regex(/^\d+(\.\d{1,2})?$/, "Hourly rate must be a non-negative amount with up to 2 decimals.").optional();
+
 async function withInvoiceNumberRetry<T>(operation: (invoiceNumber: string) => Promise<T>): Promise<{ invoiceNumber: string; result: T }> {
   const maxAttempts = 3;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -419,8 +412,17 @@ function applyDateRange(filters: ReportConfig["filters"], column: AnyColumn) {
 }
 
 const runReportConfig = async (db: Awaited<ReturnType<typeof requireDb>>, userId: number, config: ReportConfig): Promise<ReportResult> => {
-  const { dataset, metric, groupBy, filters } = config;
+  const { dataset, metric, groupBy } = config;
+  const filters = config.filters ?? {};
   if (metric !== "count" && metric !== "value" && metric !== "hours") throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown metric." });
+  if (dataset !== "time_entries" && metric === "hours") throw new TRPCError({ code: "BAD_REQUEST", message: "Hours are only available for time reports." });
+  if (dataset === "expenses") {
+    if (!["none", "category", "month"].includes(groupBy)) throw new TRPCError({ code: "BAD_REQUEST", message: "This grouping is not available for the selected dataset." });
+  } else if (!["none", "status", "client", "month"].includes(groupBy)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "This grouping is not available for the selected dataset." });
+  }
+  if (filters.dateFrom && !isValidDateOnly(filters.dateFrom)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a real date in YYYY-MM-DD format." });
+  if (filters.dateTo && !isValidDateOnly(filters.dateTo)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a real date in YYYY-MM-DD format." });
   const sumExpr = (column: AnyColumn) => sql<string>`COALESCE(SUM(${column}), 0)`;
   const conditions: SQL[] = [];
 
@@ -502,8 +504,8 @@ const reportConfigSchema = z.object({
     clientId: z.number().int().positive().optional(),
     category: safeOptionalString(64),
     billable: z.boolean().optional(),
-    dateFrom: safeOptionalString(32),
-    dateTo: safeOptionalString(32),
+    dateFrom: z.string().trim().max(32).refine(value => value === "" || isValidDateOnly(value), "Choose a real date in YYYY-MM-DD format.").optional(),
+    dateTo: z.string().trim().max(32).refine(value => value === "" || isValidDateOnly(value), "Choose a real date in YYYY-MM-DD format.").optional(),
   }).default({}),
 });
 
@@ -2735,6 +2737,12 @@ export const appRouter = router({
         const db = await requireDb();
         // Ledger rows and the invoice delete together, or neither does.
         await db.transaction(async (tx) => {
+          // Clear links first so a deleted invoice cannot leave a proposal or
+          // contract permanently pointing at a missing record.
+          await tx.update(proposals).set({ linkedInvoiceId: null })
+            .where(and(eq(proposals.linkedInvoiceId, input.id), eq(proposals.userId, ctx.user.id)));
+          await tx.update(contracts).set({ linkedInvoiceId: null })
+            .where(and(eq(contracts.linkedInvoiceId, input.id), eq(contracts.userId, ctx.user.id)));
           await tx.delete(invoicePayments).where(and(eq(invoicePayments.invoiceId, input.id), eq(invoicePayments.userId, ctx.user.id)));
           await tx.delete(invoices).where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
         });
@@ -2814,7 +2822,7 @@ export const appRouter = router({
         // Batch update all overdue invoices in one owner-scoped query.
         await db.update(invoices)
           .set({ status: "overdue", updatedAt: new Date() })
-          .where(and(eq(invoices.userId, ctx.user.id), inArray(invoices.id, overdueIds)))
+          .where(and(eq(invoices.userId, ctx.user.id), inArray(invoices.id, overdueIds), eq(invoices.status, "sent")))
           .catch(() => {});
       }
       // One shared ledger summary keeps revenue, outstanding, and overdue
@@ -5013,11 +5021,22 @@ Only include actions when you have actually generated a complete draft. For gene
         const token = randomBytes(32).toString("base64url");
         const tokenHash = hashCalendarFeedCredential(token);
         if (existing) {
-          await db.update(calendarFeedTokens)
+          const [updated] = await db.update(calendarFeedTokens)
             .set({ tokenHash, revoked: false, revokedAt: null, lastAccessedAt: null, createdAt: new Date() })
             .where(and(eq(calendarFeedTokens.id, existing.id), eq(calendarFeedTokens.userId, ctx.user.id), eq(calendarFeedTokens.revoked, true)));
+          if (!updated?.affectedRows) {
+            throw new TRPCError({ code: "CONFLICT", message: "A private calendar feed is already active. Rotate it if you need a new URL." });
+          }
         } else {
-          await db.insert(calendarFeedTokens).values({ userId: ctx.user.id, tokenHash });
+          try {
+            await db.insert(calendarFeedTokens).values({ userId: ctx.user.id, tokenHash });
+          } catch (error) {
+            const code = (error as any)?.code ?? (error as any)?.cause?.code;
+            const message = error instanceof Error ? error.message : "";
+            const duplicate = code === "ER_DUP_ENTRY" || message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062");
+            if (duplicate) throw new TRPCError({ code: "CONFLICT", message: "A private calendar feed is already active. Rotate it if you need a new URL." });
+            throw error;
+          }
         }
         return { feedUrl: `${origin}/api/calendar/feed/${token}.ics` };
       }),
@@ -5029,12 +5048,24 @@ Only include actions when you have actually generated a complete draft. For gene
         const requestedOrigin = input.origin || ctx.req.headers.origin || process.env.SITE_ORIGIN || "https://trueaxishq.com";
         const origin = getTrustedPaymentReturnOrigin(requestedOrigin);
         if (!origin) throw new TRPCError({ code: "BAD_REQUEST", message: "Use an official TrueAxis HQ origin to rotate a private calendar feed." });
+        const [existing] = await db.select({ id: calendarFeedTokens.id, tokenHash: calendarFeedTokens.tokenHash })
+          .from(calendarFeedTokens)
+          .where(and(eq(calendarFeedTokens.userId, ctx.user.id), eq(calendarFeedTokens.revoked, false)))
+          .limit(1);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "No active private calendar feed was found." });
         const token = randomBytes(32).toString("base64url");
         const tokenHash = hashCalendarFeedCredential(token);
         const result = await db.update(calendarFeedTokens)
           .set({ tokenHash, lastAccessedAt: null, revokedAt: null })
-          .where(and(eq(calendarFeedTokens.userId, ctx.user.id), eq(calendarFeedTokens.revoked, false)));
-        if (!result[0]?.affectedRows) throw new TRPCError({ code: "NOT_FOUND", message: "No active private calendar feed was found." });
+          .where(and(
+            eq(calendarFeedTokens.id, existing.id),
+            eq(calendarFeedTokens.userId, ctx.user.id),
+            eq(calendarFeedTokens.revoked, false),
+            eq(calendarFeedTokens.tokenHash, existing.tokenHash),
+          ));
+        if (!result[0]?.affectedRows) {
+          throw new TRPCError({ code: "CONFLICT", message: "The calendar feed was rotated by another request. Please try again." });
+        }
         return { feedUrl: `${origin}/api/calendar/feed/${token}.ics` };
       }),
 
@@ -5523,8 +5554,8 @@ Only include actions when you have actually generated a complete draft. For gene
         title: z.string().min(1),
         type: z.enum(["contract", "proposal"]),
         body: z.string().min(1),
-        proposalAmount: z.string().optional(),
-        expiresAt: z.string().optional(),
+        proposalAmount: z.string().trim().optional().refine(value => value === undefined || value === "" || /^\d{1,6}(\.\d{1,2})?$/.test(value), { message: "Enter a valid amount like 1500 or 1500.50" }),
+        expiresAt: z.string().refine(value => !value || isValidDateOnly(value), "Choose a real date in YYYY-MM-DD format.").optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
@@ -5543,7 +5574,7 @@ Only include actions when you have actually generated a complete draft. For gene
           type: input.type,
           body: input.body,
           proposalAmount: input.proposalAmount || null,
-          expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          expiresAt: input.expiresAt ? new Date(`${input.expiresAt}T00:00:00.000Z`) : null,
           status: "draft",
         });
         return { id: (result as any).insertId };
@@ -5556,19 +5587,22 @@ Only include actions when you have actually generated a complete draft. For gene
         body: z.string().optional(),
         clientName: z.string().optional(),
         clientEmail: safeOptionalEmail,
-        proposalAmount: z.string().optional(),
+        proposalAmount: z.string().trim().optional().refine(value => value === undefined || value === "" || /^\d{1,6}(\.\d{1,2})?$/.test(value), { message: "Enter a valid amount like 1500 or 1500.50" }),
         status: z.enum(["draft", "sent", "signed", "declined", "expired"]).optional(),
-        expiresAt: z.string().optional(),
+        expiresAt: z.string().refine(value => !value || isValidDateOnly(value), "Choose a real date in YYYY-MM-DD format.").optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const { id, expiresAt, ...rest } = input;
-        await db.update(contracts).set({
+        const { id, expiresAt, proposalAmount, ...rest } = input;
+        const updates: Record<string, unknown> = {
           ...rest,
-          ...(expiresAt ? { expiresAt: new Date(expiresAt) } : {}),
           ...(rest.status === "sent" ? { sentAt: new Date() } : {}),
           ...(rest.status === "signed" ? { signedAt: new Date() } : {}),
-        }).where(and(eq(contracts.id, id), eq(contracts.userId, ctx.user.id)));
+        };
+        if (proposalAmount !== undefined) updates.proposalAmount = proposalAmount || null;
+        if (expiresAt !== undefined) updates.expiresAt = expiresAt ? new Date(`${expiresAt}T00:00:00.000Z`) : null;
+        if (!Object.keys(updates).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
+        await db.update(contracts).set(updates).where(and(eq(contracts.id, id), eq(contracts.userId, ctx.user.id)));
         return { ok: true };
       }),
 
@@ -5588,23 +5622,39 @@ Only include actions when you have actually generated a complete draft. For gene
           .where(and(eq(contracts.id, input.id), eq(contracts.userId, ctx.user.id))).limit(1);
         if (!contract) throw new TRPCError({ code: "NOT_FOUND" });
         if (contract.type !== "proposal") throw new TRPCError({ code: "BAD_REQUEST", message: "Only proposals can be converted to invoices." });
-        const invoiceNumber = generateInvoiceNumber();
-        const [result] = await db.insert(invoices).values({
-          userId: ctx.user.id,
-          clientId: contract.clientId ?? null,
-          invoiceNumber,
-          clientName: contract.clientName,
-          clientEmail: contract.clientEmail || null,
-          service: contract.title,
-          amount: contract.proposalAmount || "0",
-          status: "draft",
-          notes: `Converted from proposal: ${contract.title}`,
+        if (contract.linkedInvoiceId) {
+          const [linkedInvoice] = await db.select({ id: invoices.id }).from(invoices)
+            .where(and(eq(invoices.id, contract.linkedInvoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
+          if (linkedInvoice) return { invoiceId: linkedInvoice.id };
+          throw new TRPCError({ code: "CONFLICT", message: "This proposal is linked to an unavailable invoice." });
+        }
+        // Creating the invoice and linking it commit together. A conditional
+        // claim stops two clicks or requests from creating two invoices.
+        const { result: invoiceId } = await withInvoiceNumberRetry(async (invoiceNumber) => {
+          return db.transaction(async (tx) => {
+            const [result] = await tx.insert(invoices).values({
+              userId: ctx.user.id,
+              clientId: contract.clientId ?? null,
+              invoiceNumber,
+              clientName: contract.clientName,
+              clientEmail: contract.clientEmail || null,
+              service: contract.title,
+              amount: contract.proposalAmount || "0",
+              status: "draft",
+              notes: `Converted from proposal: ${contract.title}`,
+            });
+            const invoiceId = Number((result as any).insertId);
+            const claim = await tx.update(contracts).set({ linkedInvoiceId: invoiceId }).where(and(
+              eq(contracts.id, input.id),
+              eq(contracts.userId, ctx.user.id),
+              sql`${contracts.linkedInvoiceId} IS NULL`,
+            ));
+            if (!claim[0]?.affectedRows) {
+              throw new TRPCError({ code: "CONFLICT", message: "This proposal was already converted to an invoice." });
+            }
+            return invoiceId;
+          });
         });
-        const invoiceId = (result as any).insertId;
-        await db.update(contracts).set({ linkedInvoiceId: invoiceId }).where(and(
-          eq(contracts.id, input.id),
-          eq(contracts.userId, ctx.user.id),
-        ));
         return { invoiceId };
       }),
   }),
@@ -5664,7 +5714,7 @@ Only include actions when you have actually generated a complete draft. For gene
         jobId: z.number().int().positive().optional(),
         projectName: z.string().trim().max(255).optional(),
         description: z.string().trim().max(1000).optional(),
-        hourlyRate: z.string().optional(),
+        hourlyRate: hourlyRateInput,
         billable: z.boolean().default(true),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -5720,9 +5770,9 @@ Only include actions when you have actually generated a complete draft. For gene
         description: z.string().trim().max(1000).optional(),
         projectName: z.string().trim().max(255).optional(),
         clientName: z.string().trim().max(255).optional(),
-        hourlyRate: z.string().optional(),
+        hourlyRate: hourlyRateInput,
         billable: z.boolean().optional(),
-        durationMinutes: z.number().min(0).optional(),
+        durationMinutes: z.number().int().min(0).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
@@ -5733,6 +5783,7 @@ Only include actions when you have actually generated a complete draft. For gene
           throw new TRPCError({ code: "BAD_REQUEST", message: "Stop a running timer before editing its duration." });
         }
         const { id, ...fields } = input;
+        if (!Object.keys(fields).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
         await db.update(timeEntries).set(fields as any)
           .where(and(eq(timeEntries.id, id), eq(timeEntries.userId, ctx.user.id)));
         return { ok: true };
@@ -5764,9 +5815,10 @@ Only include actions when you have actually generated a complete draft. For gene
       const billableRows = rows.filter(r => r.billable && r.hourlyRate);
       const totalBillable = billableRows.reduce((s, r) => {
         const hrs = (r.durationMinutes ?? 0) / 60;
-        return s + hrs * parseFloat(r.hourlyRate ?? '0');
+        const rate = parseFloat(r.hourlyRate ?? '0');
+        return Number.isFinite(rate) && rate > 0 ? s + hrs * rate : s;
       }, 0);
-      const rates = billableRows.map(r => parseFloat(r.hourlyRate ?? '0')).filter(r => r > 0);
+      const rates = billableRows.map(r => parseFloat(r.hourlyRate ?? '0')).filter(r => Number.isFinite(r) && r > 0);
       const avgRate = rates.length > 0 ? rates.reduce((a, b) => a + b, 0) / rates.length : null;
       const todayStr = new Date().toISOString().split('T')[0];
       const todayCount = rows.filter(r => r.startedAt.toISOString().split('T')[0] === todayStr).length;
@@ -5778,10 +5830,10 @@ Only include actions when you have actually generated a complete draft. For gene
         clientName: z.string().trim().max(255).optional(),
         jobId: z.number().int().positive().optional(),
         description: z.string().trim().max(1000).optional(),
-        durationMinutes: z.number().min(1),
-        hourlyRate: z.string().optional(),
+        durationMinutes: z.number().int().min(1),
+        hourlyRate: hourlyRateInput,
         billable: z.boolean().default(true),
-        date: z.string().optional(),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDateOnly, "Choose a real date in YYYY-MM-DD format.").optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
@@ -5835,19 +5887,10 @@ Only include actions when you have actually generated a complete draft. For gene
         // 2. Compute amount
         const hours = (entry.durationMinutes ?? 0) / 60;
         const rate = entry.hourlyRate ? parseFloat(String(entry.hourlyRate)) : 0;
-        if (rate <= 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'No hourly rate set on this entry. Edit the entry to add a rate first.' });
+        if (!Number.isFinite(rate) || rate <= 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'No hourly rate set on this entry. Edit the entry to add a rate first.' });
         const amount = parseFloat((hours * rate).toFixed(2));
 
-        // 3. Generate invoice number (INV-XXXX)
-        const existing = await db.select({ invoiceNumber: invoices.invoiceNumber })
-          .from(invoices).where(eq(invoices.userId, ctx.user.id));
-        const maxNum = existing.reduce((max, r) => {
-          const n = parseInt(r.invoiceNumber.replace(/\D/g, ''), 10);
-          return isNaN(n) ? max : Math.max(max, n);
-        }, 0);
-        const invoiceNumber = `INV-${String(maxNum + 1).padStart(4, '0')}`;
-
-        // 4. Build line items JSON
+        // 3. Build line items JSON
         const lineItems = JSON.stringify([{
           description: entry.description
             ? `${entry.description} (${hours.toFixed(2)}h @ $${rate}/hr)`
@@ -5856,32 +5899,46 @@ Only include actions when you have actually generated a complete draft. For gene
           unitPrice: amount,
         }]);
 
-        // 5. Due date — default 30 days from now
+        // 4. Due date — default 30 days from now (UTC)
+        if (input.dueDate && !isValidDateOnly(input.dueDate)) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Due date must be a real date in YYYY-MM-DD format.' });
+        }
         const dueDateStr = input.dueDate ?? (() => {
           const d = new Date();
-          d.setDate(d.getDate() + 30);
+          d.setUTCDate(d.getUTCDate() + 30);
           return d.toISOString().split('T')[0];
         })();
 
-        // 6. Create the invoice
-        const [result] = await db.insert(invoices).values({
-          userId: ctx.user.id,
-          clientId: entry.clientId ?? undefined,
-          invoiceNumber,
-          clientName: entry.clientName ?? 'Unknown Client',
-          service: entry.description ?? entry.projectName ?? 'Time Tracking',
-          amount: String(amount),
-          status: 'draft',
-          dueDate: dueDateStr,
-          notes: input.notes ?? `Generated from time entry on ${entry.startedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`,
-          lineItems,
+        // 5. Claim the entry and create the invoice together. Only one request
+        // can move an uninvoiced entry to invoiced, so a retry or race cannot
+        // create two invoices for the same time.
+        const { invoiceNumber, result: invoiceId } = await withInvoiceNumberRetry(async (invoiceNumber) => {
+          return db.transaction(async (tx) => {
+            const claim = await tx.update(timeEntries).set({ invoiced: true })
+              .where(and(
+                eq(timeEntries.id, input.id),
+                eq(timeEntries.userId, ctx.user.id),
+                eq(timeEntries.invoiced, false),
+                isNotNull(timeEntries.endedAt),
+              ));
+            if (!claim[0]?.affectedRows) {
+              throw new TRPCError({ code: 'CONFLICT', message: 'This entry has already been invoiced.' });
+            }
+            const [result] = await tx.insert(invoices).values({
+              userId: ctx.user.id,
+              clientId: entry.clientId ?? undefined,
+              invoiceNumber,
+              clientName: entry.clientName ?? 'Unknown Client',
+              service: entry.description ?? entry.projectName ?? 'Time Tracking',
+              amount: String(amount),
+              status: 'draft',
+              dueDate: dueDateStr,
+              notes: input.notes ?? `Generated from time entry on ${entry.startedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`,
+              lineItems,
+            });
+            return Number((result as any).insertId);
+          });
         });
-        const invoiceId = (result as any).insertId;
-
-                // 7. Mark the time entry as invoiced (ownership already verified above)
-        await db.update(timeEntries)
-          .set({ invoiced: true })
-          .where(and(eq(timeEntries.id, input.id), eq(timeEntries.userId, ctx.user.id)));
         return { invoiceId, invoiceNumber, amount };
       }),
 
@@ -5918,7 +5975,7 @@ Only include actions when you have actually generated a complete draft. For gene
         for (const entry of entries) {
           const hours = (entry.durationMinutes ?? 0) / 60;
           const rate = entry.hourlyRate ? parseFloat(String(entry.hourlyRate)) : 0;
-          if (rate <= 0) throw new TRPCError({ code: 'BAD_REQUEST', message: `No hourly rate on entry "${entry.description ?? entry.projectName}". Edit it to add a rate first.` });
+          if (!Number.isFinite(rate) || rate <= 0) throw new TRPCError({ code: 'BAD_REQUEST', message: `No hourly rate on entry "${entry.description ?? entry.projectName}". Edit it to add a rate first.` });
           const amount = parseFloat((hours * rate).toFixed(2));
           totalAmount += amount;
           lineItemsArr.push({
@@ -5930,37 +5987,44 @@ Only include actions when you have actually generated a complete draft. For gene
           });
         }
         totalAmount = parseFloat(totalAmount.toFixed(2));
-        // 3. Generate invoice number
-        const existingInvs = await db.select({ invoiceNumber: invoices.invoiceNumber })
-          .from(invoices).where(eq(invoices.userId, ctx.user.id));
-        const maxNum = existingInvs.reduce((max, r) => {
-          const n = parseInt(r.invoiceNumber.replace(/\D/g, ''), 10);
-          return isNaN(n) ? max : Math.max(max, n);
-        }, 0);
-        const invoiceNumber = `INV-${String(maxNum + 1).padStart(4, '0')}`;
+        // 3. Due date — default 30 days from now (UTC)
+        if (input.dueDate && !isValidDateOnly(input.dueDate)) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Due date must be a real date in YYYY-MM-DD format.' });
+        }
         const firstEntry = entries[0];
         const dueDateStr = input.dueDate ?? (() => {
-          const d = new Date(); d.setDate(d.getDate() + 30);
+          const d = new Date(); d.setUTCDate(d.getUTCDate() + 30);
           return d.toISOString().split('T')[0];
         })();
-        // 4. Create invoice
-        const [result] = await db.insert(invoices).values({
-          userId: ctx.user.id,
-          clientId: firstEntry.clientId ?? undefined,
-          invoiceNumber,
-          clientName: firstEntry.clientName ?? 'Unknown Client',
-          service: `Time Tracking — ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`,
-          amount: String(totalAmount),
-          status: 'draft',
-          dueDate: dueDateStr,
-          notes: input.notes ?? `Consolidated invoice for ${entries.length} time entr${entries.length === 1 ? 'y' : 'ies'}.`,
-          lineItems: JSON.stringify(lineItemsArr),
+        // 4. Claim all entries and create the invoice together so a race or
+        // retry cannot bill the same time entries twice.
+        const { invoiceNumber, result: invoiceId } = await withInvoiceNumberRetry(async (invoiceNumber) => {
+          return db.transaction(async (tx) => {
+            const claim = await tx.update(timeEntries).set({ invoiced: true })
+              .where(and(
+                inArray(timeEntries.id, input.ids),
+                eq(timeEntries.userId, ctx.user.id),
+                eq(timeEntries.invoiced, false),
+                isNotNull(timeEntries.endedAt),
+              ));
+            if (!claim[0]?.affectedRows || claim[0].affectedRows !== entries.length) {
+              throw new TRPCError({ code: 'CONFLICT', message: 'One or more time entries were already invoiced.' });
+            }
+            const [result] = await tx.insert(invoices).values({
+              userId: ctx.user.id,
+              clientId: firstEntry.clientId ?? undefined,
+              invoiceNumber,
+              clientName: firstEntry.clientName ?? 'Unknown Client',
+              service: `Time Tracking — ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`,
+              amount: String(totalAmount),
+              status: 'draft',
+              dueDate: dueDateStr,
+              notes: input.notes ?? `Consolidated invoice for ${entries.length} time entr${entries.length === 1 ? 'y' : 'ies'}.`,
+              lineItems: JSON.stringify(lineItemsArr),
+            });
+            return Number((result as any).insertId);
+          });
         });
-        const invoiceId = (result as any).insertId;
-        // 5. Mark all entries as invoiced (ownership already verified above)
-        await db.update(timeEntries)
-          .set({ invoiced: true })
-          .where(and(inArray(timeEntries.id, input.ids), eq(timeEntries.userId, ctx.user.id)));
         return { invoiceId, invoiceNumber, amount: totalAmount, entryCount: entries.length };
       }),
   }),
@@ -6848,6 +6912,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const { id, ...rest } = input;
+        if (!Object.keys(rest).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
         await db.update(followUpRules).set(rest).where(and(eq(followUpRules.id, id), eq(followUpRules.userId, ctx.user.id)));
         return { ok: true };
       }),
@@ -7032,15 +7097,25 @@ Only include actions when you have actually generated a complete draft. For gene
           const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
           if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found for this purchase order." });
         }
+        const itemIds = Array.from(new Set(input.items.map(line => line.inventoryItemId).filter((id): id is number => typeof id === "number")));
+        if (itemIds.length > 0) {
+          const ownedItems = await db.select({ id: inventoryItems.id }).from(inventoryItems)
+            .where(and(eq(inventoryItems.userId, ctx.user.id), inArray(inventoryItems.id, itemIds)));
+          if (ownedItems.length !== itemIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Inventory item not found." });
+        }
         const existing = await db.select({ id: purchaseOrders.id }).from(purchaseOrders).where(eq(purchaseOrders.userId, ctx.user.id));
         const poNumber = `PO-${String(existing.length + 1).padStart(4, "0")}`;
-        const total = input.items.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
+        const total = Math.round(input.items.reduce((sum, line) => sum + line.quantity * line.unitCost, 0) * 100) / 100;
         const values = { userId: ctx.user.id, supplierName: input.supplierName, locationId: input.locationId, jobId: input.jobId ?? null, expectedDate: input.expectedDate || null, notes: input.notes || null, totalAmount: String(total) };
         let order: { insertId: number | bigint } | null = null;
         let assignedNumber = poNumber;
         for (let attempt = 0; attempt < 3 && !order; attempt++) {
           try {
-            [order] = await db.insert(purchaseOrders).values({ ...values, poNumber: assignedNumber });
+            [order] = await db.transaction(async (tx) => {
+              const [created] = await tx.insert(purchaseOrders).values({ ...values, poNumber: assignedNumber });
+              await tx.insert(purchaseOrderItems).values(input.items.map(line => ({ userId: ctx.user.id, purchaseOrderId: Number(created.insertId), inventoryItemId: line.inventoryItemId ?? null, description: line.description, quantity: String(line.quantity), unitCost: String(line.unitCost) })));
+              return [created];
+            });
           } catch (error) {
             // Two drafts created at once can race on the sequential number — step forward and retry.
             if (!(error instanceof Error) || !/Duplicate entry/.test(error.message)) throw error;
@@ -7048,7 +7123,6 @@ Only include actions when you have actually generated a complete draft. For gene
           }
         }
         if (!order) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not assign a purchase order number. Try again." });
-        await db.insert(purchaseOrderItems).values(input.items.map(line => ({ userId: ctx.user.id, purchaseOrderId: Number(order.insertId), inventoryItemId: line.inventoryItemId ?? null, description: line.description, quantity: String(line.quantity), unitCost: String(line.unitCost) })));
         return { id: Number(order.insertId), poNumber: assignedNumber };
       }),
 
@@ -7068,7 +7142,11 @@ Only include actions when you have actually generated a complete draft. For gene
         if (input.supplierName !== undefined) updates.supplierName = input.supplierName;
         if (input.expectedDate !== undefined) updates.expectedDate = input.expectedDate || null;
         if (input.notes !== undefined) updates.notes = input.notes || null;
-        if (Object.keys(updates).length > 0) await db.update(purchaseOrders).set(updates).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        if (Object.keys(updates).length > 0) {
+          const result = await db.update(purchaseOrders).set(updates)
+            .where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id), eq(purchaseOrders.status, "draft")));
+          if (!result[0]?.affectedRows) throw new TRPCError({ code: "BAD_REQUEST", message: "Only draft purchase orders can be edited." });
+        }
         return { success: true };
       }),
 
@@ -7079,7 +7157,9 @@ Only include actions when you have actually generated a complete draft. For gene
         const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
         if (!order) throw new TRPCError({ code: "NOT_FOUND" });
         if (order.status !== "draft") throw new TRPCError({ code: "BAD_REQUEST", message: "Only draft purchase orders can be submitted." });
-        await db.update(purchaseOrders).set({ status: "ordered" }).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        const result = await db.update(purchaseOrders).set({ status: "ordered" })
+          .where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id), eq(purchaseOrders.status, "draft")));
+        if (!result[0]?.affectedRows) throw new TRPCError({ code: "BAD_REQUEST", message: "Only draft purchase orders can be submitted." });
         return { success: true };
       }),
 
@@ -7090,20 +7170,29 @@ Only include actions when you have actually generated a complete draft. For gene
         const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
         if (!order) throw new TRPCError({ code: "NOT_FOUND" });
         if (order.status !== "ordered") throw new TRPCError({ code: "BAD_REQUEST", message: "Only ordered purchase orders can be received." });
-        const lines = await db.select().from(purchaseOrderItems).where(and(eq(purchaseOrderItems.purchaseOrderId, input.id), eq(purchaseOrderItems.userId, ctx.user.id)));
-        for (const line of lines) {
-          if (!line.inventoryItemId) continue; // freeform lines carry no stock
-          await db.insert(inventoryMovements).values({ userId: ctx.user.id, itemId: line.inventoryItemId, locationId: order.locationId, purchaseOrderId: order.id, type: "receive", quantity: String(line.quantity), note: `Received on ${order.poNumber}` });
-          await db.update(purchaseOrderItems).set({ receivedQuantity: line.quantity }).where(and(eq(purchaseOrderItems.id, line.id), eq(purchaseOrderItems.userId, ctx.user.id)));
-          if (Number(line.unitCost) > 0) {
-            await db.update(inventoryItems).set({ unitCost: line.unitCost }).where(and(eq(inventoryItems.id, line.inventoryItemId), eq(inventoryItems.userId, ctx.user.id)));
+        // Claim the status and book every line in one transaction. A second
+        // click or request cannot receive the same stock twice.
+        await db.transaction(async (tx) => {
+          const claim = await tx.update(purchaseOrders).set({ status: "received" }).where(and(
+            eq(purchaseOrders.id, input.id),
+            eq(purchaseOrders.userId, ctx.user.id),
+            eq(purchaseOrders.status, "ordered"),
+          ));
+          if (!claim[0]?.affectedRows) throw new TRPCError({ code: "BAD_REQUEST", message: "Only ordered purchase orders can be received." });
+          const lines = await tx.select().from(purchaseOrderItems).where(and(eq(purchaseOrderItems.purchaseOrderId, input.id), eq(purchaseOrderItems.userId, ctx.user.id)));
+          for (const line of lines) {
+            if (!line.inventoryItemId) continue; // freeform lines carry no stock
+            await tx.insert(inventoryMovements).values({ userId: ctx.user.id, itemId: line.inventoryItemId, locationId: order.locationId, purchaseOrderId: order.id, type: "receive", quantity: String(line.quantity), note: `Received on ${order.poNumber}` });
+            await tx.update(purchaseOrderItems).set({ receivedQuantity: line.quantity }).where(and(eq(purchaseOrderItems.id, line.id), eq(purchaseOrderItems.userId, ctx.user.id)));
+            if (Number(line.unitCost) > 0) {
+              await tx.update(inventoryItems).set({ unitCost: line.unitCost }).where(and(eq(inventoryItems.id, line.inventoryItemId), eq(inventoryItems.userId, ctx.user.id)));
+            }
           }
-        }
-        await db.update(purchaseOrders).set({ status: "received" }).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
-        if (order.jobId) {
-          // The received total now lands in this job's materials cost line.
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: order.jobId, actor: "owner", eventType: "material_received", message: `Purchase order ${order.poNumber} received ($${Number(order.totalAmount).toFixed(2)}) from ${order.supplierName}.` });
-        }
+          if (order.jobId) {
+            // The received total now lands in this job's materials cost line.
+            await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: order.jobId, actor: "owner", eventType: "material_received", message: `Purchase order ${order.poNumber} received ($${Number(order.totalAmount).toFixed(2)}) from ${order.supplierName}.` });
+          }
+        });
         return { success: true };
       }),
 
@@ -7114,7 +7203,12 @@ Only include actions when you have actually generated a complete draft. For gene
         const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
         if (!order) throw new TRPCError({ code: "NOT_FOUND" });
         if (order.status === "received" || order.status === "cancelled") throw new TRPCError({ code: "BAD_REQUEST", message: "Received or cancelled purchase orders cannot change." });
-        await db.update(purchaseOrders).set({ status: "cancelled" }).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id)));
+        const result = await db.update(purchaseOrders).set({ status: "cancelled" }).where(and(
+          eq(purchaseOrders.id, input.id),
+          eq(purchaseOrders.userId, ctx.user.id),
+          inArray(purchaseOrders.status, ["draft", "ordered"]),
+        ));
+        if (!result[0]?.affectedRows) throw new TRPCError({ code: "BAD_REQUEST", message: "Received or cancelled purchase orders cannot change." });
         return { success: true };
       }),
   }),
@@ -7177,7 +7271,10 @@ Only include actions when you have actually generated a complete draft. For gene
         const [report] = await db.select().from(customReports).where(and(eq(customReports.id, input.id), eq(customReports.userId, ctx.user.id))).limit(1);
         if (!report) throw new TRPCError({ code: "NOT_FOUND", message: "Report not found." });
         let filters: Record<string, unknown> = {};
-        try { filters = JSON.parse(report.filters); } catch { filters = {}; }
+        try {
+          const parsed = JSON.parse(report.filters);
+          filters = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+        } catch { filters = {}; }
         const result = await runReportConfig(db, ctx.user.id, { dataset: report.dataset, metric: report.metric, groupBy: report.groupBy, filters: filters as ReportConfig["filters"] });
         return { id: report.id, name: report.name, dataset: report.dataset, metric: report.metric, groupBy: report.groupBy, filters, ...result };
       }),
@@ -7223,7 +7320,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .input(z.object({
         id: z.number().int().positive(),
         name: z.string().trim().min(1).max(255).optional(),
-        description: z.string().trim().max(1024).nullable(),
+        description: z.string().trim().max(1024).nullable().optional(),
         category: z.string().trim().min(1).max(64).optional(),
         unit: z.enum(["job", "hour", "day", "sq_ft", "linear_ft", "each", "month", "visit"]).optional(),
         unitPrice: z.number().min(0).max(10_000_000).optional(),
@@ -7353,9 +7450,12 @@ Only include actions when you have actually generated a complete draft. For gene
           .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
         if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
         if (input.jobId) {
-          const [job] = await db.select({ id: jobs.id }).from(jobs)
+          const [job] = await db.select({ id: jobs.id, clientId: jobs.clientId }).from(jobs)
             .where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
           if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found." });
+          if (job.clientId && job.clientId !== input.clientId) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Selected job does not belong to this client." });
+          }
         }
         const result = await sendReviewRequest({
           db, userId: ctx.user.id,
@@ -7404,9 +7504,12 @@ Only include actions when you have actually generated a complete draft. For gene
           if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
         }
         if (input.invoiceId) {
-          const [invoice] = await db.select({ id: invoices.id }).from(invoices)
+          const [invoice] = await db.select({ id: invoices.id, clientId: invoices.clientId }).from(invoices)
             .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
           if (!invoice) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+          if (input.clientId && invoice.clientId && invoice.clientId !== input.clientId) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Selected invoice does not belong to this client." });
+          }
         }
         const crypto = await import("crypto");
         const token = crypto.randomBytes(24).toString("hex");
@@ -8086,6 +8189,7 @@ Only include actions when you have actually generated a complete draft. For gene
         if (rest.durationMinutes !== undefined) updates.durationMinutes = rest.durationMinutes;
         if (rest.category !== undefined) updates.category = rest.category;
         if (rest.active !== undefined) updates.active = rest.active;
+        if (!Object.keys(updates).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
         await db.update(services).set(updates).where(and(eq(services.id, id), eq(services.userId, ctx.user.id)));
         return { success: true };
       }),
@@ -8129,7 +8233,7 @@ Only include actions when you have actually generated a complete draft. For gene
         category: safeString(64),
         description: safeString(512),
         vendor: safeOptionalString(255),
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDateOnly, "Choose a real date in YYYY-MM-DD format."),
         receiptUrl: z.string().url().optional(),
         taxDeductible: z.boolean().default(true),
         jobId: z.number().int().positive().optional(),
@@ -8163,7 +8267,7 @@ Only include actions when you have actually generated a complete draft. For gene
         category: safeOptionalString(64),
         description: safeOptionalString(512),
         vendor: safeOptionalString(255),
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDateOnly, "Choose a real date in YYYY-MM-DD format.").optional(),
         receiptUrl: z.string().url().optional(),
         taxDeductible: z.boolean().optional(),
         jobId: z.number().int().positive().nullable().optional(),
@@ -8339,7 +8443,7 @@ Only include actions when you have actually generated a complete draft. For gene
         packageOptions: z.array(proposalPackageSchema).min(2).max(3).optional(),
         taxRate: z.number().min(0).max(100).default(0),
         currency: z.string().length(3).default("USD"),
-        validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidProposalDate, "Choose a real date in YYYY-MM-DD format.").optional(),
         notes: z.string().max(2000).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
@@ -8353,8 +8457,8 @@ Only include actions when you have actually generated a complete draft. For gene
         const token = crypto.randomBytes(32).toString("hex");
         const lineItems = normalizeProposalLineItems(input.lineItems);
         const packageOptions = input.packageOptions?.map(option => ({ ...option, lineItems: normalizeProposalLineItems(option.lineItems) })) as ProposalPackage[] | undefined;
-        const subtotal = packageOptions ? 0 : lineItems.reduce((s, li) => s + li.total, 0);
-        const total = subtotal * (1 + (input.taxRate / 100));
+        const subtotal = packageOptions ? 0 : Math.round(lineItems.reduce((s, li) => s + li.total, 0) * 100) / 100;
+        const total = Math.round(subtotal * (1 + (input.taxRate / 100)) * 100) / 100;
         const [row] = await db.insert(proposals).values({
           userId: ctx.user.id,
           clientId: input.clientId,
@@ -8416,7 +8520,7 @@ Only include actions when you have actually generated a complete draft. For gene
         packageOptions: z.array(proposalPackageSchema).max(3).optional(),
         taxRate: z.number().min(0).max(100).optional(),
         currency: z.string().length(3).optional(),
-        validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+        validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidProposalDate, "Choose a real date in YYYY-MM-DD format.").nullable().optional(),
         notes: z.string().max(2000).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
@@ -8429,14 +8533,18 @@ Only include actions when you have actually generated a complete draft. For gene
         if (lineItems !== undefined) {
           const normalizedLineItems = normalizeProposalLineItems(lineItems);
           updates.lineItems = JSON.stringify(normalizedLineItems);
-          const subtotal = normalizedLineItems.reduce((s, li) => s + li.total, 0);
-          const rate = taxRate ?? 0;
+          const subtotal = Math.round(normalizedLineItems.reduce((s, li) => s + li.total, 0) * 100) / 100;
+          const existingRate = Number(existing.taxRate ?? 0);
+          const rate = taxRate ?? (Number.isFinite(existingRate) ? existingRate : 0);
           updates.subtotal = String(subtotal);
           updates.taxRate = String(rate);
           updates.total = String(subtotal * (1 + rate / 100));
         } else if (taxRate !== undefined) {
           updates.taxRate = String(taxRate);
           updates.total = String(Number(existing.subtotal) * (1 + taxRate / 100));
+        }
+        if (typeof updates.total === "string") {
+          updates.total = String(Math.round(Number(updates.total) * 100) / 100);
         }
         if (packageOptions !== undefined) {
           const normalizedPackages = packageOptions.length ? packageOptions.map(option => ({ ...option, lineItems: normalizeProposalLineItems(option.lineItems) })) : null;
@@ -8757,6 +8865,7 @@ Only include actions when you have actually generated a complete draft. For gene
         const updates: Record<string, unknown> = { ...rest };
         if (conditions !== undefined) updates.conditions = JSON.stringify(conditions);
         if (actions !== undefined) updates.actions = JSON.stringify(actions);
+        if (!Object.keys(updates).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
         await db.update(automations).set(updates).where(and(eq(automations.id, id), eq(automations.userId, ctx.user.id)));
         return { success: true };
       }),
@@ -10807,6 +10916,8 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           .where(and(eq(serviceVisits.id, input.id), eq(serviceVisits.userId, ctx.user.id))).limit(1);
         if (!visit) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
         await db.update(serviceVisits).set({ status: "cancelled", updatedAt: new Date() }).where(and(eq(serviceVisits.id, input.id), eq(serviceVisits.userId, ctx.user.id)));
+        await db.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
+          .where(and(eq(serviceVisitTrackLinks.visitId, input.id), eq(serviceVisitTrackLinks.userId, ctx.user.id), eq(serviceVisitTrackLinks.active, true)));
         if (visit.status !== "cancelled") await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: visit.jobId, actor: "owner", eventType: "service_visit_cancelled", message: "Cancelled a service visit." });
         return { success: true };
       }),

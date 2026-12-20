@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { getDb } from "./db";
 import { bookings, users, clientPortalTokens, calendarFeedTokens } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
+import { parseBookingStartUtc } from "../shared/publicBookingRules";
 import { verifySessionToken } from "./auth";
 import { COOKIE_NAME } from "@shared/const";
 
@@ -72,8 +73,8 @@ icalRouter.get("/calendar/feed/:credentialIcs", asyncRoute(async (req: Request, 
 
     for (const booking of userBookings) {
       if (booking.status === "cancelled" || booking.status === "no_show") continue;
-      const startDate = new Date(`${booking.date}T${booking.time || "09:00"}:00Z`);
-      if (Number.isNaN(startDate.getTime())) continue;
+      const startDate = parseBookingStartUtc(booking.date, booking.time);
+      if (!startDate) continue;
       const endDate = new Date(startDate.getTime() + (booking.duration || 60) * 60_000);
       lines.push("BEGIN:VEVENT");
       lines.push(`UID:${generateUID(booking.id, feed.userId)}`);
@@ -169,8 +170,9 @@ icalRouter.get("/calendar/:userIdIcs", asyncRoute(async (req: Request, res: Resp
       // Parse date + time into a Date object
       let startDate: Date;
       try {
-        startDate = new Date(`${b.date}T${b.time || "09:00"}:00Z`);
-        if (isNaN(startDate.getTime())) throw new Error("invalid");
+        const parsedStart = parseBookingStartUtc(b.date, b.time);
+        if (!parsedStart) throw new Error("invalid");
+        startDate = parsedStart;
       } catch {
         continue; // skip malformed dates
       }
@@ -183,10 +185,10 @@ icalRouter.get("/calendar/:userIdIcs", asyncRoute(async (req: Request, res: Resp
         : b.service || "Appointment";
       const description = portalClientId === null
         ? [
-            b.clientName ? `Client: ${escapeIcalText(b.clientName)}` : "",
-            b.clientEmail ? `Email: ${escapeIcalText(b.clientEmail)}` : "",
-            b.notes ? `Notes: ${escapeIcalText(b.notes)}` : "",
-          ].filter(Boolean).join("\\n")
+            b.clientName ? `Client: ${b.clientName}` : "",
+            b.clientEmail ? `Email: ${b.clientEmail}` : "",
+            b.notes ? `Notes: ${b.notes}` : "",
+          ].filter(Boolean).join("\n")
         : "";
 
       lines.push("BEGIN:VEVENT");

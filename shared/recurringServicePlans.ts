@@ -10,15 +10,21 @@ export type RecurringServicePlanInput = {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+function isRealIsoDate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export function isValidRecurringServicePlanInput(input: RecurringServicePlanInput): boolean {
-  if (!ISO_DATE.test(input.startDate)) return false;
-  if (input.endDate && (!ISO_DATE.test(input.endDate) || input.endDate < input.startDate)) return false;
-  if (input.frequency === "weekly") return typeof input.weekday === "number" && input.weekday >= 0 && input.weekday <= 6;
-  return typeof input.dayOfMonth === "number" && input.dayOfMonth >= 1 && input.dayOfMonth <= 28;
+  if (!isRealIsoDate(input.startDate)) return false;
+  if (input.endDate && (!isRealIsoDate(input.endDate) || input.endDate < input.startDate)) return false;
+  if (input.frequency === "weekly") return Number.isInteger(input.weekday) && input.weekday! >= 0 && input.weekday! <= 6;
+  return Number.isInteger(input.dayOfMonth) && input.dayOfMonth! >= 1 && input.dayOfMonth! <= 28;
 }
 
 export function nextRecurringServiceDate(input: RecurringServicePlanInput, afterDate: string): string | null {
-  if (!isValidRecurringServicePlanInput(input)) return null;
+  if (!isValidRecurringServicePlanInput(input) || !isRealIsoDate(afterDate)) return null;
   const cursor = new Date(`${afterDate}T00:00:00.000Z`);
   if (Number.isNaN(cursor.getTime())) return null;
   const start = new Date(`${input.startDate}T00:00:00.000Z`);
