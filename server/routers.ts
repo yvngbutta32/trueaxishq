@@ -1845,7 +1845,7 @@ export const appRouter = router({
           avatarInitials: initials,
           defaultRate: input.defaultRate || null,
         });
-        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.client.created", { clientId: Number((result as any).insertId), name: input.name, email: input.email ?? null });
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.client.created", { clientId: Number((result as any).insertId), name: input.name, email: input.email || null });
         return { id: Number((result as any).insertId), success: true };
       }),
 
@@ -6184,7 +6184,7 @@ Only include actions when you have actually generated a complete draft. For gene
           .limit(1);
         if (!ownerCheck) throw new TRPCError({ code: "FORBIDDEN", message: "Client not found." });
         const expectedPrefix = `documents/${ctx.user.id}/`;
-        if (!input.fileKey.startsWith(expectedPrefix) || input.fileKey.includes("..")) {
+        if (!input.fileKey.startsWith(expectedPrefix) || input.fileKey.includes("..") || !input.fileUrl.includes(expectedPrefix)) {
           throw new TRPCError({ code: "FORBIDDEN", message: "Document upload could not be verified." });
         }
         const [result] = await db.insert(clientDocuments).values({
@@ -8517,7 +8517,7 @@ Only include actions when you have actually generated a complete draft. For gene
             eq(proposals.status, row.status),
           ));
         }
-        const { declineReason: _declineReason, ...publicProposal } = row;
+        const { declineReason: _declineReason, userId: _userId, clientId: _clientId, linkedInvoiceId: _linkedInvoiceId, ...publicProposal } = row;
 
         // Journey continuation for a signed proposal the client revisits: surface
         // the linked invoice's pay link and the owner's self-booking page so the
