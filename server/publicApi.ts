@@ -296,12 +296,6 @@ publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, r
   if (!amountInput.ok) { res.status(400).json({ error: { code: "invalid_request", message: amountInput.message } }); return; }
   const amountCents = amountInput.amountCents;
   const userId = req.apiKeyUserId!;
-  const [inv] = await db.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.userId, userId))).limit(1);
-  if (!inv) { res.status(404).json({ error: { code: "not_found", message: `No invoice with id ${id}.` } }); return; }
-  if (inv.status === "draft") {
-    res.status(400).json({ error: { code: "invalid_request", message: "Draft invoices cannot receive payments. Send the invoice first." } });
-    return;
-  }
   const receivedAt = parsed.data.receivedAt ? new Date(parsed.data.receivedAt) : new Date();
   try {
     validateReceivedAt(receivedAt);
@@ -310,28 +304,36 @@ publicApiRouter.post("/invoices/:id/payments", asyncRoute(async (req: Request, r
     return;
   }
   let after;
+  let inv: any;
   try {
-    after = await db.transaction(async (tx) => {
+    const txResult = await db.transaction(async (tx) => {
+      const [lockedInv] = await tx.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.userId, userId))).limit(1).for("update");
+      if (!lockedInv) { throw new Error("NOT_FOUND"); }
+      if (lockedInv.status === "draft") { throw new Error("DRAFT"); }
       const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
-        .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, userId)));
-      const before = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, existing);
+        .where(and(eq(invoicePayments.invoiceId, lockedInv.id), eq(invoicePayments.userId, userId)));
+      const before = summarizeInvoiceWithStatus(invoiceAmountToCents(lockedInv.amount), lockedInv.status, existing);
       validatePaymentAmount(before.balanceCents, amountCents);
       await tx.insert(invoicePayments).values({
         userId,
-        invoiceId: inv.id,
+        invoiceId: lockedInv.id,
         amountCents,
         method: parsed.data.method,
         note: parsed.data.note || null,
         receivedAt,
       });
-      const summaryAfter = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, [...existing, { amountCents }]);
+      const summaryAfter = summarizeInvoiceWithStatus(invoiceAmountToCents(lockedInv.amount), lockedInv.status, [...existing, { amountCents }]);
       if (summaryAfter.balanceCents === 0) {
-        await tx.update(invoices).set({ status: "paid", paidAt: inv.paidAt ?? receivedAt, updatedAt: new Date() })
-          .where(and(eq(invoices.id, inv.id), eq(invoices.userId, userId)));
+        await tx.update(invoices).set({ status: "paid", paidAt: lockedInv.paidAt ?? receivedAt, updatedAt: new Date() })
+          .where(and(eq(invoices.id, lockedInv.id), eq(invoices.userId, userId)));
       }
-      return summaryAfter;
+      return { summaryAfter, lockedInv };
     });
+    after = txResult.summaryAfter;
+    inv = txResult.lockedInv;
   } catch (error) {
+    if (error instanceof Error && error.message === "NOT_FOUND") { res.status(404).json({ error: { code: "not_found", message: `No invoice with id ${id}.` } }); return; }
+    if (error instanceof Error && error.message === "DRAFT") { res.status(400).json({ error: { code: "invalid_request", message: "Draft invoices cannot receive payments. Send the invoice first." } }); return; }
     if (error instanceof RangeError) { res.status(400).json({ error: { code: "invalid_request", message: error.message } }); return; }
     throw error;
   }

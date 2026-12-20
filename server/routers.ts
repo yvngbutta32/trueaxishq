@@ -2625,9 +2625,6 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const [inv] = await db.select().from(invoices)
-          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
-        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
         const receivedAt = input.receivedAt ? new Date(input.receivedAt) : new Date();
         try {
           validateReceivedAt(receivedAt);
@@ -2635,7 +2632,10 @@ export const appRouter = router({
           throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof RangeError ? error.message : "Invalid payment date." });
         }
         // The ledger insert and any settlement update commit together, so a failed update cannot leave a ledger row with the invoice still open.
-        const after = await db.transaction(async (tx) => {
+        const afterResult = await db.transaction(async (tx) => {
+          const [inv] = await tx.select().from(invoices)
+            .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1).for("update");
+          if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
           const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
             .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
           const before = summarizeInvoiceWithStatus(invoiceAmountToCents(inv.amount), inv.status, existing);
@@ -2658,8 +2658,9 @@ export const appRouter = router({
               .set({ status: "paid", paidAt: inv.paidAt ?? receivedAt, updatedAt: new Date() })
               .where(and(eq(invoices.id, inv.id), eq(invoices.userId, ctx.user.id)));
           }
-          return summaryAfter;
+          return { summaryAfter, inv };
         });
+        const { summaryAfter: after, inv } = afterResult;
         const settled = after.balanceCents === 0;
         if (settled) {
           await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: after.amountCents / 100 });
@@ -2682,11 +2683,11 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const [inv] = await db.select().from(invoices)
-          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
-        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
         const refundedAt = new Date();
-        const after = await db.transaction(async (tx) => {
+        const result = await db.transaction(async (tx) => {
+          const [inv] = await tx.select().from(invoices)
+            .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1).for("update");
+          if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
           const existing = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
             .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
           const before = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existing);
@@ -2711,8 +2712,9 @@ export const appRouter = router({
               .set({ status: openBalanceStatus(inv.dueDate, refundedAt), paidAt: null, updatedAt: new Date() })
               .where(and(eq(invoices.id, inv.id), eq(invoices.userId, ctx.user.id)));
           }
-          return summaryAfter;
+          return { summaryAfter, inv };
         });
+        const { summaryAfter: after, inv } = result;
         await db.insert(auditLogs).values({
           userId: ctx.user.id, action: "invoice.refund_recorded", entityType: "invoice", entityId: inv.id,
           details: JSON.stringify({ amountCents: input.amountCents, method: input.method, paidCents: after.paidCents, balanceCents: after.balanceCents }),
@@ -5834,26 +5836,30 @@ Only include actions when you have actually generated a complete draft. For gene
           }
           resolvedClientId = job.clientId;
         }
-        // Stop any running timer first
-        const running = await db.select().from(timeEntries)
-          .where(and(eq(timeEntries.userId, ctx.user.id), sql`${timeEntries.endedAt} IS NULL`))
-          .limit(1);
-        if (running.length > 0) {
-          const entry = running[0];
-          const durationMinutes = Math.round((Date.now() - entry.startedAt.getTime()) / 60000);
-          await db.update(timeEntries).set({ endedAt: new Date(), durationMinutes })
-            .where(and(eq(timeEntries.id, entry.id), eq(timeEntries.userId, ctx.user.id)));
-        }
-        const [result] = await db.insert(timeEntries).values({
-          userId: ctx.user.id,
-          clientId: resolvedClientId,
-          clientName: input.clientName ?? null,
-          jobId: input.jobId ?? null,
-          projectName: input.projectName ?? null,
-          description: input.description ?? null,
-          startedAt: new Date(),
-          hourlyRate: input.hourlyRate ?? null,
-          billable: input.billable,
+        // Stop any running timer first. Lock the running row so two concurrent
+        // starts cannot both insert a running timer.
+        const result = await db.transaction(async (tx) => {
+          const running = await tx.select().from(timeEntries)
+            .where(and(eq(timeEntries.userId, ctx.user.id), sql`${timeEntries.endedAt} IS NULL`))
+            .limit(1).for("update");
+          if (running.length > 0) {
+            const entry = running[0];
+            const durationMinutes = Math.round((Date.now() - entry.startedAt.getTime()) / 60000);
+            await tx.update(timeEntries).set({ endedAt: new Date(), durationMinutes })
+              .where(and(eq(timeEntries.id, entry.id), eq(timeEntries.userId, ctx.user.id)));
+          }
+          const [inserted] = await tx.insert(timeEntries).values({
+            userId: ctx.user.id,
+            clientId: resolvedClientId,
+            clientName: input.clientName ?? null,
+            jobId: input.jobId ?? null,
+            projectName: input.projectName ?? null,
+            description: input.description ?? null,
+            startedAt: new Date(),
+            hourlyRate: input.hourlyRate ?? null,
+            billable: input.billable,
+          });
+          return inserted;
         });
         return { id: (result as any).insertId };
       }),
@@ -9679,7 +9685,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const expectedPrefix = `job-photos/${ctx.user.id}/${input.photoType}/`;
-        if (!input.photoKey.startsWith(expectedPrefix)) {
+        if (!input.photoKey.startsWith(expectedPrefix) || !input.photoUrl.includes(input.photoKey)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Photo key does not belong to this workspace." });
         }
         if (input.bookingId) {
@@ -9749,7 +9755,7 @@ Only include actions when you have actually generated a complete draft. For gene
           if (!portalRecord || (portalRecord.expiresAt && portalRecord.expiresAt < new Date())) {
             throw new TRPCError({ code: "FORBIDDEN", message: "Portal link not found or expired." });
           }
-          if (!isOwnerPhotoKeyForType(input.photoKey, portalRecord.userId, "estimate")) {
+          if (!isOwnerPhotoKeyForType(input.photoKey, portalRecord.userId, "estimate") || !input.photoUrl.includes(input.photoKey)) {
             throw new TRPCError({ code: "FORBIDDEN", message: "Photo upload does not belong to this portal." });
           }
           const [result] = await db.insert(jobPhotos).values({

@@ -53,7 +53,7 @@ describe("full-app audit round 5: background, public API, and scoping", () => {
 
   it("rejects payments on draft invoices in the public API", () => {
     const api = source("server/publicApi.ts");
-    expect(api).toContain('if (inv.status === "draft")');
+    expect(api).toContain('if (lockedInv.status === "draft")');
     expect(api).toContain("Draft invoices cannot receive payments.");
   });
 

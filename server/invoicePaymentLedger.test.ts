@@ -110,8 +110,9 @@ function makeLedgerDb(
       : table === stripeAccountsTable ? [{ id: 1 }]
       : [];
     const chain: any = {
-      limit: vi.fn(async () => rows),
-      orderBy: vi.fn(async () => rows),
+      limit: vi.fn(() => chain),
+      orderBy: vi.fn(() => chain),
+      for: vi.fn(() => chain),
       then: (resolveFn: (value: unknown) => unknown) => resolveFn(rows),
     };
     return chain;

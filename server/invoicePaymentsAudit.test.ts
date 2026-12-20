@@ -182,7 +182,8 @@ function makeInvoiceDb(invoice: InvoiceRow, ledger: Array<Record<string, unknown
       const chain: any = {
         where: vi.fn(() => chain),
         orderBy: vi.fn(() => chain),
-        limit: vi.fn(async () => rows),
+        limit: vi.fn(() => chain),
+        for: vi.fn(() => chain),
         then: (resolveFn: (value: unknown) => unknown) => resolveFn(rows),
       };
       return chain;
@@ -407,7 +408,7 @@ describe("invoice accuracy source contracts", () => {
     const pdf = readFileSync(resolve(process.cwd(), "server/invoicePdf.ts"), "utf8");
     expect(router).toContain("receivedAt: inv.status === \"paid\" && existingPayments.length === 0 ? (inv.paidAt ?? now) : now");
     expect(router).toContain("paidAt: inv.paidAt ?? receivedAt");
-    expect(api).toContain("paidAt: inv.paidAt ?? receivedAt");
+    expect(api).toContain("paidAt: lockedInv.paidAt ?? receivedAt");
     expect(router).toContain("lineItems: inv.lineItems,");
     expect(router).toContain("// Ledger rows and the invoice delete together, or neither does.");
     expect(pdf).toContain("const amountCents = invoiceAmountToCents(inv.amount);");
