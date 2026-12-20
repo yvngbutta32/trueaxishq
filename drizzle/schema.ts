@@ -288,6 +288,7 @@ export const invoices = mysqlTable("invoices", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 },
 (t) => [
+  index("invoices_userId_status_idx").on(t.userId, t.status),
   index("invoices_userId_idx").on(t.userId),
   index("invoices_status_idx").on(t.status),
   uniqueIndex("invoices_owner_number_unique_idx").on(t.userId, t.invoiceNumber),

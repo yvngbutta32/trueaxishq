@@ -715,6 +715,13 @@
       "when": 1798300000000,
       "tag": "0102_time_entry_running_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0103_invoices_user_status_index",
+      "breakpoints": true
     }
   ]
 }
