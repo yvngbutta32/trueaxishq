@@ -2706,6 +2706,7 @@ export const appRouter = router({
           return { inv, alreadyPaid, paidAt };
         });
         if (alreadyPaid) return { success: true, alreadyPaid: true };
+        void sendPushToUser(ctx.user.id, "Invoice paid", `Invoice #${inv.invoiceNumber} — $${parseFloat(String(inv.amount)).toFixed(2)} from ${inv.clientName}.`, "/billing").catch(() => {});
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount) });
         // Send invoice paid confirmation email to client
         if (inv.clientEmail) {
@@ -5855,6 +5856,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const { id, expiresAt, proposalAmount, ...rest } = input;
+        const [contract] = await db.select({ clientName: contracts.clientName, title: contracts.title }).from(contracts).where(and(eq(contracts.id, id), eq(contracts.userId, ctx.user.id))).limit(1);
         const updates: Record<string, unknown> = {
           ...rest,
           ...(rest.status === "sent" ? { sentAt: new Date() } : {}),
@@ -5864,6 +5866,7 @@ Only include actions when you have actually generated a complete draft. For gene
         if (expiresAt !== undefined) updates.expiresAt = expiresAt ? new Date(`${expiresAt}T00:00:00.000Z`) : null;
         if (!Object.keys(updates).length) throw new TRPCError({ code: "BAD_REQUEST", message: "No changes provided." });
         await db.update(contracts).set(updates).where(and(eq(contracts.id, id), eq(contracts.userId, ctx.user.id)));
+        if (rest.status === "signed") void sendPushToUser(ctx.user.id, "Contract signed", `${contract?.clientName ?? "A client"} signed “${contract?.title ?? "a contract"}”.`, "/contracts").catch(() => {});
         return { ok: true };
       }),
 
