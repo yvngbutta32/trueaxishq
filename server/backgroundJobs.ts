@@ -14,6 +14,7 @@ import { getDb, resetDbConnection } from "./db";
 import {
   invoices,
   recurringInvoices,
+  recurringServicePlans,
   notifications,
   followUps,
   followUpRules,
@@ -28,6 +29,7 @@ import {
 import { sendSms, normalizePhoneToE164 } from "./_core/sms";
 import { sendMeteredSms } from "./_core/smsMeter";
 import { runScheduledCampaigns } from "./campaignSender";
+import { generateNextServiceVisit } from "./recurringServiceVisitGenerator";
 import { deliverWorkflowWebhookEvent } from "./workflowWebhookDelivery";
 import { sendEmail, invoiceReminderEmail, followUpEmail, monthlyReportEmail, bookingReminderEmail, postSessionCheckInEmail, wasAcceptedByConfiguredSmtp } from "./_core/email";
 import { getRecurringInvoiceDeliveryOutcome } from "./recurringInvoiceDeliveryOutcome";
@@ -799,6 +801,36 @@ async function runReviewRequestSweep() {
   return;
 }
 
+async function runRecurringServiceVisitGeneration() {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const db = await getDb();
+      if (!db) return;
+      const now = new Date();
+      const due = await db.select({ id: recurringServicePlans.id, userId: recurringServicePlans.userId })
+        .from(recurringServicePlans)
+        .where(and(eq(recurringServicePlans.active, true), lte(recurringServicePlans.nextVisitAt, now)));
+      for (const plan of due) {
+        try {
+          await generateNextServiceVisit(db, plan.id, plan.userId);
+        } catch (err) {
+          logger.exception(err, "[Jobs] Failed to generate recurring service visit", { planId: plan.id });
+        }
+      }
+      return;
+    } catch (err: any) {
+      const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
+      logger.error(`[Jobs] runRecurringServiceVisitGeneration error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      if (isTransient && attempt < 2) {
+        resetDbConnection();
+        await new Promise((r) => setTimeout(r, 500));
+      } else {
+        return;
+      }
+    }
+  }
+}
+
 let startTimer: ReturnType<typeof setTimeout> | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -817,6 +849,7 @@ export function startBackgroundJobs() {
       ["google calendar sync", runGoogleCalendarSyncJob],
       ["review requests", runReviewRequestSweep],
       ["scheduled campaigns", runScheduledCampaigns],
+      ["recurring service visits", runRecurringServiceVisitGeneration],
     ];
     for (const [name, job] of jobs) {
       try {
@@ -830,7 +863,7 @@ export function startBackgroundJobs() {
   startTimer = setTimeout(runAll, 10_000);
   // Then every hour
   interval = setInterval(runAll, 60 * 60 * 1000);
-  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 10 jobs)");
+  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 12 jobs)");
 }
 
 /** Stop the scheduler cleanly (called during graceful shutdown). */

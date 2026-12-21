@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const routerSource = readFileSync(resolve(process.cwd(), "server/routers.ts"), "utf8");
+const generatorSource = readFileSync(resolve(process.cwd(), "server/recurringServiceVisitGenerator.ts"), "utf8");
+const combinedSource = routerSource + "\n" + generatorSource;
 const dispatchSource = readFileSync(resolve(process.cwd(), "client/src/pages/DispatchBoard.tsx"), "utf8");
 const portalSource = readFileSync(resolve(process.cwd(), "client/src/pages/ClientPortal.tsx"), "utf8");
 
@@ -26,14 +28,14 @@ describe("recurring service plan workflow contracts", () => {
     expect(routerSource).toContain("setActive: protectedProcedure");
     expect(routerSource).toContain("eq(recurringServicePlans.id, input.id), eq(recurringServicePlans.userId, ctx.user.id)");
     expect(routerSource).toContain("Recurring service plan not found.");
-    expect(routerSource).toContain("eq(recurringServicePlans.active, true)");
+    expect(combinedSource).toContain("eq(recurringServicePlans.active, true)");
   });
 
   it("generates only internal linked service visits and deduplicates the scheduled start", () => {
-    expect(routerSource).toContain("recurringServicePlanId: plan.id");
-    expect(routerSource).toContain("eq(serviceVisits.recurringServicePlanId, plan.id)");
-    expect(routerSource).toContain("clientVisible: false");
-    expect(routerSource).toContain("created: false");
+    expect(generatorSource).toContain("recurringServicePlanId: plan.id");
+    expect(generatorSource).toContain("eq(serviceVisits.recurringServicePlanId, plan.id)");
+    expect(generatorSource).toContain("clientVisible: false");
+    expect(generatorSource).toContain("created: false");
   });
 
   it("stores a validated UTC plan start time and uses it for initial and later generated visits", () => {
@@ -44,17 +46,17 @@ describe("recurring service plan workflow contracts", () => {
   });
 
   it("rechecks a linked asset's owner, client, and active state before generating future work", () => {
-    expect(routerSource).toContain("if (plan.customerAssetId)");
-    expect(routerSource).toContain("eq(customerAssets.id, plan.customerAssetId)");
-    expect(routerSource).toContain("eq(customerAssets.userId, ctx.user.id)");
-    expect(routerSource).toContain("eq(customerAssets.clientId, job.clientId)");
-    expect(routerSource).toContain("Linked asset is inactive or no longer belongs to this job's client.");
+    expect(generatorSource).toContain("if (plan.customerAssetId)");
+    expect(generatorSource).toContain("eq(customerAssets.id, plan.customerAssetId)");
+    expect(generatorSource).toContain("eq(customerAssets.userId, userId)");
+    expect(generatorSource).toContain("eq(customerAssets.clientId, job.clientId)");
+    expect(generatorSource).toContain("Linked asset is inactive or no longer belongs to this job's client.");
   });
 
   it("retains plan history but blocks future generation for a completed or cancelled owned job", () => {
-    expect(routerSource).toContain("status: jobs.status");
-    expect(routerSource).toContain('["completed", "cancelled"].includes(job.status)');
-    expect(routerSource).toContain("This job is completed or cancelled. Resume active work before generating a future visit.");
+    expect(generatorSource).toContain("status: jobs.status");
+    expect(generatorSource).toContain('["completed", "cancelled"].includes(job.status)');
+    expect(generatorSource).toContain("This job is completed or cancelled. Resume active work before generating a future visit.");
     expect(portalSource).not.toContain("Resume active work before generating a future visit.");
   });
 

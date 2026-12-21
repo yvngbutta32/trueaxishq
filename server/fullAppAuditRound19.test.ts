@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const routers = readFileSync(resolve(process.cwd(), "server/routers.ts"), "utf8");
+const generator = readFileSync(resolve(process.cwd(), "server/recurringServiceVisitGenerator.ts"), "utf8");
 
 function section(startMarker: string, endMarker: string, source = routers) {
   const start = source.indexOf(startMarker);
@@ -25,9 +26,9 @@ describe("full-app audit round 19: confirmed fixes", () => {
   });
 
   it("locks the recurring plan row inside generateNextVisit", () => {
-    const gen = section("generateNextVisit: protectedProcedure", "}),\n  }),\n\n  // ── Integration Readiness");
-    expect(gen).toContain("db.transaction(async (tx) => {");
-    expect(gen).toContain('.limit(1).for("update")');
+    expect(generator).toContain("db.transaction(async (tx: any) => {");
+    expect(generator).toContain('.limit(1).for("update")');
+    expect(routers).toContain("generateNextServiceVisit(db, input.id, ctx.user.id)");
   });
 
   it("recomputes the purchase order number on every retry attempt", () => {
