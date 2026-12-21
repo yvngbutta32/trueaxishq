@@ -30,6 +30,7 @@ import {
 import { sendSms, normalizePhoneToE164 } from "./_core/sms";
 import { sendMeteredSms } from "./_core/smsMeter";
 import { runScheduledCampaigns } from "./campaignSender";
+import { processDueStripeEvents } from "./stripeWebhook";
 import { generateNextServiceVisit } from "./recurringServiceVisitGenerator";
 import { deliverWorkflowWebhookEvent, processDueWorkflowWebhookDeliveries } from "./workflowWebhookDelivery";
 import { sendEmail, invoiceReminderEmail, followUpEmail, monthlyReportEmail, bookingReminderEmail, postSessionCheckInEmail, wasAcceptedByConfiguredSmtp } from "./_core/email";
@@ -859,6 +860,24 @@ async function runWorkflowWebhookDeliveryRetry() {
   }
 }
 
+async function runStripeEventRecovery() {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await processDueStripeEvents(25);
+      return;
+    } catch (err: any) {
+      const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
+      logger.error(`[Jobs] runStripeEventRecovery error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      if (isTransient && attempt < 2) {
+        resetDbConnection();
+        await new Promise((r) => setTimeout(r, 500));
+      } else {
+        return;
+      }
+    }
+  }
+}
+
 let startTimer: ReturnType<typeof setTimeout> | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -879,6 +898,7 @@ export function startBackgroundJobs() {
       ["scheduled campaigns", runScheduledCampaigns],
       ["recurring service visits", runRecurringServiceVisitGeneration],
       ["webhook delivery retry", runWorkflowWebhookDeliveryRetry],
+      ["stripe event recovery", runStripeEventRecovery],
     ];
     for (const [name, job] of jobs) {
       try {
