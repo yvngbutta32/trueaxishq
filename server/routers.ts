@@ -997,27 +997,33 @@ const assetScanUrl = (token: string) => {
   const origin = process.env.SITE_ORIGIN || process.env.VITE_SITE_URL || "";
   return `${origin}/asset/${token}`;
 };
-
   // ── Marketing Campaigns (email + SMS) ───────────────────────────────────────
 
+type CampaignAudience = "all_clients" | "unpaid_invoices" | "completed_jobs" | "inactive_90d";
+
+type CampaignRecipientRow = { clientId: number | null; name: string; recipient: string };
+
+/** Select the base client columns used by every audience. */
+function clientSelect(db: Awaited<ReturnType<typeof requireDb>>) {
+  return db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients);
+}
+
 /** Resolve the recipient list for a campaign audience. Returns name + contact. */
-async function resolveCampaignAudience(db: any, userId: number, audience: string): Promise<Array<{ clientId: number | null; name: string; recipient: string }>> {
+async function resolveCampaignAudience(db: Awaited<ReturnType<typeof requireDb>>, userId: number, audience: CampaignAudience): Promise<CampaignRecipientRow[]> {
   const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-  let clientRows: any[] = [];
+  let clientRows: Array<{ id: number; name: string; email: string | null; phone: string | null; updatedAt: Date | null }> = [];
   if (audience === "all_clients") {
-    clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(eq(clients.userId, userId));
-  } else if (audience === "unpaid_invoices") {
-    const unpaid = await db.select({ clientId: invoices.clientId }).from(invoices).where(and(eq(invoices.userId, userId), sql`${invoices.status} IN ('sent','overdue','draft')`));
-    const ids = Array.from(new Set(unpaid.map((r: any) => r.clientId).filter(Boolean))) as number[];
-    if (ids.length) clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(and(eq(clients.userId, userId), inArray(clients.id, ids)));
-  } else if (audience === "completed_jobs") {
-    const done = await db.select({ clientId: jobs.clientId }).from(jobs).where(and(eq(jobs.userId, userId), eq(jobs.status, "completed")));
-    const ids = Array.from(new Set(done.map((r: any) => r.clientId).filter(Boolean))) as number[];
-    if (ids.length) clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(and(eq(clients.userId, userId), inArray(clients.id, ids)));
+    clientRows = await clientSelect(db).where(eq(clients.userId, userId));
   } else if (audience === "inactive_90d") {
-    clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(and(eq(clients.userId, userId), lt(clients.updatedAt, ninetyDaysAgo)));
+    clientRows = await clientSelect(db).where(and(eq(clients.userId, userId), lt(clients.updatedAt, ninetyDaysAgo)));
+  } else {
+    const rows = audience === "unpaid_invoices"
+      ? await db.select({ clientId: invoices.clientId }).from(invoices).where(and(eq(invoices.userId, userId), sql`${invoices.status} IN ('sent','overdue','draft')`))
+      : await db.select({ clientId: jobs.clientId }).from(jobs).where(and(eq(jobs.userId, userId), eq(jobs.status, "completed")));
+    const ids = Array.from(new Set(rows.map((r: { clientId: number | null }) => r.clientId).filter((v): v is number => Boolean(v))));
+    if (ids.length) clientRows = await clientSelect(db).where(and(eq(clients.userId, userId), inArray(clients.id, ids)));
   }
-  const out: Array<{ clientId: number | null; name: string; recipient: string }> = [];
+  const out: CampaignRecipientRow[] = [];
   const seen = new Set<string>();
   for (const c of clientRows) {
     const recipient = c.email || c.phone;
@@ -1027,6 +1033,11 @@ async function resolveCampaignAudience(db: any, userId: number, audience: string
     out.push({ clientId: c.id, name: c.name, recipient });
   }
   return out;
+}
+
+/** Apply {name}/{business} placeholders to a message body. */
+function renderCampaignBody(body: string, name: string, business: string): string {
+  return body.replace(/\{name\}/g, name || "there").replace(/\{business\}/g, business);
 }
 
 const campaignsRouter = router({
@@ -1120,34 +1131,34 @@ const campaignsRouter = router({
         const [campaign] = await db.select().from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
         if (!campaign) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
         if (campaign.status === "sending" || campaign.status === "sent") throw new TRPCError({ code: "BAD_REQUEST", message: "This campaign has already been sent." });
-        const recipients = await resolveCampaignAudience(db, ctx.user.id, campaign.audience as any);
+        const recipients = await resolveCampaignAudience(db, ctx.user.id, campaign.audience as CampaignAudience);
         if (recipients.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "No recipients match this audience." });
         await db.update(campaigns).set({ status: "sending", recipientCount: recipients.length }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, ctx.user.id)));
         const [user] = await db.select({ name: users.name, businessName: users.businessName }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
-        const freelancerName = user?.businessName || user?.name || "Your service provider";
+        const business = user?.businessName || user?.name || "Your service provider";
         let delivered = 0;
         let failed = 0;
+        const rows: Array<{ campaignId: number; userId: number; clientId: number | null; recipient: string; status: "sent" | "failed"; error?: string; sentAt?: Date }> = [];
         for (const r of recipients) {
           try {
             if (campaign.channel === "email") {
-              if (!r.recipient || !r.recipient.includes("@")) { failed++; continue; }
-              await sendEmail({ to: r.recipient, subject: campaign.subject || campaign.name, html: campaign.body.replace(/\{name\}/g, r.name || "there").replace(/\{business\}/g, freelancerName) });
+              if (!r.recipient.includes("@")) throw new Error("No email address");
+              await sendEmail({ to: r.recipient, subject: campaign.subject || campaign.name, html: renderCampaignBody(campaign.body, r.name, business) });
             } else {
-              if (!r.recipient) { failed++; continue; }
-              await sendMeteredSms(db, ctx.user.id, { to: r.recipient, body: campaign.body.replace(/\{name\}/g, r.name || "there") });
+              await sendMeteredSms(db, ctx.user.id, { to: r.recipient, body: renderCampaignBody(campaign.body, r.name, business) });
             }
-            await db.insert(campaignRecipients).values({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId ?? null, recipient: r.recipient, status: "sent", sentAt: new Date() });
+            rows.push({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId, recipient: r.recipient, status: "sent", sentAt: new Date() });
             delivered++;
           } catch (err) {
             failed++;
-            await db.insert(campaignRecipients).values({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId ?? null, recipient: r.recipient, status: "failed", error: err instanceof Error ? err.message.slice(0, 500) : "send failed" });
+            rows.push({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId, recipient: r.recipient, status: "failed", error: (err instanceof Error ? err.message : "send failed").slice(0, 500) });
           }
         }
+        if (rows.length) await db.insert(campaignRecipients).values(rows);
         await db.update(campaigns).set({ status: failed === recipients.length ? "failed" : "sent", sentAt: new Date(), deliveredCount: delivered, failedCount: failed }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, ctx.user.id)));
         return { sent: recipients.length, delivered, failed };
       }),
   });
-
 
 export const appRouter = router({
   campaigns: campaignsRouter,
