@@ -12146,24 +12146,32 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           const [phase] = await db.select({ id: jobPhases.id }).from(jobPhases).where(and(eq(jobPhases.id, input.phaseId), eq(jobPhases.userId, ctx.user.id), eq(jobPhases.jobId, task.jobId))).limit(1);
           if (!phase) throw new TRPCError({ code: "BAD_REQUEST", message: "That phase does not belong to this job." });
         }
-        // Idempotency for offline replay: claim the clientRequestId atomically
-        // before applying the update, so concurrent replays return early.
-        if (input.clientRequestId) {
-          try {
-            await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "offline_replay_claim", message: "Offline replay claim.", clientRequestId: input.clientRequestId });
-          } catch (error) {
-            if (error instanceof Error && /Duplicate entry/.test(error.message)) {
-              return { success: true };
+        // Idempotency for offline replay: claim the clientRequestId and apply the
+        // update in ONE transaction, so a failed update rolls back the claim and
+        // lets a replay retry. A concurrent replay (same clientRequestId) fails
+        // the unique index and returns early, so the update runs at most once.
+        let replayed = false;
+        await db.transaction(async (tx) => {
+          if (input.clientRequestId) {
+            try {
+              await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "offline_replay_claim", message: "Offline replay claim.", clientRequestId: input.clientRequestId });
+            } catch (error) {
+              if (error instanceof Error && /Duplicate entry/.test(error.message)) {
+                replayed = true;
+                return;
+              }
+              throw error;
             }
-            throw error;
           }
-        }
-        const { id, ...inputUpdates } = input;
-        const updates: Record<string, unknown> = { ...inputUpdates };
-        if (input.status === "done" && task.status !== "done") updates.completedAt = new Date();
-        if (input.status && input.status !== task.status) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_status_changed", message: `Checklist item “${task.title}” marked ${input.status.replaceAll("_", " ")}.`, clientRequestId: null });
-        if (input.clientVisible !== undefined && input.clientVisible !== task.clientVisible) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_visibility_changed", message: `Checklist item “${task.title}” is now ${input.clientVisible ? "shared with the client" : "private to the workspace"}.` });
-        await db.update(jobTasks).set(updates).where(and(eq(jobTasks.id, id), eq(jobTasks.userId, ctx.user.id)));
+          if (replayed) return;
+          const { id, clientRequestId: _clientRequestId, ...inputUpdates } = input;
+          const updates: Record<string, unknown> = { ...inputUpdates };
+          if (input.status === "done" && task.status !== "done") updates.completedAt = new Date();
+          if (input.status && input.status !== task.status) await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_status_changed", message: `Checklist item “${task.title}” marked ${input.status.replaceAll("_", " ")}.`, clientRequestId: null });
+          if (input.clientVisible !== undefined && input.clientVisible !== task.clientVisible) await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_visibility_changed", message: `Checklist item “${task.title}” is now ${input.clientVisible ? "shared with the client" : "private to the workspace"}.` });
+          await tx.update(jobTasks).set(updates).where(and(eq(jobTasks.id, id), eq(jobTasks.userId, ctx.user.id)));
+        });
+        if (replayed) return { success: true };
         return { success: true };
       }),
 
