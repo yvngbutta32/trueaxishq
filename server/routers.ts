@@ -12078,25 +12078,34 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const db = await requireDb();
         const [current] = await db.select().from(jobs).where(and(eq(jobs.id, input.id), eq(jobs.userId, ctx.user.id))).limit(1);
         if (!current) throw new TRPCError({ code: "NOT_FOUND" });
-        // Idempotency for offline replay: a clientRequestId that already exists means this update was applied.
-        if (input.clientRequestId) {
-          const [existing] = await db.select({ id: jobActivities.id }).from(jobActivities).where(and(eq(jobActivities.userId, ctx.user.id), eq(jobActivities.clientRequestId, input.clientRequestId))).limit(1);
-          if (existing) return { success: true };
-        }
         if (input.invoiceId) {
           const [invoice] = await db.select({ id: invoices.id, clientId: invoices.clientId }).from(invoices)
             .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
           if (!invoice || (invoice.clientId && invoice.clientId !== current.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice does not belong to this job client." });
+        }
+        // Idempotency for offline replay: claim the clientRequestId with an atomic
+        // insert BEFORE applying the update or firing webhooks. A concurrent replay
+        // (same clientRequestId) fails the unique index and returns early, so the
+        // update and webhooks run at most once.
+        if (input.clientRequestId) {
+          try {
+            await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.id, actor: "owner", eventType: "offline_replay_claim", message: "Offline replay claim.", clientRequestId: input.clientRequestId });
+          } catch (error) {
+            if (error instanceof Error && /Duplicate entry/.test(error.message)) {
+              return { success: true };
+            }
+            throw error;
+          }
         }
         const { id, budgetAmount, ...rest } = input;
         const updates: Record<string, unknown> = { ...rest, updatedAt: new Date() };
         if (budgetAmount !== undefined) updates.budgetAmount = budgetAmount === null ? null : String(budgetAmount);
         if (input.status === "completed" && current.status !== "completed") updates.completedAt = new Date();
         if (input.status && input.status !== current.status) {
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "status_changed", message: `Status changed from ${current.status.replaceAll("_", " ")} to ${input.status.replaceAll("_", " ")}.`, clientRequestId: input.clientRequestId ?? null });
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "status_changed", message: `Status changed from ${current.status.replaceAll("_", " ")} to ${input.status.replaceAll("_", " ")}.`, clientRequestId: null });
         }
         if (input.clientSummary !== undefined || input.clientSummaryVisible !== undefined) {
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "client_summary_updated", message: "Updated the reviewed client job summary.", clientRequestId: input.clientRequestId ?? null });
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "client_summary_updated", message: "Updated the reviewed client job summary.", clientRequestId: null });
         }
         await db.update(jobs).set(updates).where(and(eq(jobs.id, id), eq(jobs.userId, ctx.user.id), eq(jobs.clientId, current.clientId)));
         if (input.status && input.status !== current.status) {
@@ -12125,19 +12134,27 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const db = await requireDb();
         const [task] = await db.select().from(jobTasks).where(and(eq(jobTasks.id, input.id), eq(jobTasks.userId, ctx.user.id))).limit(1);
         if (!task) throw new TRPCError({ code: "NOT_FOUND" });
-        if (input.clientRequestId) {
-          const [existing] = await db.select({ id: jobActivities.id }).from(jobActivities).where(and(eq(jobActivities.userId, ctx.user.id), eq(jobActivities.clientRequestId, input.clientRequestId))).limit(1);
-          if (existing) return { success: true };
-        }
         // A phase assignment must reference a phase of the same job and owner.
         if (input.phaseId !== undefined && input.phaseId !== null) {
           const [phase] = await db.select({ id: jobPhases.id }).from(jobPhases).where(and(eq(jobPhases.id, input.phaseId), eq(jobPhases.userId, ctx.user.id), eq(jobPhases.jobId, task.jobId))).limit(1);
           if (!phase) throw new TRPCError({ code: "BAD_REQUEST", message: "That phase does not belong to this job." });
         }
+        // Idempotency for offline replay: claim the clientRequestId atomically
+        // before applying the update, so concurrent replays return early.
+        if (input.clientRequestId) {
+          try {
+            await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "offline_replay_claim", message: "Offline replay claim.", clientRequestId: input.clientRequestId });
+          } catch (error) {
+            if (error instanceof Error && /Duplicate entry/.test(error.message)) {
+              return { success: true };
+            }
+            throw error;
+          }
+        }
         const { id, ...inputUpdates } = input;
         const updates: Record<string, unknown> = { ...inputUpdates };
         if (input.status === "done" && task.status !== "done") updates.completedAt = new Date();
-        if (input.status && input.status !== task.status) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_status_changed", message: `Checklist item “${task.title}” marked ${input.status.replaceAll("_", " ")}.`, clientRequestId: input.clientRequestId ?? null });
+        if (input.status && input.status !== task.status) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_status_changed", message: `Checklist item “${task.title}” marked ${input.status.replaceAll("_", " ")}.`, clientRequestId: null });
         if (input.clientVisible !== undefined && input.clientVisible !== task.clientVisible) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_visibility_changed", message: `Checklist item “${task.title}” is now ${input.clientVisible ? "shared with the client" : "private to the workspace"}.` });
         await db.update(jobTasks).set(updates).where(and(eq(jobTasks.id, id), eq(jobTasks.userId, ctx.user.id)));
         return { success: true };
