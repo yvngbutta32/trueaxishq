@@ -4,6 +4,7 @@ import {
   automationLogs,
   bookings,
   clients,
+  contracts,
   followUps,
   invoices,
   proposals,
@@ -22,7 +23,7 @@ type AutomationAction = {
 };
 
 type AutomationTarget = {
-  entityType: "client" | "booking" | "invoice" | "proposal";
+  entityType: "client" | "booking" | "invoice" | "proposal" | "contract";
   entityId: number;
   userId: number;
   clientId: number | null;
@@ -186,6 +187,16 @@ async function findTargets(
       lte(proposals.signedAt, dueBefore),
     )).limit(100);
     return rows.map(row => ({ entityType: "proposal", entityId: row.id, userId, clientId: row.clientId, clientName: row.clientName, clientEmail: row.clientEmail, service: row.title }));
+  }
+
+  if (trigger === "contract_signed") {
+    const rows = await db.select().from(contracts).where(and(
+      eq(contracts.userId, userId),
+      eq(contracts.status, "signed"),
+      gte(contracts.signedAt, notBefore),
+      lte(contracts.signedAt, dueBefore),
+    )).limit(100);
+    return rows.map(row => ({ entityType: "contract", entityId: row.id, userId, clientId: row.clientId, clientName: row.clientName, clientEmail: row.clientEmail, service: row.title }));
   }
 
   return [];

@@ -9112,7 +9112,7 @@ Only include actions when you have actually generated a complete draft. For gene
       .input(z.object({
         name: safeString(255),
         description: safeOptionalString(500),
-        trigger: z.enum(["booking_confirmed", "invoice_sent", "invoice_overdue", "client_added", "proposal_signed", "invoice_paid"]),
+        trigger: z.enum(["booking_confirmed", "invoice_sent", "invoice_overdue", "client_added", "proposal_signed", "contract_signed", "invoice_paid"]),
         triggerDelayHours: z.number().int().min(0).max(720).default(0),
         conditions: z.array(z.object({
           field: z.string(),
@@ -9146,7 +9146,7 @@ Only include actions when you have actually generated a complete draft. For gene
         id: z.number().int(),
         name: safeOptionalString(255),
         description: safeOptionalString(500),
-        trigger: z.enum(["booking_confirmed", "invoice_sent", "invoice_overdue", "client_added", "proposal_signed", "invoice_paid"]).optional(),
+        trigger: z.enum(["booking_confirmed", "invoice_sent", "invoice_overdue", "client_added", "proposal_signed", "contract_signed", "invoice_paid"]).optional(),
         triggerDelayHours: z.number().int().min(0).max(720).optional(),
         conditions: z.array(z.object({ field: z.string(), operator: z.string(), value: z.string() })).optional(),
         actions: z.array(z.object({ type: z.enum(SUPPORTED_AUTOMATION_ACTIONS), config: z.record(z.string(), z.any()) })).optional(),

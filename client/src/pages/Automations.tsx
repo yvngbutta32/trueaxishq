@@ -19,7 +19,7 @@ const TRIGGERS = [
   { value: "invoice_overdue", label: "Invoice Overdue", desc: "When an invoice passes its due date" },
   { value: "client_added", label: "New Client Added", desc: "When a new client is created" },
   { value: "proposal_signed", label: "Proposal Signed", desc: "When a client signs a proposal" },
-  // Note: contract_signed and follow_up_due are not yet supported by the backend engine
+  { value: "contract_signed", label: "Contract Signed", desc: "When a client signs a contract" },
 ];
 
 const ACTIONS = [
@@ -28,7 +28,7 @@ const ACTIONS = [
   { value: "notify_owner", label: "Notify Me", desc: "Send yourself an owner notification" },
 ] as const;
 
-type TriggerType = "booking_confirmed" | "invoice_sent" | "invoice_overdue" | "client_added" | "proposal_signed" | "invoice_paid";
+type TriggerType = "booking_confirmed" | "invoice_sent" | "invoice_overdue" | "client_added" | "proposal_signed" | "contract_signed" | "invoice_paid";
 type ActionType = "send_email" | "create_followup" | "notify_owner";
 type AutomationForm = {
   name: string;
