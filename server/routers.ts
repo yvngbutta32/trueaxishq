@@ -1977,7 +1977,11 @@ export const appRouter = router({
           db.select().from(clientCustomFields).where(and(eq(clientCustomFields.id, input.fieldId), eq(clientCustomFields.userId, ctx.user.id), eq(clientCustomFields.active, true))).limit(1),
         ]);
         if (!client || !field) throw new TRPCError({ code: "NOT_FOUND", message: "Client or custom field not found." });
-        if (field.fieldType === "select" && input.value !== null && !JSON.parse(field.options ?? "[]").includes(input.value)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose one of the configured options." });
+        if (field.fieldType === "select" && input.value !== null) {
+          let options: unknown[] = [];
+          try { const parsed = JSON.parse(field.options ?? "[]"); if (Array.isArray(parsed)) options = parsed; } catch { options = []; }
+          if (!options.includes(input.value)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose one of the configured options." });
+        }
         await db.insert(clientCustomFieldValues).values({ userId: ctx.user.id, clientId: input.clientId, fieldId: input.fieldId, value: input.value }).onDuplicateKeyUpdate({ set: { value: input.value, updatedAt: new Date() } });
         return { ok: true };
       }),
@@ -9272,7 +9276,11 @@ Only include actions when you have actually generated a complete draft. For gene
         const [auto] = await db.select().from(automations)
           .where(and(eq(automations.id, input.id), eq(automations.userId, ctx.user.id))).limit(1);
         if (!auto) throw new TRPCError({ code: "NOT_FOUND" });
-        const actions = JSON.parse(auto.actions || "[]") as Array<{ type: string; config: Record<string, unknown> }>;
+        let actions: Array<{ type: string; config: Record<string, unknown> }> = [];
+        try {
+          const parsed = JSON.parse(auto.actions || "[]");
+          if (Array.isArray(parsed)) actions = parsed as Array<{ type: string; config: Record<string, unknown> }>;
+        } catch { actions = []; }
         let executed = 0;
         const skipped: string[] = [];
         for (const action of actions) {
