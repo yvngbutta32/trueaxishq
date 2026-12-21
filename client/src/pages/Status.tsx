@@ -58,7 +58,7 @@ export default function Status() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FBFAF8]" style={{ color: "var(--foreground)" }}>
+    <div className="min-h-screen bg-[var(--background)]" style={{ color: "var(--foreground)" }}>
       <div className="container max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-8">
           <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Back to home">

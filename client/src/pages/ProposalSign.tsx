@@ -194,7 +194,7 @@ export default function ProposalSign() {
   return (
     <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
       {/* Header */}
-      <div className="border-b border-[var(--border)] bg-white/80 backdrop-blur-sm sticky top-0 z-10">
+      <div className="border-b border-[var(--border)] bg-[var(--card)]/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-[#D4922A]/20 border border-[#D4922A]/30 flex items-center justify-center">

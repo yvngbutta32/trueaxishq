@@ -315,7 +315,7 @@ export default function ClientPortal() {
   return (
     <div className="min-h-screen bg-[#F5F5F7] fade-in-up">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <header className="bg-[var(--card)] border-b border-[var(--border)] sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {isSafeImageUrl(freelancer?.avatarUrl) ? (

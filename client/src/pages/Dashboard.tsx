@@ -480,7 +480,7 @@ export default function Dashboard() {
         {/* Announce the active panel to screen readers when it changes */}
         <div aria-live="polite" className="sr-only">{panelTitles[active]}</div>
         {/* Header */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[var(--border)] px-4 md:px-6 py-3 flex items-center justify-between">
+        <header className="sticky top-0 z-30 bg-[var(--card)]/90 backdrop-blur-md border-b border-[var(--border)] px-4 md:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {/* Mobile logo + panel title */}
             <div className="flex items-center gap-2 md:hidden">

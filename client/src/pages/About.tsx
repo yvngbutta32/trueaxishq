@@ -15,7 +15,7 @@ export default function About() {
       {/* Nav */}
       <nav
         className="sticky top-0 z-50 flex items-center justify-between gap-2 px-3 py-4 sm:px-6"
-        style={{ background: "rgba(247,246,243,0.97)", backdropFilter: "blur(12px)", borderBottom: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}
+        style={{ background: "color-mix(in oklab, var(--background) 97%, transparent)", backdropFilter: "blur(12px)", borderBottom: "1px solid color-mix(in oklab, var(--border) 80%, transparent)" }}
       >
         <button
           onClick={() => navigate("/")}

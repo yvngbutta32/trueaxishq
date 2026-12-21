@@ -400,7 +400,7 @@ function Nav({ onCTA }: { onCTA: () => void }) {
       <div
         id="mobile-nav-menu"
         style={{
-          background: "rgba(247,246,243,0.98)",
+          background: "color-mix(in oklab, var(--background) 98%, transparent)",
           borderTop: mobileOpen ? "1px solid rgba(212,146,42,0.12)" : "none",
           maxHeight: mobileOpen ? "400px" : "0",
           overflow: "hidden",
