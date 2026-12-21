@@ -4,10 +4,10 @@ import { resolve } from "node:path";
 
 const routers = readFileSync(resolve(process.cwd(), "server/routers.ts"), "utf8");
 
-function section(startMarker: string, endMarker: string) {
-  const start = routers.indexOf(startMarker);
-  const end = routers.indexOf(endMarker, start);
-  return routers.slice(start, end);
+function section(startMarker: string, endMarker: string, source = routers) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start);
+  return source.slice(start, end);
 }
 
 describe("full-app audit round 15: confirmed fixes", () => {
@@ -15,7 +15,7 @@ describe("full-app audit round 15: confirmed fixes", () => {
     const clients = section("clients: router({", "  // ── Recurring Invoices");
     // DB insert and webhook payload both normalize empty email to null
     expect(clients).toContain('email: input.email || null');
-    const create = section("create: protectedProcedure", "update: protectedProcedure");
+    const create = section("create: protectedProcedure", "update: protectedProcedure", clients);
     expect(create).toContain('email: input.email || null');
   });
 

@@ -50,9 +50,9 @@ describe("SMS customer-funding safety gate", () => {
     // The only raw sendSms in routers is the SMS login code (security, never allowance-gated)
     const rawRouters = routers.match(/await sendSms\(\{/g) ?? [];
     expect(rawRouters.length).toBe(1);
-    // The metered wrapper covers booking confirmations, invites, resends, and test sends
+    // The metered wrapper covers booking confirmations, invites, resends, test sends, and marketing campaigns
     const meteredRouters = routers.match(/sendMeteredSms\(db,/g) ?? [];
-    expect(meteredRouters.length).toBe(4);
+    expect(meteredRouters.length).toBe(5);
     // Reminders and check-ins in the background jobs are metered against the booking owner
     const meteredJobs = jobs.match(/sendMeteredSms\(db, booking\.userId,/g) ?? [];
     expect(meteredJobs.length).toBe(2);

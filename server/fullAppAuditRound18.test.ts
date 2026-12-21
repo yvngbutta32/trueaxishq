@@ -14,8 +14,9 @@ function section(startMarker: string, endMarker: string, source = routers) {
 
 describe("full-app audit round 18: confirmed fixes", () => {
   it("maps duplicate client emails to CONFLICT / 409 instead of a raw 500", () => {
-    const create = section("create: protectedProcedure", "update: protectedProcedure");
-    const update = section("update: protectedProcedure", "delete: protectedProcedure");
+    const clients = section("clients: router({", "customerAssets: router({");
+    const create = section("create: protectedProcedure", "update: protectedProcedure", clients);
+    const update = section("update: protectedProcedure", "delete: protectedProcedure", clients);
     expect(create).toContain("isDuplicateClientEmailError(error)");
     expect(update).toContain("isDuplicateClientEmailError(error)");
     expect(routers).toContain("function isDuplicateClientEmailError(error: unknown): boolean {");
