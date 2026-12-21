@@ -203,6 +203,9 @@ export default function Login() {
         </button>
 
         <div className="w-full max-w-md">
+          <div className="flex justify-end mb-4">
+            <ThemeToggle compact />
+          </div>
           <div className="mb-8">
             <h1
               className="mb-2"
@@ -505,9 +508,6 @@ export default function Login() {
               ← Back to homepage
             </button>
           </div>
-        </div>
-        <div className="flex justify-center">
-          <ThemeToggle compact />
         </div>
       </div>
     </div>

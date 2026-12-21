@@ -146,6 +146,9 @@ export default function Register() {
         </button>
 
         <div className="w-full max-w-md">
+          <div className="flex justify-end mb-4">
+            <ThemeToggle compact />
+          </div>
           <div className="mb-8">
             <h1
               className="mb-2"
@@ -327,9 +330,6 @@ export default function Register() {
               ← Back to homepage
             </button>
           </div>
-        </div>
-        <div className="flex justify-center mt-6">
-          <ThemeToggle compact />
         </div>
       </div>
     </div>
