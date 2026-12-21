@@ -352,6 +352,17 @@ async function withInvoiceNumberRetry<T>(operation: (invoiceNumber: string) => P
   throw new TRPCError({ code: "CONFLICT", message: "Unable to reserve an invoice number. Please retry." });
 }
 
+function generateJobNumber(): string {
+  return `JOB-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}-${randomBytes(2).toString("hex").toUpperCase()}`;
+}
+
+function isDuplicateClientEmailError(error: unknown): boolean {
+  const code = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+  return code === "ER_DUP_ENTRY" || message.includes("clients_user_email_unique_idx") ||
+    message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062");
+}
+
 // ─── App Router ───────────────────────────────────────────────────────────────
 /** Panels an action card can deep-link the owner into (mirrors the client's ActivePanel values). */
 type ActivePanelTarget = "billing" | "proposals" | "jobs" | "scheduling";
@@ -1834,19 +1845,25 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const initials = input.name.split(" ").map((w: string) => w[0]).join("").toUpperCase().slice(0, 2);
-        const [result] = await db.insert(clients).values({
-          userId: ctx.user.id,
-          name: input.name,
-          email: input.email || null,
-          phone: input.phone || null,
-          service: input.service || null,
-          status: input.status,
-          notes: input.notes || null,
-          avatarInitials: initials,
-          defaultRate: input.defaultRate || null,
-        });
-        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.client.created", { clientId: Number((result as any).insertId), name: input.name, email: input.email || null });
-        return { id: Number((result as any).insertId), success: true };
+        let created: { insertId: number | bigint };
+        try {
+          [created] = await db.insert(clients).values({
+            userId: ctx.user.id,
+            name: input.name,
+            email: input.email || null,
+            phone: input.phone || null,
+            service: input.service || null,
+            status: input.status,
+            notes: input.notes || null,
+            avatarInitials: initials,
+            defaultRate: input.defaultRate || null,
+          });
+        } catch (error) {
+          if (isDuplicateClientEmailError(error)) throw new TRPCError({ code: "CONFLICT", message: "A client with this email already exists." });
+          throw error;
+        }
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.client.created", { clientId: Number(created.insertId), name: input.name, email: input.email || null });
+        return { id: Number(created.insertId), success: true };
       }),
 
     update: protectedProcedure
@@ -1863,8 +1880,13 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const { id, ...data } = input;
-        await db.update(clients).set({ ...data, updatedAt: new Date() })
-          .where(and(eq(clients.id, id), eq(clients.userId, ctx.user.id)));
+        try {
+          await db.update(clients).set({ ...data, updatedAt: new Date() })
+            .where(and(eq(clients.id, id), eq(clients.userId, ctx.user.id)));
+        } catch (error) {
+          if (isDuplicateClientEmailError(error)) throw new TRPCError({ code: "CONFLICT", message: "A client with this email already exists." });
+          throw error;
+        }
         return { success: true };
       }),
 
@@ -2531,20 +2553,21 @@ export const appRouter = router({
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        // Fetch invoice before marking paid so we can send emails
-        const [inv] = await db.select().from(invoices)
-          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
-        if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
-        // Keep the original paid date when the invoice is already paid. Calling
-        // markPaid again is a no-op, so webhooks and emails never fire twice.
-        const alreadyPaid = inv.status === "paid";
-        const paidAt = inv.paidAt ?? new Date();
-        // The ledger row and the paid status commit together, so a failed update cannot leave a ledger row with the invoice still open.
-        await db.transaction(async (tx) => {
+        // Lock the invoice row inside the transaction. Two concurrent calls must
+        // not both read an open ledger and insert the same balance as paid.
+        const { inv, alreadyPaid, paidAt } = await db.transaction(async (tx) => {
+          const [inv] = await tx.select().from(invoices)
+            .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1).for("update");
+          if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
+          // Keep the original paid date when the invoice is already paid. Calling
+          // markPaid again is a no-op, so webhooks and emails never fire twice.
+          const alreadyPaid = inv.status === "paid";
+          const paidAt = inv.paidAt ?? new Date();
+          // The ledger row and the paid status commit together, so a failed update cannot leave a ledger row with the invoice still open.
           const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents }).from(invoicePayments)
             .where(and(eq(invoicePayments.invoiceId, inv.id), eq(invoicePayments.userId, ctx.user.id)));
           const ledgerBefore = summarizeInvoicePayments(invoiceAmountToCents(inv.amount), existingPayments);
-          if (alreadyPaid && ledgerBefore.balanceCents === 0) return;
+          if (alreadyPaid && ledgerBefore.balanceCents === 0) return { inv, alreadyPaid, paidAt };
           if (ledgerBefore.balanceCents > 0) {
             await tx.insert(invoicePayments).values({
               userId: ctx.user.id,
@@ -2560,6 +2583,7 @@ export const appRouter = router({
               .set({ status: "paid", paidAt, updatedAt: new Date() })
               .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
           }
+          return { inv, alreadyPaid, paidAt };
         });
         if (alreadyPaid) return { success: true, alreadyPaid: true };
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.paid", { invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, amount: Number(inv.amount) });
@@ -2764,9 +2788,14 @@ export const appRouter = router({
           .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id))).limit(1);
         if (!inv) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." });
         if (inv.status === "paid") throw new TRPCError({ code: "BAD_REQUEST", message: "A paid invoice cannot be marked overdue." });
-        await db.update(invoices)
+        // Conditional write: a payment that settles the invoice between the read
+        // above and this update must never be overwritten back to overdue.
+        const overdueResult = await db.update(invoices)
           .set({ status: "overdue", updatedAt: new Date() })
-          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id)));
+          .where(and(eq(invoices.id, input.id), eq(invoices.userId, ctx.user.id), ne(invoices.status, "paid")));
+        if (!overdueResult[0]?.affectedRows) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "A paid invoice cannot be marked overdue." });
+        }
         return { success: true };
       }),
 
@@ -6714,28 +6743,36 @@ Only include actions when you have actually generated a complete draft. For gene
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         await requirePlanFeature(db, ctx.user.id, "liveTracking");
-        const [visit] = await db.select().from(serviceVisits)
-          .where(and(eq(serviceVisits.id, input.visitId), eq(serviceVisits.userId, ctx.user.id))).limit(1);
-        if (!visit) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
-        if (visit.status !== "scheduled" && visit.status !== "en_route") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: `Live tracking can only start while a visit is scheduled or en route. Current status: ${visit.status.replaceAll("_", " ")}.` });
-        }
         const token = randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
-        await db.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
-          .where(and(eq(serviceVisitTrackLinks.visitId, visit.id), eq(serviceVisitTrackLinks.active, true)));
-        await db.insert(serviceVisitTrackLinks).values({ userId: ctx.user.id, visitId: visit.id, token, active: true, expiresAt });
-        if (visit.status === "scheduled") {
-          await db.update(serviceVisits).set({ status: "en_route" })
-            .where(and(eq(serviceVisits.id, visit.id), eq(serviceVisits.userId, ctx.user.id)));
-          await db.insert(jobActivities).values({
-            userId: ctx.user.id, jobId: visit.jobId, actor: "owner", eventType: "service_visit_status_changed",
-            message: "Service visit marked en route (owner shared live tracking).",
-            metadata: JSON.stringify({ visitId: visit.id, status: "en_route", trackingShared: true }),
-          });
-          await deliverWorkflowWebhookEvent(db, ctx.user.id, "service_visit.status_changed", { visitId: visit.id, jobId: visit.jobId, previousStatus: "scheduled", status: "en_route" });
+        // Lock the visit row so two concurrent starts cannot both mint active
+        // tracking links or move the visit to en route twice.
+        const txResult = await db.transaction(async (tx) => {
+          const [visit] = await tx.select().from(serviceVisits)
+            .where(and(eq(serviceVisits.id, input.visitId), eq(serviceVisits.userId, ctx.user.id))).limit(1).for("update");
+          if (!visit) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
+          if (visit.status !== "scheduled" && visit.status !== "en_route") {
+            throw new TRPCError({ code: "BAD_REQUEST", message: `Live tracking can only start while a visit is scheduled or en route. Current status: ${visit.status.replaceAll("_", " ")}.` });
+          }
+          await tx.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
+            .where(and(eq(serviceVisitTrackLinks.visitId, visit.id), eq(serviceVisitTrackLinks.active, true)));
+          await tx.insert(serviceVisitTrackLinks).values({ userId: ctx.user.id, visitId: visit.id, token, active: true, expiresAt });
+          const markedEnRoute = visit.status === "scheduled";
+          if (markedEnRoute) {
+            await tx.update(serviceVisits).set({ status: "en_route" })
+              .where(and(eq(serviceVisits.id, visit.id), eq(serviceVisits.userId, ctx.user.id)));
+            await tx.insert(jobActivities).values({
+              userId: ctx.user.id, jobId: visit.jobId, actor: "owner", eventType: "service_visit_status_changed",
+              message: "Service visit marked en route (owner shared live tracking).",
+              metadata: JSON.stringify({ visitId: visit.id, status: "en_route", trackingShared: true }),
+            });
+          }
+          return { visit, markedEnRoute };
+        });
+        if (txResult.markedEnRoute) {
+          await deliverWorkflowWebhookEvent(db, ctx.user.id, "service_visit.status_changed", { visitId: txResult.visit.id, jobId: txResult.visit.jobId, previousStatus: "scheduled", status: "en_route" });
         }
-        await db.insert(auditLogs).values({ userId: ctx.user.id, action: "tracking.link_created", entityType: "serviceVisit", entityId: visit.id, details: JSON.stringify({ expiresAt: expiresAt.toISOString() }) });
+        await db.insert(auditLogs).values({ userId: ctx.user.id, action: "tracking.link_created", entityType: "serviceVisit", entityId: txResult.visit.id, details: JSON.stringify({ expiresAt: expiresAt.toISOString() }) });
         return { token, trackUrl: `/track/${token}`, expiresAt };
       }),
     /** A field device reports its position for the active, explicitly shared tracking link. */
@@ -7220,13 +7257,15 @@ Only include actions when you have actually generated a complete draft. For gene
             .where(and(eq(inventoryItems.userId, ctx.user.id), inArray(inventoryItems.id, itemIds)));
           if (ownedItems.length !== itemIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Inventory item not found." });
         }
-        const existing = await db.select({ id: purchaseOrders.id }).from(purchaseOrders).where(eq(purchaseOrders.userId, ctx.user.id));
-        const poNumber = `PO-${String(existing.length + 1).padStart(4, "0")}`;
         const total = Math.round(input.items.reduce((sum, line) => sum + line.quantity * line.unitCost, 0) * 100) / 100;
         const values = { userId: ctx.user.id, supplierName: input.supplierName, locationId: input.locationId, jobId: input.jobId ?? null, expectedDate: input.expectedDate || null, notes: input.notes || null, totalAmount: String(total) };
         let order: { insertId: number | bigint } | null = null;
-        let assignedNumber = poNumber;
+        let assignedNumber = "";
         for (let attempt = 0; attempt < 3 && !order; attempt++) {
+          // Recompute the sequential number on every attempt so a concurrent
+          // insert that landed between attempts is not ignored.
+          const existing = await db.select({ id: purchaseOrders.id }).from(purchaseOrders).where(eq(purchaseOrders.userId, ctx.user.id));
+          assignedNumber = `PO-${String(existing.length + 1 + attempt).padStart(4, "0")}`;
           try {
             [order] = await db.transaction(async (tx) => {
               const [created] = await tx.insert(purchaseOrders).values({ ...values, poNumber: assignedNumber });
@@ -7236,7 +7275,6 @@ Only include actions when you have actually generated a complete draft. For gene
           } catch (error) {
             // Two drafts created at once can race on the sequential number — step forward and retry.
             if (!(error instanceof Error) || !/Duplicate entry/.test(error.message)) throw error;
-            assignedNumber = `PO-${String(existing.length + 2 + attempt).padStart(4, "0")}`;
           }
         }
         if (!order) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not assign a purchase order number. Try again." });
@@ -8085,10 +8123,17 @@ Only include actions when you have actually generated a complete draft. For gene
           ],
         };
         const selectedServices = kitServices[input.kitId];
-        const existing = await db.select({ name: services.name }).from(services).where(eq(services.userId, ctx.user.id));
-        const existingNames = new Set(existing.map(service => service.name.trim().toLowerCase()));
-        const toInsert = selectedServices.filter(service => !existingNames.has(service.name.toLowerCase()));
-        if (toInsert.length) await db.insert(services).values(toInsert.map(service => ({ userId: ctx.user.id, name: service.name, description: service.description, price: "0", durationMinutes: service.durationMinutes, category: "fast_start", active: true })));
+        const uid = ctx.user.id;
+        // Lock the user row so concurrent kit applications cannot both read
+        // the same existing set and insert duplicate services.
+        const { toInsert } = await db.transaction(async (tx) => {
+          await tx.select({ id: users.id }).from(users).where(eq(users.id, uid)).limit(1).for("update");
+          const existing = await tx.select({ name: services.name }).from(services).where(eq(services.userId, uid));
+          const existingNames = new Set(existing.map(service => service.name.trim().toLowerCase()));
+          const toInsert = selectedServices.filter(service => !existingNames.has(service.name.toLowerCase()));
+          if (toInsert.length) await tx.insert(services).values(toInsert.map(service => ({ userId: uid, name: service.name, description: service.description, price: "0", durationMinutes: service.durationMinutes, category: "fast_start", active: true })));
+          return { toInsert };
+        });
         return { added: toInsert.length, skipped: selectedServices.length - toInsert.length };
       }),
 
@@ -8109,9 +8154,15 @@ Only include actions when you have actually generated a complete draft. For gene
       const db = await requireDb();
       const uid = ctx.user.id;
 
-      const [existing] = await db.select({ id: clients.id }).from(clients)
-        .where(and(eq(clients.userId, uid), like(clients.name, `${DEMO_CLIENT_PREFIX}%`))).limit(1);
-      if (existing) return { alreadySeeded: true, clients: 0, jobs: 0, bookings: 0, invoices: 0 };
+      // Lock the user row so two concurrent seeds cannot both pass the
+      // "already seeded" check and insert duplicate demo data.
+      const alreadySeeded = await db.transaction(async (tx) => {
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, uid)).limit(1).for("update");
+        const [existing] = await tx.select({ id: clients.id }).from(clients)
+          .where(and(eq(clients.userId, uid), like(clients.name, `${DEMO_CLIENT_PREFIX}%`))).limit(1);
+        return !!existing;
+      });
+      if (alreadySeeded) return { alreadySeeded: true, clients: 0, jobs: 0, bookings: 0, invoices: 0 };
 
       const demoClients = [
         { name: `${DEMO_CLIENT_PREFIX}Rivera Home Remodel`, email: "sample.rivera@example.com", phone: "+15125550101", service: "Kitchen remodel", status: "active" as const },
@@ -8147,16 +8198,22 @@ Only include actions when you have actually generated a complete draft. For gene
         { userId: uid, clientId: clientIds[3], clientName: demoClients[3].name, service: "Estimate visit", date: day(10), time: "10:30", duration: 45, status: "scheduled" as const, isPublicBooking: false },
       ]);
 
-      const [invoiceInsert] = await db.insert(invoices).values([
+      await db.insert(invoices).values([
         { userId: uid, clientId: clientIds[0], invoiceNumber: `${DEMO_INVOICE_PREFIX}001`, clientName: demoClients[0].name, clientEmail: demoClients[0].email, service: "Kitchen remodel — deposit", amount: "2500.00", status: "sent" as const, dueDate: day(14), notes: "Sample invoice — explores your billing views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Remodel deposit", qty: 1, unitPrice: 2500 }]) },
         { userId: uid, clientId: clientIds[1], invoiceNumber: `${DEMO_INVOICE_PREFIX}002`, clientName: demoClients[1].name, clientEmail: demoClients[1].email, service: "Monthly maintenance retainer", amount: "480.00", status: "paid" as const, dueDate: day(-2), paidAt: new Date(), notes: "Sample invoice (paid) — explores your revenue views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Weekly maintenance (4 visits)", qty: 4, unitPrice: 120 }]) },
         { userId: uid, clientId: clientIds[2], invoiceNumber: `${DEMO_INVOICE_PREFIX}003`, clientName: demoClients[2].name, clientEmail: demoClients[2].email, service: "Brand refresh — phase 2", amount: "1200.00", status: "draft" as const, dueDate: day(21), notes: "Sample draft invoice — explores your billing views. Remove with one click from the Import panel.", lineItems: JSON.stringify([{ description: "Design phase 2", qty: 1, unitPrice: 1200 }]) },
       ]);
       // The paid sample invoice gets a matching ledger row so it counts as cash.
-      await db.insert(invoicePayments).values({
-        userId: uid, invoiceId: Number((invoiceInsert as any).insertId) + 1, amountCents: 48000, method: "other",
-        note: "Sample paid invoice", receivedAt: new Date(),
-      });
+      // Look it up by number rather than assuming insertId+1, which is fragile
+      // under auto-increment gaps or concurrent inserts.
+      const [paidInvoice] = await db.select({ id: invoices.id }).from(invoices)
+        .where(and(eq(invoices.userId, uid), eq(invoices.invoiceNumber, `${DEMO_INVOICE_PREFIX}002`))).limit(1);
+      if (paidInvoice) {
+        await db.insert(invoicePayments).values({
+          userId: uid, invoiceId: paidInvoice.id, amountCents: 48000, method: "other",
+          note: "Sample paid invoice", receivedAt: new Date(),
+        });
+      }
 
       await db.insert(auditLogs).values({
         userId: uid, action: "onboarding.demo.seeded", entityType: "onboarding", entityId: 0,
@@ -8998,9 +9055,14 @@ Only include actions when you have actually generated a complete draft. For gene
     seedTemplates: protectedProcedure
       .mutation(async ({ ctx }) => {
         const db = await requireDb();
-        // Only seed if user has no automations yet
-        const existing = await db.select({ id: automations.id }).from(automations).where(eq(automations.userId, ctx.user.id)).limit(1);
-        if (existing.length > 0) return { seeded: 0, message: "Templates already exist" };
+        const uid = ctx.user.id;
+        // Lock the user row so two concurrent seeds cannot both pass the check.
+        const alreadySeeded = await db.transaction(async (tx) => {
+          await tx.select({ id: users.id }).from(users).where(eq(users.id, uid)).limit(1).for("update");
+          const existing = await tx.select({ id: automations.id }).from(automations).where(eq(automations.userId, uid)).limit(1);
+          return existing.length > 0;
+        });
+        if (alreadySeeded) return { seeded: 0, message: "Templates already exist" };
         const templates = [
           {
             name: "Welcome New Client",
@@ -9436,9 +9498,14 @@ Only include actions when you have actually generated a complete draft. For gene
 
     seedBuiltIn: protectedProcedure.mutation(async ({ ctx }) => {
       const db = await requireDb();
-      // Check if already seeded
-      const existing = await db.select({ id: contractTemplates.id }).from(contractTemplates).where(and(eq(contractTemplates.userId, ctx.user.id), eq(contractTemplates.isBuiltIn, true))).limit(1);
-      if (existing.length > 0) return { seeded: 0, message: "Templates already loaded" };
+      const uid = ctx.user.id;
+      // Lock the user row so two concurrent seeds cannot both pass the check.
+      const alreadySeeded = await db.transaction(async (tx) => {
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, uid)).limit(1).for("update");
+        const existing = await tx.select({ id: contractTemplates.id }).from(contractTemplates).where(and(eq(contractTemplates.userId, uid), eq(contractTemplates.isBuiltIn, true))).limit(1);
+        return existing.length > 0;
+      });
+      if (alreadySeeded) return { seeded: 0, message: "Templates already loaded" };
 
       const BUILT_IN_TEMPLATES = [
         {
@@ -9982,7 +10049,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             const [existing] = await tx.select()
               .from(invoices)
               .where(and(eq(invoices.id, targetInvoiceId), eq(invoices.userId, ctx.user.id)))
-              .limit(1);
+              .limit(1).for("update");
             if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found" });
             let existingItems: { description: string; qty: number; unitPrice: number }[] = [];
             try {
@@ -11047,10 +11114,16 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const [visit] = await db.select({ jobId: serviceVisits.jobId, status: serviceVisits.status }).from(serviceVisits)
           .where(and(eq(serviceVisits.id, input.id), eq(serviceVisits.userId, ctx.user.id))).limit(1);
         if (!visit) throw new TRPCError({ code: "NOT_FOUND", message: "Service visit not found." });
-        await db.update(serviceVisits).set({ status: "cancelled", updatedAt: new Date() }).where(and(eq(serviceVisits.id, input.id), eq(serviceVisits.userId, ctx.user.id)));
+        // Claim the cancellation atomically so a concurrent request cannot
+        // cancel the same visit twice or insert a duplicate activity row.
+        const cancelResult = await db.update(serviceVisits).set({ status: "cancelled", updatedAt: new Date() })
+          .where(and(eq(serviceVisits.id, input.id), eq(serviceVisits.userId, ctx.user.id), ne(serviceVisits.status, "cancelled")));
+        const cancelledNow = (cancelResult[0]?.affectedRows ?? 0) > 0;
         await db.update(serviceVisitTrackLinks).set({ active: false, revokedAt: new Date() })
           .where(and(eq(serviceVisitTrackLinks.visitId, input.id), eq(serviceVisitTrackLinks.userId, ctx.user.id), eq(serviceVisitTrackLinks.active, true)));
-        if (visit.status !== "cancelled") await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: visit.jobId, actor: "owner", eventType: "service_visit_cancelled", message: "Cancelled a service visit." });
+        if (cancelledNow && visit.status !== "cancelled") {
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: visit.jobId, actor: "owner", eventType: "service_visit_cancelled", message: "Cancelled a service visit." });
+        }
         return { success: true };
       }),
   }),
@@ -11191,39 +11264,46 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
 
     generateNextVisit: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       const db = await requireDb();
-      const [plan] = await db.select().from(recurringServicePlans).where(and(eq(recurringServicePlans.id, input.id), eq(recurringServicePlans.userId, ctx.user.id), eq(recurringServicePlans.active, true))).limit(1);
-      if (!plan?.nextVisitAt) throw new TRPCError({ code: "NOT_FOUND", message: "Active recurring plan not found." });
-      const [job] = await db.select({ id: jobs.id, clientId: jobs.clientId, status: jobs.status }).from(jobs).where(and(eq(jobs.id, plan.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
-      if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found." });
-      if (["completed", "cancelled"].includes(job.status)) throw new TRPCError({ code: "CONFLICT", message: "This job is completed or cancelled. Resume active work before generating a future visit." });
-      if (plan.customerAssetId) {
-        const [asset] = await db.select({ id: customerAssets.id }).from(customerAssets).where(and(
-          eq(customerAssets.id, plan.customerAssetId),
-          eq(customerAssets.userId, ctx.user.id),
-          eq(customerAssets.clientId, job.clientId),
-          eq(customerAssets.active, true),
-        )).limit(1);
-        if (!asset) throw new TRPCError({ code: "CONFLICT", message: "Linked asset is inactive or no longer belongs to this job's client. Reactivate the asset before generating a visit." });
-      }
-      const start = plan.nextVisitAt;
-      const end = new Date(start.getTime() + plan.durationMinutes * 60_000);
-      const [existing] = await db.select({ id: serviceVisits.id }).from(serviceVisits).where(and(eq(serviceVisits.userId, ctx.user.id), eq(serviceVisits.recurringServicePlanId, plan.id), eq(serviceVisits.scheduledStart, start))).limit(1);
-      if (existing) return { id: existing.id, created: false };
-      let result: { insertId: number | bigint } | null = null;
-      try {
-        const [inserted] = await db.insert(serviceVisits).values({ userId: ctx.user.id, jobId: plan.jobId, recurringServicePlanId: plan.id, title: plan.serviceName, scheduledStart: start, scheduledEnd: end, clientVisible: false });
-        result = inserted;
-      } catch (error) {
-        if (!String(error).includes("serviceVisits_recurring_plan_start_unique_idx")) throw error;
-        const [duplicate] = await db.select({ id: serviceVisits.id }).from(serviceVisits).where(and(eq(serviceVisits.userId, ctx.user.id), eq(serviceVisits.recurringServicePlanId, plan.id), eq(serviceVisits.scheduledStart, start))).limit(1);
-        if (duplicate) return { id: duplicate.id, created: false };
-        throw error;
-      }
-      const recurrenceInput = { frequency: plan.frequency, weekday: plan.weekday, dayOfMonth: plan.dayOfMonth, startDate: plan.startDate, endDate: plan.endDate } as const;
-      const nextDate = nextRecurringServiceDate(recurrenceInput, start.toISOString().slice(0, 10));
-      const nextAfterGenerated = nextDate === start.toISOString().slice(0, 10) ? nextRecurringServiceDate(recurrenceInput, new Date(start.getTime() + 86_400_000).toISOString().slice(0, 10)) : nextDate;
-      await db.update(recurringServicePlans).set({ nextVisitAt: nextAfterGenerated ? new Date(`${nextAfterGenerated}T${plan.startTime}:00.000Z`) : null }).where(and(eq(recurringServicePlans.id, plan.id), eq(recurringServicePlans.userId, ctx.user.id)));
-      return { id: Number(result.insertId), created: true };
+      // Lock the plan row so two concurrent generations cannot both advance
+      // nextVisitAt or insert a duplicate visit for the same scheduled start.
+      const txResult = await db.transaction(async (tx) => {
+        const [plan] = await tx.select().from(recurringServicePlans).where(and(eq(recurringServicePlans.id, input.id), eq(recurringServicePlans.userId, ctx.user.id), eq(recurringServicePlans.active, true))).limit(1).for("update");
+        if (!plan?.nextVisitAt) throw new TRPCError({ code: "NOT_FOUND", message: "Active recurring plan not found." });
+        const [job] = await tx.select({ id: jobs.id, clientId: jobs.clientId, status: jobs.status }).from(jobs).where(and(eq(jobs.id, plan.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
+        if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "Job not found." });
+        if (["completed", "cancelled"].includes(job.status)) throw new TRPCError({ code: "CONFLICT", message: "This job is completed or cancelled. Resume active work before generating a future visit." });
+        if (plan.customerAssetId) {
+          const [asset] = await tx.select({ id: customerAssets.id }).from(customerAssets).where(and(
+            eq(customerAssets.id, plan.customerAssetId),
+            eq(customerAssets.userId, ctx.user.id),
+            eq(customerAssets.clientId, job.clientId),
+            eq(customerAssets.active, true),
+          )).limit(1);
+          if (!asset) throw new TRPCError({ code: "CONFLICT", message: "Linked asset is inactive or no longer belongs to this job's client. Reactivate the asset before generating a visit." });
+        }
+        const start = plan.nextVisitAt;
+        const end = new Date(start.getTime() + plan.durationMinutes * 60_000);
+        const [existing] = await tx.select({ id: serviceVisits.id }).from(serviceVisits).where(and(eq(serviceVisits.userId, ctx.user.id), eq(serviceVisits.recurringServicePlanId, plan.id), eq(serviceVisits.scheduledStart, start))).limit(1);
+        if (existing) return { id: existing.id, created: false as const };
+        let insertedId: number | null = null;
+        try {
+          const [inserted] = await tx.insert(serviceVisits).values({ userId: ctx.user.id, jobId: plan.jobId, recurringServicePlanId: plan.id, title: plan.serviceName, scheduledStart: start, scheduledEnd: end, clientVisible: false });
+          insertedId = Number(inserted.insertId);
+        } catch (error) {
+          if (!String(error).includes("serviceVisits_recurring_plan_start_unique_idx")) throw error;
+          const [duplicate] = await tx.select({ id: serviceVisits.id }).from(serviceVisits).where(and(eq(serviceVisits.userId, ctx.user.id), eq(serviceVisits.recurringServicePlanId, plan.id), eq(serviceVisits.scheduledStart, start))).limit(1);
+          if (duplicate) return { id: duplicate.id, created: false as const };
+          throw error;
+        }
+        const recurrenceInput = { frequency: plan.frequency, weekday: plan.weekday, dayOfMonth: plan.dayOfMonth, startDate: plan.startDate, endDate: plan.endDate } as const;
+        const nextDate = nextRecurringServiceDate(recurrenceInput, start.toISOString().slice(0, 10));
+        const nextAfterGenerated = nextDate === start.toISOString().slice(0, 10) ? nextRecurringServiceDate(recurrenceInput, new Date(start.getTime() + 86_400_000).toISOString().slice(0, 10)) : nextDate;
+        const nextVisitAt = nextAfterGenerated ? new Date(`${nextAfterGenerated}T${plan.startTime}:00.000Z`) : null;
+        await tx.update(recurringServicePlans).set({ nextVisitAt }).where(and(eq(recurringServicePlans.id, plan.id), eq(recurringServicePlans.userId, ctx.user.id)));
+        return { id: insertedId!, created: true as const };
+      });
+      if (!txResult.created) return { id: txResult.id, created: false };
+      return { id: txResult.id, created: true };
     }),
   }),
 
@@ -11849,7 +11929,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             .where(and(eq(jobChecklistTemplateItems.templateId, template.id), eq(jobChecklistTemplateItems.userId, ctx.user.id)))
             .orderBy(jobChecklistTemplateItems.sortOrder, jobChecklistTemplateItems.createdAt);
         }
-        const jobNumber = `JOB-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+        const jobNumber = generateJobNumber();
         const [result] = await db.insert(jobs).values({
           userId: ctx.user.id, clientId: input.clientId, title: input.title, description: input.description ?? null,
           status: input.status, priority: input.priority, startDate: input.startDate ?? null, targetDate: input.targetDate ?? null,
@@ -11870,19 +11950,23 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       .input(z.object({ bookingId: z.number().int().positive(), targetDate: safeOptionalString(32) }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const [booking] = await db.select().from(bookings).where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, ctx.user.id))).limit(1);
-        if (!booking?.clientId) throw new TRPCError({ code: "BAD_REQUEST", message: "This booking must be linked to a client before creating a job." });
-        const [existing] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.bookingId, booking.id), eq(jobs.userId, ctx.user.id))).limit(1);
-        if (existing) return { id: existing.id, existing: true };
-        const jobNumber = `JOB-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
-        const [result] = await db.insert(jobs).values({
-          userId: ctx.user.id, clientId: booking.clientId, bookingId: booking.id, jobNumber,
-          title: booking.service ?? `Work for ${booking.clientName}`, description: booking.notes ?? null,
-          status: "scheduled", priority: "normal", startDate: booking.date, targetDate: input.targetDate ?? booking.date,
+        // Lock the booking row and re-check inside the transaction so two
+        // concurrent clicks cannot create two jobs for the same booking.
+        return db.transaction(async (tx) => {
+          const [booking] = await tx.select().from(bookings).where(and(eq(bookings.id, input.bookingId), eq(bookings.userId, ctx.user.id))).limit(1).for("update");
+          if (!booking?.clientId) throw new TRPCError({ code: "BAD_REQUEST", message: "This booking must be linked to a client before creating a job." });
+          const [existing] = await tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.bookingId, booking.id), eq(jobs.userId, ctx.user.id))).limit(1);
+          if (existing) return { id: existing.id, existing: true };
+          const jobNumber = generateJobNumber();
+          const [result] = await tx.insert(jobs).values({
+            userId: ctx.user.id, clientId: booking.clientId, bookingId: booking.id, jobNumber,
+            title: booking.service ?? `Work for ${booking.clientName}`, description: booking.notes ?? null,
+            status: "scheduled", priority: "normal", startDate: booking.date, targetDate: input.targetDate ?? booking.date,
+          });
+          const jobId = Number(result.insertId);
+          await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId, actor: "system", eventType: "job_created_from_booking", message: `Created from booking on ${booking.date} at ${booking.time}.` });
+          return { id: jobId, existing: false };
         });
-        const jobId = Number(result.insertId);
-        await db.insert(jobActivities).values({ userId: ctx.user.id, jobId, actor: "system", eventType: "job_created_from_booking", message: `Created from booking on ${booking.date} at ${booking.time}.` });
-        return { id: jobId, existing: false };
       }),
 
     update: protectedProcedure
@@ -11967,13 +12051,16 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       .input(z.object({ jobId: z.number().int().positive(), name: safeString(100), scheduledDate: safeOptionalString(32), notes: safeOptionalString(2000) }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const [job] = await db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1);
-        if (!job) throw new TRPCError({ code: "NOT_FOUND" });
-        const existing = await db.select({ position: jobPhases.position }).from(jobPhases).where(and(eq(jobPhases.jobId, input.jobId), eq(jobPhases.userId, ctx.user.id)));
-        const position = existing.reduce((max, phase) => Math.max(max, phase.position), 0) + 1;
-        const [result] = await db.insert(jobPhases).values({ userId: ctx.user.id, jobId: input.jobId, name: input.name, position, scheduledDate: input.scheduledDate ?? null, notes: input.notes ?? null });
-        await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: "phase_added", message: `Added project phase: ${input.name}.` });
-        return { id: Number(result.insertId), position };
+        const job = await db.transaction(async (tx) => {
+          const [lockedJob] = await tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, input.jobId), eq(jobs.userId, ctx.user.id))).limit(1).for("update");
+          if (!lockedJob) throw new TRPCError({ code: "NOT_FOUND" });
+          const existing = await tx.select({ position: jobPhases.position }).from(jobPhases).where(and(eq(jobPhases.jobId, input.jobId), eq(jobPhases.userId, ctx.user.id)));
+          const position = existing.reduce((max, phase) => Math.max(max, phase.position), 0) + 1;
+          const [result] = await tx.insert(jobPhases).values({ userId: ctx.user.id, jobId: input.jobId, name: input.name, position, scheduledDate: input.scheduledDate ?? null, notes: input.notes ?? null });
+          await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.jobId, actor: "owner", eventType: "phase_added", message: `Added project phase: ${input.name}.` });
+          return { id: Number(result.insertId), position };
+        });
+        return job;
       }),
 
     updatePhase: protectedProcedure

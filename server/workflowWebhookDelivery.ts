@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes }
 import { lookup } from "node:dns/promises";
 import https from "node:https";
 import net from "node:net";
-import { and, eq, inArray, lt, lte, or } from "drizzle-orm";
+import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { workflowWebhookDeliveries, workflowWebhooks } from "../drizzle/schema";
 import { type WorkflowWebhookEvent } from "../shared/workflowWebhooks";
@@ -200,7 +200,7 @@ async function attemptWorkflowWebhookDelivery(db: Database, userId: number, deli
       payloadCiphertext: delivered || terminal ? null : delivery.payloadCiphertext,
     }).where(and(eq(workflowWebhookDeliveries.id, deliveryId), eq(workflowWebhookDeliveries.userId, userId), eq(workflowWebhookDeliveries.status, "processing")));
     await db.update(workflowWebhooks).set({
-      failureCount: delivered ? 0 : subscription.failureCount + 1,
+      failureCount: delivered ? 0 : sql`${workflowWebhooks.failureCount} + 1`,
       lastDeliveredAt: delivered ? new Date() : subscription.lastDeliveredAt,
       lastError: delivered ? null : errorMessage,
       updatedAt: new Date(),
@@ -215,7 +215,7 @@ async function attemptWorkflowWebhookDelivery(db: Database, userId: number, deli
       terminalAt: terminal ? new Date() : null, nextAttemptAt: terminal ? null : nextRetryAt(attemptCount),
       processingStartedAt: null, payloadCiphertext: terminal ? null : delivery.payloadCiphertext,
     }).where(and(eq(workflowWebhookDeliveries.id, deliveryId), eq(workflowWebhookDeliveries.userId, userId), eq(workflowWebhookDeliveries.status, "processing")));
-    await db.update(workflowWebhooks).set({ failureCount: subscription.failureCount + 1, lastError: message, updatedAt: new Date() })
+    await db.update(workflowWebhooks).set({ failureCount: sql`${workflowWebhooks.failureCount} + 1`, lastError: message, updatedAt: new Date() })
       .where(and(eq(workflowWebhooks.id, subscription.id), eq(workflowWebhooks.userId, userId)));
     return terminal ? "terminal" : "retryable";
   }

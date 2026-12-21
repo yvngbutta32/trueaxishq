@@ -148,8 +148,19 @@ publicApiRouter.post("/clients", asyncRoute(async (req: Request, res: Response) 
   const parsed = createClientSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: { code: "invalid_request", message: bodyError(parsed) } }); return; }
   const initials = parsed.data.name.split(/\s+/).map(part => part[0]?.toUpperCase() ?? "").slice(0, 2).join("") || "?";
-  const [result] = await db.insert(clients).values({ userId: req.apiKeyUserId!, name: parsed.data.name, email: parsed.data.email || null, phone: parsed.data.phone || null, service: parsed.data.service || null, avatarInitials: initials });
-  res.status(201).json({ data: { id: Number(result.insertId), name: parsed.data.name } });
+  let created: { insertId: number | bigint };
+  try {
+    [created] = await db.insert(clients).values({ userId: req.apiKeyUserId!, name: parsed.data.name, email: parsed.data.email || null, phone: parsed.data.phone || null, service: parsed.data.service || null, avatarInitials: initials });
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;
+    const message = error instanceof Error ? error.message : String(error);
+    if (code === "ER_DUP_ENTRY" || message.includes("clients_user_email_unique_idx") || message.includes("Duplicate") || message.includes("duplicate") || message.includes("1062")) {
+      res.status(409).json({ error: { code: "conflict", message: "A client with this email already exists." } });
+      return;
+    }
+    throw error;
+  }
+  res.status(201).json({ data: { id: Number(created.insertId), name: parsed.data.name } });
 }));
 
 const JOB_STATUSES = ["lead", "quoted", "approved", "scheduled", "in_progress", "awaiting_client", "completed", "cancelled"] as const;

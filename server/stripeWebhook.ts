@@ -278,6 +278,11 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
           let settled = false;
           let appliedCents = 0;
           await db.transaction(async (tx) => {
+            // Lock the invoice row first so two different Checkout sessions for
+            // the same invoice cannot both pass the balance check at once.
+            const [lockedInvoice] = await tx.select({ id: invoices.id }).from(invoices)
+              .where(eq(invoices.id, invIdNum)).limit(1).for("update");
+            if (!lockedInvoice) return;
             // A session may only settle an invoice once. The unique session id
             // covers replays and crash recovery between commit and receipt update.
             const [alreadyApplied] = await tx.select({ id: invoicePayments.id })
