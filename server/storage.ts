@@ -72,11 +72,6 @@ export async function storagePut(
   return { key, url: signedUrl(key) };
 }
 
-export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
-  const key = normalizeKey(relKey);
-  return { key, url: signedUrl(key) };
-}
-
 export async function readStoredFile(relKey: string): Promise<Buffer> {
   return readFile(storageFilePath(relKey));
 }

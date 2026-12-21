@@ -20,17 +20,6 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label = "operati
 }
 
 /**
- * Safely parses JSON without throwing. Returns null on failure.
- */
-export function safeJsonParse<T = unknown>(str: string): T | null {
-  try {
-    return JSON.parse(str) as T;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Sleeps for the specified number of milliseconds.
  */
 export function sleep(ms: number): Promise<void> {

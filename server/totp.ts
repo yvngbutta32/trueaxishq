@@ -72,13 +72,6 @@ export function totpAt(secret: Buffer, epochSeconds: number, digits = DEFAULT_DI
   return hotp(secret, Math.floor(epochSeconds / DEFAULT_PERIOD_SECONDS), digits);
 }
 
-/** Current TOTP code for a base32 secret. */
-export function currentTotp(base32Secret: string): string {
-  const secret = base32Decode(base32Secret);
-  if (!secret) throw new Error("Invalid base32 secret");
-  return totpAt(secret, Math.floor(Date.now() / 1000));
-}
-
 /**
  * Verify a 6-digit code against a base32 secret with a ±1 time-step window
  * (standard Authenticator tolerance for clock drift).

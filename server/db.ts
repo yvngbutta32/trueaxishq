@@ -61,10 +61,6 @@ export async function getDb() {
   return null;
 }
 
-export function isDbAvailable() {
-  return _db !== null;
-}
-
 // ─── Retry wrapper ────────────────────────────────────────────────────────────
 async function withRetry<T>(
   operation: () => Promise<T>,
