@@ -912,7 +912,7 @@ export function startBackgroundJobs() {
   startTimer = setTimeout(runAll, 10_000);
   // Then every hour
   interval = setInterval(runAll, 60 * 60 * 1000);
-  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 12 jobs)");
+  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 14 jobs)");
 }
 
 /** Stop the scheduler cleanly (called during graceful shutdown). */
