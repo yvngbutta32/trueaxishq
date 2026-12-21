@@ -48,9 +48,14 @@ export function renderCampaignBody(body: string, name: string, business: string)
 export async function executeCampaignSend(db: Db, campaignId: number, userId: number): Promise<{ sent: number; delivered: number; failed: number }> {
   const [campaign] = await db.select().from(campaigns).where(and(eq(campaigns.id, campaignId), eq(campaigns.userId, userId))).limit(1);
   if (!campaign) throw new Error("Campaign not found.");
+  if (campaign.status === "sending" || campaign.status === "sent") throw new Error("Campaign already sent or in progress.");
   const recipients = await resolveCampaignAudience(db, userId, campaign.audience as CampaignAudience);
   if (recipients.length === 0) throw new Error("No recipients match this audience.");
-  await db.update(campaigns).set({ status: "sending", recipientCount: recipients.length }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, userId)));
+  // Atomically claim the send: only the first caller transitions status to
+  // "sending". Concurrent callers (e.g. a scheduled sweep racing a manual
+  // send) see 0 affected rows and abort instead of double-sending.
+  const claim = await db.update(campaigns).set({ status: "sending", recipientCount: recipients.length }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, userId), eq(campaigns.status, campaign.status)));
+  if (!claim[0]?.affectedRows) throw new Error("Campaign already sent or in progress.");
   const [user] = await db.select({ name: users.name, businessName: users.businessName }).from(users).where(eq(users.id, userId)).limit(1);
   const business = user?.businessName || user?.name || "Your service provider";
   let delivered = 0;
@@ -86,6 +91,8 @@ export async function runScheduledCampaigns(): Promise<void> {
       await executeCampaignSend(db, c.id, c.userId);
       logger.info(`[Jobs] Scheduled campaign ${c.id} sent.`);
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes("already sent or in progress")) continue;
       logger.exception(err, `[Jobs] Scheduled campaign ${c.id} failed:`);
       await db.update(campaigns).set({ status: "failed" }).where(eq(campaigns.id, c.id));
     }
