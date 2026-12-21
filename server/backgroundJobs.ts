@@ -25,12 +25,13 @@ import {
   jobs,
   reviewSettings,
   reviewRequests,
+  workflowWebhooks,
 } from "../drizzle/schema";
 import { sendSms, normalizePhoneToE164 } from "./_core/sms";
 import { sendMeteredSms } from "./_core/smsMeter";
 import { runScheduledCampaigns } from "./campaignSender";
 import { generateNextServiceVisit } from "./recurringServiceVisitGenerator";
-import { deliverWorkflowWebhookEvent } from "./workflowWebhookDelivery";
+import { deliverWorkflowWebhookEvent, processDueWorkflowWebhookDeliveries } from "./workflowWebhookDelivery";
 import { sendEmail, invoiceReminderEmail, followUpEmail, monthlyReportEmail, bookingReminderEmail, postSessionCheckInEmail, wasAcceptedByConfiguredSmtp } from "./_core/email";
 import { getRecurringInvoiceDeliveryOutcome } from "./recurringInvoiceDeliveryOutcome";
 import { processDueAutomations } from "./automationEngine";
@@ -831,6 +832,33 @@ async function runRecurringServiceVisitGeneration() {
   }
 }
 
+async function runWorkflowWebhookDeliveryRetry() {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const db = await getDb();
+      if (!db) return;
+      const owners = await db.selectDistinct({ userId: workflowWebhooks.userId }).from(workflowWebhooks).where(eq(workflowWebhooks.active, true));
+      for (const owner of owners) {
+        try {
+          await processDueWorkflowWebhookDeliveries(db, owner.userId, 25);
+        } catch (err) {
+          logger.exception(err, "[Jobs] Failed to process webhook deliveries", { userId: owner.userId });
+        }
+      }
+      return;
+    } catch (err: any) {
+      const isTransient = err?.code === "ECONNRESET" || err?.code === "ETIMEDOUT" || err?.code === "ECONNREFUSED";
+      logger.error(`[Jobs] runWorkflowWebhookDeliveryRetry error (attempt ${attempt}/2):`, { code: err?.code, message: err?.message });
+      if (isTransient && attempt < 2) {
+        resetDbConnection();
+        await new Promise((r) => setTimeout(r, 500));
+      } else {
+        return;
+      }
+    }
+  }
+}
+
 let startTimer: ReturnType<typeof setTimeout> | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -850,6 +878,7 @@ export function startBackgroundJobs() {
       ["review requests", runReviewRequestSweep],
       ["scheduled campaigns", runScheduledCampaigns],
       ["recurring service visits", runRecurringServiceVisitGeneration],
+      ["webhook delivery retry", runWorkflowWebhookDeliveryRetry],
     ];
     for (const [name, job] of jobs) {
       try {
