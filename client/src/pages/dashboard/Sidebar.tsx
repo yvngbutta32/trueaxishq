@@ -7,7 +7,6 @@ import { TRUEAXIS_LOGO_URL } from "@shared/const";
 import { useLocation } from "wouter";
 import { ChevronRight, Star } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { NAV_GROUPS } from "./navStructure";
 import { prefetchPanel } from "./panelPrefetch";
 import { type ActivePanel } from "./shared";
@@ -126,11 +125,6 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
             </div>
           </div>
         )}
-        {/* Theme: light / dark */}
-        <div className={collapsed ? "flex justify-center" : "flex justify-between items-center px-3"}>
-          {!collapsed && <span className="text-xs text-white/50">Appearance</span>}
-          <ThemeToggle compact className="text-white/50 border-white/15 hover:bg-white/10" />
-        </div>
         {/* Collapse / Expand toggle */}
         <button
           type="button"

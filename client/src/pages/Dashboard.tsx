@@ -21,6 +21,7 @@ import AIAssistant from "@/components/AIAssistant";
 import { HealthMonitor } from "@/components/HealthMonitor";
 import { PanelErrorBoundary } from "@/components/PanelErrorBoundary";
 import GlobalSearch from "@/components/GlobalSearch";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { PanelTabs } from "@/components/PanelTabs";
 import {
   LayoutDashboard, Users, Calendar, FileText, Mail,
@@ -545,6 +546,8 @@ export default function Dashboard() {
               <Search className="w-4 h-4 text-[var(--muted-foreground)]" />
             </button>
 
+            {/* Light / dark mode toggle */}
+            <ThemeToggle compact className="border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]" />
             {/* Health Monitor */}
             <HealthMonitor />
             {/* Notifications */}
