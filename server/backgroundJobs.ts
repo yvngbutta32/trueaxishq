@@ -30,6 +30,7 @@ import {
 import { sendSms, normalizePhoneToE164 } from "./_core/sms";
 import { sendMeteredSms } from "./_core/smsMeter";
 import { runScheduledCampaigns } from "./campaignSender";
+import { runDailyDigest } from "./digestHandler";
 import { processDueStripeEvents } from "./stripeWebhook";
 import { generateNextServiceVisit } from "./recurringServiceVisitGenerator";
 import { deliverWorkflowWebhookEvent, processDueWorkflowWebhookDeliveries } from "./workflowWebhookDelivery";
@@ -878,6 +879,21 @@ async function runStripeEventRecovery() {
   }
 }
 
+let lastDigestDate: string | null = null;
+
+async function runDailyDigestJob() {
+  const now = new Date();
+  if (now.getUTCHours() !== 8) return;
+  const dateKey = now.toISOString().slice(0, 10);
+  if (lastDigestDate === dateKey) return;
+  try {
+    const summary = await runDailyDigest();
+    if (summary) lastDigestDate = dateKey;
+  } catch (err) {
+    console.error("[Jobs] runDailyDigestJob error:", err);
+  }
+}
+
 let startTimer: ReturnType<typeof setTimeout> | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -899,6 +915,7 @@ export function startBackgroundJobs() {
       ["recurring service visits", runRecurringServiceVisitGeneration],
       ["webhook delivery retry", runWorkflowWebhookDeliveryRetry],
       ["stripe event recovery", runStripeEventRecovery],
+      ["daily digest", runDailyDigestJob],
     ];
     for (const [name, job] of jobs) {
       try {
@@ -912,7 +929,7 @@ export function startBackgroundJobs() {
   startTimer = setTimeout(runAll, 10_000);
   // Then every hour
   interval = setInterval(runAll, 60 * 60 * 1000);
-  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 14 jobs)");
+  logger.info("[Jobs] Background jobs scheduled (every 1 hour, 15 jobs)");
 }
 
 /** Stop the scheduler cleanly (called during graceful shutdown). */
