@@ -156,7 +156,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
       {/* Modal */}
       <div
         className="relative w-full max-w-xl rounded-lg overflow-hidden shadow-2xl border border-[var(--border)] search-modal-enter"
-        style={{ background: "#FFFFFF" }}
+        style={{ background: "var(--card)" }}
       >
         {/* Search input row */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)]">
@@ -197,7 +197,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
               <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {OPERATIONAL_SHORTCUTS.map(shortcut => {
                   const Icon = shortcut.icon;
-                  return <button key={shortcut.panel} type="button" onClick={() => { onNavigate(shortcut.panel); onClose(); }} className="flex min-h-16 items-center gap-2.5 rounded-xl border border-[#E7E5E4] bg-[#FCFCFB] p-3 text-left transition hover:border-[#D4922A]/40 hover:bg-[#FFF9EF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E6B45]">
+                  return <button key={shortcut.panel} type="button" onClick={() => { onNavigate(shortcut.panel); onClose(); }} className="flex min-h-16 items-center gap-2.5 rounded-xl border border-[#E7E5E4] bg-[var(--muted)] p-3 text-left transition hover:border-[#D4922A]/40 hover:bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E6B45]">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${shortcut.color}16`, color: shortcut.color }}><Icon className="h-4 w-4" aria-hidden="true" /></span>
                     <span className="min-w-0"><span className="block truncate text-xs font-bold text-[var(--foreground)]">{shortcut.label}</span><span className="mt-0.5 block truncate text-[10px] text-[#666]">{shortcut.detail}</span></span>
                   </button>;

@@ -379,6 +379,113 @@
 
   --focus-ring-color:  #E8A840;
 
+  /* ── Dark-mode tint inversion (light tints <-> dark text) ─────────────
+     Only the lightest (50-200) and darkest (700-900) shades swap so that
+     bg-*-50 surfaces dim and text-*-800/900 brightens in dark mode, while
+     mid-tones (300-600) keep their saturated brand color. */
+  --color-amber-50: #523608;
+  --color-amber-900: #FBF6EB;
+  --color-amber-100: #6E4A0C;
+  --color-amber-800: #F5EBD4;
+  --color-amber-200: #7A5210;
+  --color-amber-700: #EBD7AC;
+  --color-blue-50: #161F2C;
+  --color-blue-900: #F0F3F7;
+  --color-blue-100: #1E2B3D;
+  --color-blue-800: #E2E8F0;
+  --color-blue-200: #2C3D56;
+  --color-blue-700: #C3D0E0;
+  --color-cyan-50: #161F2C;
+  --color-cyan-900: #F0F3F7;
+  --color-cyan-100: #1E2B3D;
+  --color-cyan-800: #E2E8F0;
+  --color-cyan-200: #2C3D56;
+  --color-cyan-700: #C3D0E0;
+  --color-emerald-50: #0B2418;
+  --color-emerald-900: #F0F5F2;
+  --color-emerald-100: #0F3424;
+  --color-emerald-800: #DEEAE1;
+  --color-emerald-200: #13442D;
+  --color-emerald-700: #BBD4C3;
+  --color-fuchsia-50: #4A140E;
+  --color-fuchsia-900: #FAF0EE;
+  --color-fuchsia-100: #641D14;
+  --color-fuchsia-800: #F3DCD8;
+  --color-fuchsia-200: #822619;
+  --color-fuchsia-700: #E5B7AF;
+  --color-green-50: #0B2418;
+  --color-green-900: #F0F5F2;
+  --color-green-100: #0F3424;
+  --color-green-800: #DEEAE1;
+  --color-green-200: #13442D;
+  --color-green-700: #BBD4C3;
+  --color-indigo-50: #161F2C;
+  --color-indigo-900: #F0F3F7;
+  --color-indigo-100: #1E2B3D;
+  --color-indigo-800: #E2E8F0;
+  --color-indigo-200: #2C3D56;
+  --color-indigo-700: #C3D0E0;
+  --color-lime-50: #0B2418;
+  --color-lime-900: #F0F5F2;
+  --color-lime-100: #0F3424;
+  --color-lime-800: #DEEAE1;
+  --color-lime-200: #13442D;
+  --color-lime-700: #BBD4C3;
+  --color-orange-50: #523608;
+  --color-orange-900: #FBF6EB;
+  --color-orange-100: #6E4A0C;
+  --color-orange-800: #F5EBD4;
+  --color-orange-200: #7A5210;
+  --color-orange-700: #EBD7AC;
+  --color-pink-50: #4A140E;
+  --color-pink-900: #FAF0EE;
+  --color-pink-100: #641D14;
+  --color-pink-800: #F3DCD8;
+  --color-pink-200: #822619;
+  --color-pink-700: #E5B7AF;
+  --color-purple-50: #161F2C;
+  --color-purple-900: #F0F3F7;
+  --color-purple-100: #1E2B3D;
+  --color-purple-800: #E2E8F0;
+  --color-purple-200: #2C3D56;
+  --color-purple-700: #C3D0E0;
+  --color-red-50: #4A140E;
+  --color-red-900: #FAF0EE;
+  --color-red-100: #641D14;
+  --color-red-800: #F3DCD8;
+  --color-red-200: #822619;
+  --color-red-700: #E5B7AF;
+  --color-rose-50: #4A140E;
+  --color-rose-900: #FAF0EE;
+  --color-rose-100: #641D14;
+  --color-rose-800: #F3DCD8;
+  --color-rose-200: #822619;
+  --color-rose-700: #E5B7AF;
+  --color-sky-50: #161F2C;
+  --color-sky-900: #F0F3F7;
+  --color-sky-100: #1E2B3D;
+  --color-sky-800: #E2E8F0;
+  --color-sky-200: #2C3D56;
+  --color-sky-700: #C3D0E0;
+  --color-teal-50: #0B2418;
+  --color-teal-900: #F0F5F2;
+  --color-teal-100: #0F3424;
+  --color-teal-800: #DEEAE1;
+  --color-teal-200: #13442D;
+  --color-teal-700: #BBD4C3;
+  --color-violet-50: #161F2C;
+  --color-violet-900: #F0F3F7;
+  --color-violet-100: #1E2B3D;
+  --color-violet-800: #E2E8F0;
+  --color-violet-200: #2C3D56;
+  --color-violet-700: #C3D0E0;
+  --color-yellow-50: #523608;
+  --color-yellow-900: #FBF6EB;
+  --color-yellow-100: #6E4A0C;
+  --color-yellow-800: #F5EBD4;
+  --color-yellow-200: #7A5210;
+  --color-yellow-700: #EBD7AC;
+
   /* ── Dark-mode ramp inversion for neutral grays/slates ─────────────────
      In light mode gray-50 is the lightest surface and gray-900 the darkest
      text. In dark mode that ramp flips so surfaces dim and text brightens.

@@ -216,7 +216,7 @@ export default function RevenueForecastPanel() {
             <XAxis dataKey="name" tick={{ fill: "color-mix(in oklab, var(--foreground) 40%, transparent)", fontSize: 11 }} axisLine={false} tickLine={false} />
             <YAxis tickFormatter={v => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} tick={{ fill: "color-mix(in oklab, var(--foreground) 40%, transparent)", fontSize: 10 }} axisLine={false} tickLine={false} width={45} />
             <Tooltip
-              contentStyle={{ background: "#FFFFFF", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }}
+              contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--foreground)" }}
               labelStyle={{ color: "var(--foreground)", fontWeight: 600 }}
               formatter={(value: number, name: string) => [`$${value.toLocaleString()}`, name]}
             />
