@@ -9477,6 +9477,15 @@ Only include actions when you have actually generated a complete draft. For gene
             caption: responseId ? `Intake response #${responseId}` : "Intake estimate photo",
           }))); 
         }
+        // Notify the owner that a new intake response arrived.
+        await createInAppNotification({
+          userId: form.userId,
+          title: `New intake response: ${form.name}`,
+          body: `${input.respondentName || input.respondentEmail || "A respondent"} submitted "${form.name}".`,
+          type: "info",
+          link: "/dashboard?panel=outreach",
+        }).catch(() => {});
+
         // Send auto-reply email to respondent
         if (input.respondentEmail) {
           const [host] = await db.select({ name: users.name, businessName: users.businessName, bookingUsername: users.bookingUsername })
