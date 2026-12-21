@@ -382,7 +382,7 @@ function TwoFactorSection() {
     <div className="bg-white rounded-xl border border-[var(--border)] p-6 space-y-4">
       <h3 className="font-bold text-sm text-[var(--foreground)] flex items-center gap-2">
         <ShieldCheck className="w-4 h-4 text-amber-ink" />Two-Factor Authentication
-        <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${enabled ? "bg-emerald-100 text-emerald-700" : "bg-[#F2F0EC] text-[var(--muted-foreground)]"}`}>
+        <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${enabled ? "bg-emerald-100 text-emerald-700" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>
           {enabled ? "Enabled" : "Off"}
         </span>
       </h3>
@@ -591,14 +591,14 @@ const API_ENDPOINTS = [
 function ApiReference() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-t border-[#EFEEE9] pt-4 space-y-3">
+    <div className="border-t border-[var(--border)] pt-4 space-y-3">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-left py-2" aria-expanded={open}>
         <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-amber-ink" />REST API reference {open ? "—" : "+"}</span>
       </button>
       {open && (
         <>
           <p className="text-xs text-[var(--muted-foreground)]">Send <code className="font-mono bg-[var(--background)] px-1 rounded">Authorization: Bearer sk_live_…</code> with every request. Success returns <code className="font-mono bg-[var(--background)] px-1 rounded">{'{ data }'}</code>; errors return <code className="font-mono bg-[var(--background)] px-1 rounded">{'{ error: { code, message } }'}</code>. Rate limit: 600 requests/minute per key (X-RateLimit headers included).</p>
-          <div className="rounded-lg border border-[#EFEEE9] divide-y divide-[#EFEEE9]">
+          <div className="rounded-lg border border-[var(--border)] divide-y divide-[var(--border)]">
             {API_ENDPOINTS.map(endpoint => (
               <div key={`${endpoint.method} ${endpoint.path}`} className="p-2.5">
                 <p className="text-xs font-mono"><span className={endpoint.method === "GET" ? "text-emerald-700" : endpoint.method === "POST" ? "text-amber-ink" : "text-blue-700"}>{endpoint.method}</span> <span className="text-[var(--foreground)]">{endpoint.path}</span></p>

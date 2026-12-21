@@ -72,10 +72,10 @@ function ResultView({ name, result, metric }: { name: string; result: ReportResu
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-2 overflow-x-auto rounded-lg border border-[#EFEEE9]">
+            <div className="mt-2 overflow-x-auto rounded-lg border border-[var(--border)]">
               <table className="w-full text-sm">
                 <thead><tr className="bg-[var(--background)] text-left text-xs uppercase tracking-wide text-[var(--muted-foreground)]"><th className="px-3 py-2">{result.keyLabel}</th><th className="px-3 py-2 text-right">{result.metricLabel}</th></tr></thead>
-                <tbody className="divide-y divide-[#EFEEE9]">
+                <tbody className="divide-y divide-[var(--border)]">
                   {result.rows.map(row => <tr key={row.key}><td className="px-3 py-2 text-[var(--foreground)]">{row.key}</td><td className="px-3 py-2 text-right font-semibold text-[var(--foreground)]">{format(row.value)}</td></tr>)}
                 </tbody>
               </table>
@@ -177,7 +177,7 @@ function BuilderTab({ editing, onDone }: { editing: SavedReport | null; onDone: 
           <Field label="From (optional)" value={dateFrom} onChange={v => { setDateFrom(v); setPreviewed(false); }} type="date" />
           <Field label="To (optional)" value={dateTo} onChange={v => { setDateTo(v); setPreviewed(false); }} type="date" />
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#EFEEE9] pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
           <Button onClick={runPreview} disabled={preview.isFetching} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">{preview.isFetching ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Play className="h-4 w-4 mr-1" />} Run preview</Button>
           {previewed && !preview.isFetching && !preview.error && preview.data && (
             <Button variant="outline" className="border-[var(--border)]" onClick={() => { setSaveName(editing?.name ?? `${DATASET_LABELS[dataset]} — ${METRIC_LABELS[metric]}`); setSaveOpen(true); }}><Plus className="h-4 w-4 mr-1" /> {editing ? "Update saved report" : "Save this report"}</Button>
@@ -217,7 +217,7 @@ function MyReportsTab({ onEdit }: { onEdit: (report: SavedReport) => void }) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
+      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[var(--border)]">
         {reports.isLoading ? <div className="p-5"><Skeleton className="h-12" /></div>
           : reports.error ? <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load saved reports: {reports.error.message}</p><Button size="sm" variant="outline" className="mt-3 border-[var(--border)]" onClick={() => void reports.refetch()}>Try again</Button></div>
           : reports.data?.length === 0 ? <PanelEmpty icon={FileBarChart} title="No saved reports yet" description="No saved reports yet. Build one in the Builder tab — pick your data, measure, and filters, preview it, then save." />

@@ -52,7 +52,7 @@ const sections = [
 export default function Security() {
   const [, navigate] = useLocation();
   return (
-    <div className="min-h-screen bg-[#FBFAF8]" style={{ color: "var(--foreground)" }}>
+    <div className="min-h-screen bg-[var(--muted)]" style={{ color: "var(--foreground)" }}>
       <div className="container max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-8">
           <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Back to home">
@@ -69,7 +69,7 @@ export default function Security() {
 
         <div className="mt-6 space-y-4">
           {sections.map(section => (
-            <section key={section.title} className="rounded-xl border border-[#EFEEE9] bg-white p-5">
+            <section key={section.title} className="rounded-xl border border-[var(--border)] bg-white p-5">
               <h2 className="text-sm font-bold flex items-center gap-2"><section.icon className="w-4 h-4 text-amber-ink" /> {section.title}</h2>
               <ul className="mt-3 space-y-2">
                 {section.points.map(point => (
@@ -83,7 +83,7 @@ export default function Security() {
           ))}
         </div>
 
-        <section className="mt-6 rounded-xl border border-[#D4922A]/25 bg-[#fffaf0] p-5">
+        <section className="mt-6 rounded-xl border border-[#D4922A]/25 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-5">
           <h2 className="text-sm font-bold">Found a vulnerability?</h2>
           <p className="mt-1 text-sm text-[#4A4A4A] leading-6">
             Email <a href="mailto:security@trueaxishq.com" className="text-amber-ink hover:underline">security@trueaxishq.com</a> with

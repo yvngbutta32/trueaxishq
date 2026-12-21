@@ -96,7 +96,7 @@ export default function ProposalSign() {
   // ── Loading ────────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center" role="status">
+      <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center" role="status">
         <div className="text-center space-y-3">
           <Loader2 className="w-10 h-10 text-amber-ink animate-spin mx-auto" aria-hidden="true" />
           <p className="text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] text-sm">Loading proposal…</p>
@@ -192,7 +192,7 @@ export default function ProposalSign() {
 
   // ── Main view ──────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
+    <div className="min-h-screen bg-[var(--muted)] text-[var(--foreground)]">
       {/* Header */}
       <div className="border-b border-[var(--border)] bg-[var(--card)]/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">

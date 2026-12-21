@@ -11,7 +11,7 @@ const COMPETITOR_NAMES: Record<CompetitorKey, string> = {
   serviceTitan: "ServiceTitan",
 };
 
-const CARD = "rounded-xl border border-[#EFEEE9] bg-white p-5";
+const CARD = "rounded-xl border border-[var(--border)] bg-white p-5";
 
 function SourceLink({ url, label }: { url: string; label: string }) {
   return (
@@ -42,7 +42,7 @@ export default function Compare() {
   useEffect(() => { document.title = "Compare — TrueAxis HQ"; }, []);
 
   return (
-    <div className="min-h-screen bg-[#FBFAF8]" style={{ color: "var(--foreground)" }}>
+    <div className="min-h-screen bg-[var(--muted)]" style={{ color: "var(--foreground)" }}>
       <a
         href="#compare-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#1C2333] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -157,7 +157,7 @@ export default function Compare() {
           <button
             type="button"
             onClick={() => scrollToId("compare-content")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#EFEEE9] bg-white px-3 py-2 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] min-h-9 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] min-h-9 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
           >
             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> Back to top
           </button>

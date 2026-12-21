@@ -167,7 +167,7 @@ export default function ImportPanel() {
           const reached = i <= stepIndex;
           const active = step === id;
           return (
-            <li key={id} aria-current={active ? "step" : undefined} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-white" : reached ? "bg-[#EDE9E1] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
+            <li key={id} aria-current={active ? "step" : undefined} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-white" : reached ? "bg-[var(--muted)] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
               <span className={active ? "" : reached ? "text-amber-ink" : ""}>{i + 1}.</span> {label}
             </li>
           );
@@ -196,7 +196,7 @@ export default function ImportPanel() {
               <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Service names, prices, units, and categories — ready for proposals and invoices.</p>
             </button>
           </div>
-          <div className="rounded-lg border border-[#D4922A]/25 bg-[#fffaf0] p-5">
+          <div className="rounded-lg border border-[#D4922A]/25 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-5">
             <h3 className="text-sm font-bold text-[var(--foreground)]">Where do I get a CSV?</h3>
             <p className="mt-1 text-sm leading-relaxed text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">
               Jobber, Housecall Pro, ServiceTitan, ServiceM8, and Buildertrend can all export client data as CSV from their
@@ -212,14 +212,14 @@ export default function ImportPanel() {
           <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-bold text-[var(--foreground)]">{target === "clients" ? "Client list" : "Price book"} CSV</h2>
-              <button type="button" onClick={() => downloadTemplate(target)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[color-mix(in oklab, var(--foreground) 14.0%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
+              <button type="button" onClick={() => downloadTemplate(target)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[color-mix(in oklab, var(--foreground) 14.0%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                 <Download className="h-3.5 w-3.5" /> Download a blank template
               </button>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr]">
               <div>
                 <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f); }} />
-                <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in oklab, var(--foreground) 20%, transparent)] px-5 py-4 text-sm font-bold text-[var(--foreground)] hover:border-[#D4922A]/60 hover:bg-[#fffaf0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
+                <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[color-mix(in oklab, var(--foreground) 20%, transparent)] px-5 py-4 text-sm font-bold text-[var(--foreground)] hover:border-[#D4922A]/60 hover:bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                   <FileUp className="h-5 w-5 text-amber-ink" /> Choose CSV file
                 </button>
               </div>
@@ -239,7 +239,7 @@ export default function ImportPanel() {
               </div>
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setStep("target")} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Back</button>
+              <button type="button" onClick={() => setStep("target")} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Back</button>
               <button
                 disabled={csvText.trim().length < 10 || previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target })}
@@ -287,7 +287,7 @@ export default function ImportPanel() {
               ))}
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setStep("paste")} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Back</button>
+              <button type="button" onClick={() => setStep("paste")} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Back</button>
               <button
                 disabled={previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target, mapping })}
@@ -351,7 +351,7 @@ export default function ImportPanel() {
           )}
 
           <div className="flex justify-end gap-2">
-                          <button type="button" onClick={reset} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Start over</button>
+                          <button type="button" onClick={reset} className="min-h-11 rounded-lg px-4 py-2 text-sm font-bold text-[var(--muted-foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">Start over</button>
             <button
               disabled={preview.validRows === 0 || commitMutation.isPending}
               onClick={() => commitMutation.mutate({ csv: csvText, target, mapping, duplicateMode })}
@@ -397,7 +397,7 @@ export default function ImportPanel() {
         </section>
       )}
 
-      <section aria-labelledby="demo-heading" className="mt-10 rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[#FAFAF8] p-5">
+      <section aria-labelledby="demo-heading" className="mt-10 rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[var(--muted)] p-5">
         <h3 id="demo-heading" className="flex items-center gap-2 font-bold text-[var(--foreground)]"><Sparkles className="h-4 w-4" /> Try it with sample data</h3>
         <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 70%, transparent)]">
           Not ready to import your real list? Seed four sample clients with jobs, bookings, and invoices to explore every dashboard with realistic data.
@@ -432,7 +432,7 @@ export default function ImportPanel() {
         {demoError && <p className="mt-2 text-sm font-bold text-[#B42318]">{demoError}</p>}
       </section>
 
-      <section aria-labelledby="export-heading" className="mt-10 rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[#FAFAF8] p-5">
+      <section aria-labelledby="export-heading" className="mt-10 rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[var(--muted)] p-5">
         <h3 id="export-heading" className="flex items-center gap-2 font-bold text-[var(--foreground)]"><HardDriveDownload className="h-4 w-4" /> Export all your data</h3>
         <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 70%, transparent)]">
           Download your entire workspace — clients, jobs, invoices, proposals, photos metadata, team, inventory and more — as one JSON backup file.

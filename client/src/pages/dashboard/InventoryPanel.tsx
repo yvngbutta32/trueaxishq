@@ -84,7 +84,7 @@ function ItemsTab() {
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Add a warehouse or truck under Locations first — stock movements need somewhere to live.</div>
       )}
 
-      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
+      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[var(--border)]">
         {items.isLoading ? <div className="p-5"><Skeleton className="h-16" /></div>
           : items.error ? <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load inventory: {items.error.message}</p><Button size="sm" variant="outline" className="mt-3 border-[var(--border)]" onClick={() => void items.refetch()}>Try again</Button></div>
           : items.data?.length === 0 ? <PanelEmpty icon={Package} title="No items yet" description="No items yet. Add the materials you keep on hand — filters, blades, fittings — to track what's on the truck." action={<Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add item</Button>} />
@@ -324,7 +324,7 @@ function LocationsTab() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
+      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[var(--border)]">
         {locations.isLoading ? <div className="p-5"><Skeleton className="h-12" /></div>
           : locations.data?.length === 0 ? <PanelEmpty icon={Warehouse} title="No locations yet" description="Add your warehouse and each truck to track stock where it actually lives." />
           : locations.data!.map(location => (
@@ -354,7 +354,7 @@ function MovementsTab() {
   return (
     <div className="space-y-5">
       <h3 className="font-bold text-[var(--foreground)]">Recent stock movements</h3>
-      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[#EFEEE9]">
+      <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[var(--border)]">
         {movements.isLoading ? <div className="p-5"><Skeleton className="h-12" /></div>
           : movements.data?.length === 0 ? <PanelEmpty icon={RefreshCw} title="No movements yet" description="Receives, adjustments, and job usage will appear here as a permanent audit trail." />
           : movements.data!.map(movement => (

@@ -126,7 +126,7 @@ export default function IntakeFormPage() {
       ? `${window.location.origin}/book/${formData.hostBookingUsername}`
       : null;
     return (
-      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center p-4">
         <div role="status" className="max-w-md w-full text-center">
           <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
             <CheckCircle className="w-8 h-8 text-emerald-400" />
@@ -163,7 +163,7 @@ export default function IntakeFormPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center p-4">
         <div className="max-w-lg w-full space-y-4">
           <Skeleton className="h-8 w-48 mx-auto" />
           <Skeleton className="h-4 w-64 mx-auto" />
@@ -178,7 +178,7 @@ export default function IntakeFormPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center p-4">
       <div className="max-w-lg w-full">
         {/* Header */}
         <div className="text-center mb-8">

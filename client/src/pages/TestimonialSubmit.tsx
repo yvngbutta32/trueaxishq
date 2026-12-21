@@ -28,7 +28,7 @@ export default function TestimonialSubmit() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center" role="status">
+      <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center" role="status">
         <div className="text-center"><Loader2 className="mx-auto w-8 h-8 text-amber-ink animate-spin" aria-hidden="true" /><p className="mt-3 text-sm text-gray-600">Loading your feedback form…</p></div>
       </div>
     );
@@ -40,7 +40,7 @@ export default function TestimonialSubmit() {
 
   if (data.status !== "requested" || submitted) {
     return (
-      <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center p-4">
         <div role="status" className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
           <CheckCircle2 className="w-14 h-14 text-green-500 mx-auto mb-4" aria-hidden="true" />
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Thank You!</h1>
@@ -52,7 +52,7 @@ export default function TestimonialSubmit() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#F2F0EC] flex items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-[var(--muted)] flex items-center justify-center p-4">
       <div className="bg-white rounded-lg shadow-lg overflow-hidden max-w-lg w-full">
         {/* Header */}
         <div className="bg-gradient-to-r from-[#D4922A] to-[#D4911A] p-6 text-white">

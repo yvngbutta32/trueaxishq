@@ -49,7 +49,7 @@ export default function Status() {
         ? { label: "Degraded performance — database connection issue", Icon: AlertTriangle, className: "bg-amber-50 border-amber-200 text-amber-800" }
         : health.kind === "unreachable"
           ? { label: "This device cannot reach TrueAxis HQ right now", Icon: AlertTriangle, className: "bg-rose-50 border-rose-200 text-rose-800" }
-          : { label: "Checking system status…", Icon: RefreshCw, className: "bg-[var(--background)] border-[#EFEEE9] text-[var(--muted-foreground)]" };
+          : { label: "Checking system status…", Icon: RefreshCw, className: "bg-[var(--background)] border-[var(--border)] text-[var(--muted-foreground)]" };
 
   const components = [
     { name: "Web application", detail: "The app you're using right now", live: health.kind === "healthy" || health.kind === "degraded" },
@@ -91,7 +91,7 @@ export default function Status() {
 
         <section aria-labelledby="components-heading" className="mt-8">
           <h2 id="components-heading" className="text-sm font-bold uppercase tracking-widest text-[var(--muted-foreground)] mb-3">Components</h2>
-          <div className="rounded-xl border border-[#EFEEE9] divide-y divide-[#EFEEE9] bg-white">
+          <div className="rounded-xl border border-[var(--border)] divide-y divide-[var(--border)] bg-white">
             {components.map(component => (
               <div key={component.name} className="flex items-center justify-between p-4">
                 <div>
@@ -113,7 +113,7 @@ export default function Status() {
         <section aria-labelledby="incidents-heading" className="mt-8">
           <h2 id="incidents-heading" className="text-sm font-bold uppercase tracking-widest text-[var(--muted-foreground)] mb-3">Incident history</h2>
           {STATUS_INCIDENTS.length === 0 ? (
-            <div className="rounded-xl border border-[#EFEEE9] bg-white p-4">
+            <div className="rounded-xl border border-[var(--border)] bg-white p-4">
               <p className="text-sm font-semibold">No published incidents</p>
               <p className="text-xs text-[var(--muted-foreground)] mt-1">
                 Incident tracking began {formatChangelogDate(INCIDENT_TRACKING_BEGAN)} — and nothing has taken TrueAxis HQ
@@ -123,7 +123,7 @@ export default function Status() {
           ) : (
             <ol className="space-y-3">
               {STATUS_INCIDENTS.map(incident => (
-                <li key={incident.title} className="rounded-xl border border-[#EFEEE9] bg-white p-4">
+                <li key={incident.title} className="rounded-xl border border-[var(--border)] bg-white p-4">
                   <p className="text-sm font-semibold">{incident.title}</p>
                   <p className="text-xs text-ink-muted mt-0.5">{incident.began} → {incident.resolved} · {incident.components.join(", ")}</p>
                   <p className="text-sm text-[#4A4A4A] mt-2">{incident.summary}</p>
@@ -136,7 +136,7 @@ export default function Status() {
 
         <section aria-labelledby="monitoring-heading" className="mt-8">
           <h2 id="monitoring-heading" className="text-sm font-bold uppercase tracking-widest text-[var(--muted-foreground)] mb-3">How we monitor</h2>
-          <div className="rounded-xl border border-[#EFEEE9] bg-white p-4 flex gap-3">
+          <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex gap-3">
             <ShieldCheck className="w-5 h-5 text-amber-ink flex-shrink-0 mt-0.5" />
             <p className="text-sm text-[#4A4A4A]">
               The server exposes a public health endpoint that verifies the database connection on every check.

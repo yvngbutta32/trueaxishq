@@ -144,7 +144,7 @@ export default function LaunchReadiness({ onNavigate }: Props) {
         </section>
       ) : null}
 
-      <section className="rounded-lg border border-[#D4922A]/25 bg-[#fffaf0] p-5">
+      <section className="rounded-lg border border-[#D4922A]/25 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-5">
         <div className="flex gap-3">
           <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-amber-ink" aria-hidden="true" />
           <div>

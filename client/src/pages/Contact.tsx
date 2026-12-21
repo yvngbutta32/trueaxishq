@@ -108,7 +108,7 @@ export default function Contact() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
+    <div className="min-h-screen bg-[var(--muted)] text-[var(--foreground)]">
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between" aria-label="Contact page navigation">
         <button type="button" onClick={() => navigate("/")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] rounded px-2 py-1 min-h-11">
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />

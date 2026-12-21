@@ -36,7 +36,7 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
 
   return (
     <section className="mx-auto mb-6 max-w-4xl" aria-labelledby="first-hour-heading">
-      <div className="rounded-lg border border-[#D4922A]/25 bg-[#fffaf0] p-5">
+      <div className="rounded-lg border border-[#D4922A]/25 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex gap-3">
             <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-amber-ink" />
@@ -51,12 +51,12 @@ export default function OnboardingFirstHour({ setActivePanel }: Props) {
           </div>
           <div className="flex items-center gap-2">
             {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-ink" aria-label="Updating progress" />}
-            <button type="button" onClick={hideForSession} className="tap-target rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[#F0EEE9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A]" aria-label="Hide the first-hour checklist (reappears on your next visit until complete)"> <X className="h-5 w-5" aria-hidden="true" /> </button>
+            <button type="button" onClick={hideForSession} className="tap-target rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A]" aria-label="Hide the first-hour checklist (reappears on your next visit until complete)"> <X className="h-5 w-5" aria-hidden="true" /> </button>
           </div>
         </div>
 
         <div className="mt-4 flex items-center gap-2" role="progressbar" aria-valuemin={0} aria-valuemax={data.totalSteps} aria-valuenow={data.doneCount} aria-label="First-hour setup progress">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EDE9E1]">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--muted)]">
             <div className="h-full rounded-full bg-[#D4922A] transition-all" style={{ width: `${(data.doneCount / data.totalSteps) * 100}%` }} />
           </div>
           <p className="text-xs font-bold text-[var(--foreground)]">{data.doneCount}/{data.totalSteps}</p>

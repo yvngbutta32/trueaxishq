@@ -271,7 +271,7 @@ export default function ClientPortal() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center" role="status">
+      <div className="min-h-screen bg-[var(--muted)] flex items-center justify-center" role="status">
         <div className="text-center">
           <div className="w-10 h-10 border-4 border-[#D4922A] border-t-transparent rounded-full animate-spin mx-auto mb-4" aria-hidden="true" />
           <p className="text-gray-600 text-sm">Loading your portal...</p>
@@ -288,7 +288,7 @@ export default function ClientPortal() {
           <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full bg-[#1B2D4F] px-3 py-1.5 text-xs font-bold text-white">
             <span className="h-1.5 w-1.5 rounded-full bg-[#D4922A]" /> TrueAxis HQ Client Portal
           </div>
-          <div className="w-14 h-14 bg-[#FFF1F1] rounded-lg flex items-center justify-center mx-auto mb-4">
+          <div className="w-14 h-14 bg-[color-mix(in_oklab,var(--destructive)_10%,var(--background))] rounded-lg flex items-center justify-center mx-auto mb-4">
             <AlertCircle className="w-7 h-7 text-[#C0392B]" />
           </div>
           <h2 className="text-2xl font-bold text-[var(--foreground)] mb-2">This portal link is no longer active</h2>
@@ -313,7 +313,7 @@ export default function ClientPortal() {
   const nextStepHref = nextStep.action === "Review invoice" ? "#portal-invoices" : nextStep.action.includes("progress") ? ((jobData?.jobs.length ?? 0) > 0 ? "#portal-jobs" : null) : nextStep.action === "View appointment" ? "#portal-bookings" : null;
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] fade-in-up">
+    <div className="min-h-screen bg-[var(--muted)] fade-in-up">
       {/* Header */}
       <header className="bg-[var(--card)] border-b border-[var(--border)] sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -345,7 +345,7 @@ export default function ClientPortal() {
               <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${nextStep.tone === "urgent" ? "bg-rose-100 text-rose-700" : nextStep.tone === "attention" ? "bg-amber-100 text-amber-700" : nextStep.tone === "progress" ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"}`}><ClipboardCheck className="h-4 w-4" /></div>
               <div><h2 id="portal-next-step" className="text-sm font-bold text-gray-900">{nextStep.title}</h2><p className="mt-1 text-sm leading-relaxed text-gray-700">{nextStep.detail}</p></div>
             </div>
-            {nextStepHref ? <a href={nextStepHref} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#D4922A]/40 bg-white px-3 py-2 text-xs font-bold text-[#7A5210] transition-colors hover:bg-[#fff8ea] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">{nextStep.action}<ArrowRight className="h-4 w-4" aria-hidden="true" /></a> : <ArrowRight className="hidden h-5 w-5 shrink-0 text-gray-500 sm:block" aria-hidden="true" />}
+            {nextStepHref ? <a href={nextStepHref} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#D4922A]/40 bg-white px-3 py-2 text-xs font-bold text-[#7A5210] transition-colors hover:bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">{nextStep.action}<ArrowRight className="h-4 w-4" aria-hidden="true" /></a> : <ArrowRight className="hidden h-5 w-5 shrink-0 text-gray-500 sm:block" aria-hidden="true" />}
           </div>
         </section>
 
@@ -497,14 +497,14 @@ export default function ClientPortal() {
                         aria-expanded={manageBookingId === b.id}
                         aria-controls={`manage-booking-${b.id}`}
                         onClick={() => { setManageBookingId(b.id); void refetchBookingAvailability(); }}
-                        className="min-h-9 shrink-0 self-start rounded-lg border border-[#D4922A]/35 px-3 py-1.5 text-xs font-semibold text-[#7A5210] transition-colors hover:bg-[#fff8ea] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+                        className="min-h-9 shrink-0 self-start rounded-lg border border-[#D4922A]/35 px-3 py-1.5 text-xs font-semibold text-[#7A5210] transition-colors hover:bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                       >
                         Manage
                       </button>
                     )}
                   </div>
                   {manageBookingId === b.id && (
-                    <div id={`manage-booking-${b.id}`} className="mt-4 rounded-xl border border-[#D4922A]/25 bg-[#fffaf0] p-4" role="region" aria-label="Manage appointment">
+                    <div id={`manage-booking-${b.id}`} className="mt-4 rounded-xl border border-[#D4922A]/25 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-4" role="region" aria-label="Manage appointment">
                       <div className="flex items-start justify-between gap-3">
                         <div><p className="text-sm font-semibold text-gray-900">Manage your appointment</p><p className="mt-0.5 text-xs text-gray-600">Choose another available time or cancel this appointment.</p></div>
                         <button type="button" onClick={() => setManageBookingId(null)} className="rounded p-1 text-gray-500 hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#D4922A]" aria-label="Close appointment management"> <X className="h-4 w-4" /> </button>
@@ -579,9 +579,9 @@ export default function ClientPortal() {
                       </div>
                     </div>
                     <div className="mt-5 grid gap-4 lg:grid-cols-2">
-                      <div className="rounded-lg bg-[#faf8f2] p-4">
+                      <div className="rounded-lg bg-[var(--muted)] p-4">
                         <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><ClipboardCheck className="h-3.5 w-3.5 text-amber-ink" /> Milestones</span><span className="text-xs font-semibold text-[#7A5210]">{progress}% complete</span></div><p className="mt-1 text-[11px] leading-4 text-gray-500">Only items your provider has chosen to share appear here.</p>
-                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e9e5db]"><div className="h-full rounded-full bg-[#D4922A] transition-all" style={{ width: `${progress}%` }} /></div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--muted)]"><div className="h-full rounded-full bg-[#D4922A] transition-all" style={{ width: `${progress}%` }} /></div>
                         {job.tasks.length ? <ul className="mt-3 space-y-2">{job.tasks.slice(0, 4).map(task => <li key={task.id} className="flex items-center gap-2 text-xs text-gray-700"><CheckCircle className={`h-3.5 w-3.5 shrink-0 ${task.status === "done" ? "text-emerald-600" : "text-gray-500"}`} /><span className={task.status === "done" ? "line-through text-gray-500" : ""}>{task.title}</span></li>)}</ul> : <p className="mt-3 text-xs text-gray-500">Your provider will add milestones as work is planned.</p>}
                       </div>
                       <div className="rounded-lg border border-gray-100 p-4">
@@ -591,7 +591,7 @@ export default function ClientPortal() {
                     </div>
                     {job.visits.length > 0 && <div className="mt-4 rounded-lg border border-teal-100 bg-teal-50/60 p-4"><div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-teal-950"><Calendar className="h-3.5 w-3.5 text-teal-700" /> Upcoming service visits</span><span className="text-[11px] text-teal-800">Shared by your provider</span></div><div className="mt-3 space-y-3">{job.visits.map(visit => <div key={visit.id} className="rounded-lg border border-teal-100 bg-white p-3"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-xs font-semibold text-gray-900">{visit.title}</p><p className="mt-0.5 text-xs text-gray-700">{formatPortalTimestamp(visit.scheduledStart)} – {new Date(visit.scheduledEnd).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>{visit.siteLabel && <p className="mt-1 text-xs text-gray-600">Location: {visit.siteLabel}</p>}</div>{statusBadge(visit.status)}</div>{visit.clientUpdate && <p className="mt-2 rounded-md bg-teal-50 px-2.5 py-2 text-xs leading-5 text-teal-950">{visit.clientUpdate}</p>}</div>)}</div><p className="mt-3 text-[11px] leading-4 text-teal-900">Visit sharing shows the planned window and provider-approved update only. It does not show live location, routing, or staff details.</p></div>}
                     {job.approvals.length > 0 && <section className="mt-4 rounded-lg border border-violet-200 bg-violet-50/60 p-4" aria-label="Deliverables needing your review"><div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-violet-950"><ClipboardCheck className="h-3.5 w-3.5 text-violet-700" /> Deliverable review</span><span className="text-[11px] text-violet-800">Shared by your provider</span></div><div className="mt-3 space-y-3">{job.approvals.map(approval => <div key={approval.id} className="rounded-lg border border-violet-100 bg-white p-3"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-gray-900">{approval.title}</p>{approval.description && <p className="mt-1 text-xs leading-5 text-gray-700">{approval.description}</p>}</div>{statusBadge(approval.status)}</div>{approval.status === "pending" ? <div className="mt-3"><label className="text-[11px] font-medium text-gray-700" htmlFor={`approval-note-${approval.id}`}>Optional note for your provider</label><textarea id={`approval-note-${approval.id}`} value={approvalNotes[approval.id] ?? ""} onChange={event => setApprovalNotes(current => ({ ...current, [approval.id]: event.target.value }))} maxLength={2000} rows={2} className="mt-1 w-full rounded-md border border-gray-300 px-2.5 py-2 text-xs text-gray-900 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200" placeholder="Add context or requested changes" /><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => respondToApproval.mutate({ token, approvalId: approval.id, response: "approved", note: approvalNotes[approval.id] || undefined })} disabled={respondToApproval.isPending} className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-60">Approve</button><button type="button" onClick={() => respondToApproval.mutate({ token, approvalId: approval.id, response: "changes_requested", note: approvalNotes[approval.id] || undefined })} disabled={respondToApproval.isPending} className="rounded-md border border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-violet-900 hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 disabled:opacity-60">Request changes</button></div></div> : <div className="mt-3 rounded-md bg-gray-50 px-2.5 py-2 text-xs text-gray-700">{approval.clientResponse ? <>Your note: {approval.clientResponse}</> : <>Your response was recorded {approval.respondedAt ? formatPortalTimestamp(approval.respondedAt) : ""}.</>}</div>}</div>)}</div><p className="mt-3 text-[11px] leading-4 text-violet-900">Only approval requests your provider chooses to share appear here. Internal job planning and staff details remain private.</p></section>}
-                    <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[#fffaf0] p-4">
+                    <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-4">
                       <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><Clock className="h-3.5 w-3.5 text-amber-ink" /> Proof-of-work timeline</span><span className="text-[11px] text-gray-500">{proofTimeline.length} event{proofTimeline.length === 1 ? "" : "s"}</span></div>
                       {proofTimeline.length ? <ol className="mt-3 space-y-3">{proofTimeline.slice(0, 8).map(item => <li key={item.id} className="flex gap-3"><span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${item.kind === "photo" ? "bg-blue-50 text-blue-600" : item.kind === "milestone" ? "bg-emerald-50 text-emerald-700" : "bg-[#D4922A]/10 text-[#7A5210]"}`}>{item.kind === "photo" ? <Camera className="h-3 w-3" /> : item.kind === "milestone" ? <CheckCircle className="h-3 w-3" /> : <Target className="h-3 w-3" />}</span><span className="min-w-0"><span className="block text-xs font-semibold text-gray-800">{item.title}</span><span className="mt-0.5 block text-xs text-gray-600">{item.detail}</span><span className="mt-0.5 block text-[11px] text-gray-500">{formatPortalTimestamp(item.occurredAt)}</span></span></li>)}</ol> : <p className="mt-3 text-xs text-gray-500">Your provider will post milestones, updates, and proof here as the job moves forward.</p>}
                     </div>

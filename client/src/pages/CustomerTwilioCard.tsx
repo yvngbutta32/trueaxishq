@@ -32,7 +32,7 @@ export function CustomerTwilioCard() {
   const monthlyCapCents = data?.customer.monthlyCapCents ?? 2500;
   const priceCents = data?.prepaidPriceCents ?? 3;
   const prepaidActive = data?.customer.mode === "prepaid";
-  return <section className="rounded-lg border border-[#1B2D4F]/15 bg-[#F8FBFB] p-4">
+  return <section className="rounded-lg border border-[#1B2D4F]/15 bg-[var(--muted)] p-4">
     <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-[#175537]" /><div className="flex-1">
       <h2 className="text-sm font-bold text-[var(--foreground)]">Business SMS: your Twilio account or prepaid credit</h2>
       <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">Connect an existing Twilio account for business SMS. Twilio bills your business directly; TrueAxis does not include provider-paid messages.</p>
@@ -43,7 +43,7 @@ export function CustomerTwilioCard() {
         <Button className="sm:col-span-3 bg-[#175537] text-white hover:bg-[#0f3d27]" onClick={() => connect.mutate({ accountSid, authToken, fromNumber })} disabled={connect.isPending || !accountSid || !authToken || !fromNumber}>{connect.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect Twilio"}</Button>
       </div>}
       <p className="mt-2 text-[11px] text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">The auth token is encrypted at rest and is never shown after saving.</p>
-      <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[#FFF9ED] p-3">
+      <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-3">
         <p className="text-xs font-semibold text-[#7a5210]">No Twilio account? Use prepaid TrueAxis-managed SMS credit</p>
         <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Prepay SMS credit and TrueAxis sends through its managed Twilio line. Each managed message costs {priceCents}¢. A message is refused before it would exceed your balance or monthly cap. Voice minutes still need your own Twilio account.</p>
         <div className="mt-2 grid grid-cols-3 gap-2 rounded-lg bg-white p-2.5 text-center">

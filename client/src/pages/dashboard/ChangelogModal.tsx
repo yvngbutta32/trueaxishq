@@ -63,7 +63,7 @@ function ChangelogModal() {
             <h2 className="font-extrabold text-[var(--foreground)] text-base">What's New in v{CHANGELOG_VERSION} 🎉</h2>
             <p className="text-xs text-[var(--muted-foreground)] mt-0.5">TrueAxis HQ — Latest Updates</p>
           </div>
-          <button onClick={dismiss} className="p-2 rounded-lg hover:bg-[#F0EEE9] transition-colors" aria-label="Close">
+          <button onClick={dismiss} className="p-2 rounded-lg hover:bg-[var(--muted)] transition-colors" aria-label="Close">
             <X className="w-4 h-4 text-[var(--muted-foreground)]" />
           </button>
         </div>

@@ -67,7 +67,7 @@ function StripeConnectCard() {
       </div>
     </div>
   
-  <section className="mt-2 rounded-lg border border-[#1B2D4F]/15 bg-[#F8FBFB] p-4">
+  <section className="mt-2 rounded-lg border border-[#1B2D4F]/15 bg-[var(--muted)] p-4">
     <div className="flex gap-3">
       <TerminalSquare className="mt-0.5 h-5 w-5 shrink-0 text-[#175537]" />
       <div className="flex-1">

@@ -16,7 +16,7 @@ const TAG_COLORS: Record<string, string> = {
 export default function Changelog() {
   const [, navigate] = useLocation();
   return (
-    <div className="min-h-screen bg-[#FBFAF8]" style={{ color: "var(--foreground)" }}>
+    <div className="min-h-screen bg-[var(--muted)]" style={{ color: "var(--foreground)" }}>
       <div className="container max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-8">
           <button onClick={() => navigate("/")} className="flex items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Back to home">
@@ -33,7 +33,7 @@ export default function Changelog() {
 
         <ol className="mt-6 space-y-4">
           {CHANGELOG.map(entry => (
-            <li key={`${entry.date}-${entry.title}`} className="rounded-xl border border-[#EFEEE9] bg-white p-5">
+            <li key={`${entry.date}-${entry.title}`} className="rounded-xl border border-[var(--border)] bg-white p-5">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <p className="text-sm font-bold">{entry.title}</p>
                 <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${TAG_COLORS[entry.tag] ?? "bg-slate-100 text-slate-700"}`}>{entry.tag}</span>

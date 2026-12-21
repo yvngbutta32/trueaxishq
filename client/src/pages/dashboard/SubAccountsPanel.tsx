@@ -96,7 +96,7 @@ function SubAccountsInner() {
           <button type="button" onClick={() => void subsQuery.refetch()} className="mt-3 rounded-xl border border-[#B42318]/40 px-3 py-1.5 text-xs font-bold text-[#B42318] hover:bg-[#B42318]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318]">Try again</button>
         </section>
       ) : subs.length === 0 ? (
-        <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[#FAFAF8] p-6 text-center">
+        <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[var(--muted)] p-6 text-center">
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">
             No workspaces yet. Create your first one below — the client business signs in and works in it independently.
           </p>
@@ -119,15 +119,15 @@ function SubAccountsInner() {
                 )}
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-[#FAFAF8] p-2">
+                <div className="rounded-xl bg-[var(--muted)] p-2">
                   <p className="text-lg font-bold text-[var(--foreground)]">{sub.clients}</p>
                   <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Clients</p>
                 </div>
-                <div className="rounded-xl bg-[#FAFAF8] p-2">
+                <div className="rounded-xl bg-[var(--muted)] p-2">
                   <p className="text-lg font-bold text-[var(--foreground)]">{sub.jobs}</p>
                   <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Jobs</p>
                 </div>
-                <div className="rounded-xl bg-[#FAFAF8] p-2">
+                <div className="rounded-xl bg-[var(--muted)] p-2">
                   <p className="text-lg font-bold text-[var(--foreground)]">{sub.invoices}</p>
                   <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Invoices</p>
                 </div>
@@ -156,13 +156,13 @@ function SubAccountsInner() {
                   aria-expanded={resetFor === sub.id}
                   aria-label={`Reset password for ${sub.email}`}
                   onClick={() => { setResetFor(resetFor === sub.id ? null : sub.id); setNewPassword(""); setActionError(null); }}
-                  className="min-h-9 rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[#F0EEE9] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+                  className="min-h-9 rounded-xl border border-[color-mix(in oklab, var(--foreground) 15%, transparent)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--muted)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 >
                   Reset password
                 </button>
               </div>
               {resetFor === sub.id && (
-                <div className="mt-3 rounded-xl bg-[#FAFAF8] p-3">
+                <div className="mt-3 rounded-xl bg-[var(--muted)] p-3">
                   <label className="text-xs font-bold text-[var(--foreground)]" htmlFor={`newpass-${sub.id}`}>New password for {sub.email}</label>
                   <div className="mt-1 flex gap-2">
                     <input

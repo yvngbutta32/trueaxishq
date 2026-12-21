@@ -202,7 +202,7 @@ export default function Help() {
               type="button"
               onClick={() => { setSearch(""); searchRef.current?.focus(); }}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[#F2F0EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
+              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -218,7 +218,7 @@ export default function Help() {
             type="button"
             onClick={() => setActiveCategory(null)}
             aria-pressed={!activeCategory}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${!activeCategory ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${!activeCategory ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
           >
             All Topics
           </button>
@@ -228,7 +228,7 @@ export default function Help() {
               key={cat.title}
               onClick={() => setActiveCategory(activeCategory === cat.title ? null : cat.title)}
               aria-pressed={activeCategory === cat.title}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${activeCategory === cat.title ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[#E5E3DF]"}`}
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${activeCategory === cat.title ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
             >
               {cat.title}
             </button>
@@ -291,7 +291,7 @@ export default function Help() {
             <button
               type="button"
               onClick={() => navigate(isAuthenticated ? "/dashboard" : "/login")}
-              className="flex items-center justify-center gap-2 bg-[var(--muted)] hover:bg-[#E5E3DF] text-[var(--foreground)] px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-[48px]"
+              className="flex items-center justify-center gap-2 bg-[var(--muted)] hover:bg-[var(--muted)] text-[var(--foreground)] px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-[48px]"
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
               {isAuthenticated ? "Open Dashboard" : "Sign In"}

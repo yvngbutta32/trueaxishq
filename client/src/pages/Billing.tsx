@@ -63,7 +63,7 @@ export default function Billing() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F2F0EC]">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--muted)]">
         <div className="text-center max-w-sm">
           <Shield className="w-12 h-12 text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mx-auto mb-4" aria-hidden="true" />
           <h1 className="text-xl font-bold text-[var(--foreground)] mb-2">Sign in to manage billing</h1>
@@ -81,7 +81,7 @@ export default function Billing() {
   const plans = plansQuery.data ?? [];
 
   return (
-    <div className="min-h-screen bg-[#F2F0EC] text-[var(--foreground)]">
+    <div className="min-h-screen bg-[var(--muted)] text-[var(--foreground)]">
       <nav className="border-b border-[var(--border)] px-4 sm:px-6 py-4 flex items-center justify-between">
         <button onClick={() => navigate("/dashboard")} className="flex items-center gap-2 text-amber-ink hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#D4922A] rounded px-2 py-1">
           <ArrowLeft className="w-4 h-4" />
@@ -261,7 +261,7 @@ export default function Billing() {
                       </Button>
                     ) : (
                       <Button
-                        className={`w-full gap-2 ${plan.highlighted ? "gradient-amber text-white border-0" : "bg-[var(--muted)] border-[var(--border)] text-[var(--foreground)] hover:bg-[#E5E3DF] hover:text-[var(--foreground)] hover:border-[var(--border-strong)]"}`}
+                        className={`w-full gap-2 ${plan.highlighted ? "gradient-amber text-white border-0" : "bg-[var(--muted)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] hover:border-[var(--border-strong)]"}`}
                         variant={plan.highlighted ? "default" : "outline"}
                         onClick={() => {
                           if (!isAuthenticated) {

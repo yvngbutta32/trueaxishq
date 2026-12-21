@@ -70,7 +70,7 @@ export default function BookingCancel() {
   if (!token) return null;
 
   if (isLoading) {
-    return <div className="min-h-screen bg-[#F2F0EC] flex items-center justify-center"><Loader2 className="w-8 h-8 text-amber-ink animate-spin" /></div>;
+    return <div className="min-h-screen bg-[var(--muted)] flex items-center justify-center"><Loader2 className="w-8 h-8 text-amber-ink animate-spin" /></div>;
   }
 
   if (error || !data) {
