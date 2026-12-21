@@ -378,7 +378,39 @@
   --sidebar-ring:               oklch(0.72 0.14 65);
 
   --focus-ring-color:  #E8A840;
+
+  /* ── Dark-mode ramp inversion for neutral grays/slates ─────────────────
+     In light mode gray-50 is the lightest surface and gray-900 the darkest
+     text. In dark mode that ramp flips so surfaces dim and text brightens.
+     Without this, bg-gray-* stays light and text-gray-* stays dark on dark
+     pages (invisible text / light cards). */
+  --color-gray-50:  oklch(0.26 0.005 85);
+  --color-gray-100: oklch(0.30 0.005 85);
+  --color-gray-200: oklch(0.36 0.005 85);
+  --color-gray-300: oklch(0.44 0.005 85);
+  --color-gray-400: oklch(0.55 0.006 85);
+  --color-gray-500: oklch(0.66 0.006 85);
+  --color-gray-600: oklch(0.75 0.006 85);
+  --color-gray-700: oklch(0.82 0.004 85);
+  --color-gray-800: oklch(0.88 0.004 85);
+  --color-gray-900: oklch(0.93 0.004 85);
+  --color-slate-50:  oklch(0.26 0.005 85);
+  --color-slate-100: oklch(0.30 0.005 85);
+  --color-slate-200: oklch(0.36 0.005 85);
+  --color-slate-300: oklch(0.44 0.005 85);
+  --color-slate-400: oklch(0.55 0.006 85);
+  --color-slate-500: oklch(0.66 0.006 85);
+  --color-slate-600: oklch(0.75 0.006 85);
+  --color-slate-700: oklch(0.82 0.004 85);
+  --color-slate-800: oklch(0.88 0.004 85);
+  --color-slate-900: oklch(0.93 0.004 85);
 }
+
+/* ── Dark-mode card surfaces ────────────────────────────────────────────────
+   Plain bg-white is the app's card surface in light mode. In dark mode it
+   must become the dark card tone. Opacity variants (bg-white/10 etc.) are
+   translucent overlays on dark surfaces and stay white-translucent. */
+.dark .bg-white { background-color: var(--card); }
 
 
 /* ─── Base Layer ────────────────────────────────────────────────────────────── */
