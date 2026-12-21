@@ -67,7 +67,7 @@ function ResultView({ name, result, metric }: { name: string; result: ReportResu
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.08)" />
                   <XAxis dataKey="key" tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} interval={0} angle={result.rows.length > 4 ? -20 : 0} textAnchor={result.rows.length > 4 ? "end" : "middle"} height={result.rows.length > 4 ? 44 : 24} />
                   <YAxis tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", fontSize: "12px" }} formatter={(value: number) => [format(value), result.metricLabel]} />
+                  <Tooltip contentStyle={{ background: "var(--card)", color: "var(--foreground)", borderRadius: "12px", border: "1px solid var(--border)", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", fontSize: "12px" }} formatter={(value: number) => [format(value), result.metricLabel]} />
                   <Bar dataKey="value" fill="#D4922A" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

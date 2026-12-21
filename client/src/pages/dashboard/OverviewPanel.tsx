@@ -230,7 +230,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.08)" />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} />
-                <Tooltip contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", fontSize: "12px" }} formatter={(v: number) => [formatCurrency(v), "Revenue"]} />
+                <Tooltip contentStyle={{ background: "var(--card)", color: "var(--foreground)", borderRadius: "12px", border: "1px solid var(--border)", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", fontSize: "12px" }} formatter={(v: number) => [formatCurrency(v), "Revenue"]} />
                 <Area type="monotone" dataKey="revenue" stroke="#D4922A" strokeWidth={2.5} fill="url(#amberGrad)" />
               </AreaChart>
             </ResponsiveContainer>
@@ -247,7 +247,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.08)" />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", fontSize: "12px" }} />
+                <Tooltip contentStyle={{ background: "var(--card)", color: "var(--foreground)", borderRadius: "12px", border: "1px solid var(--border)", boxShadow: "0 4px 20px rgba(0,0,0,0.1)", fontSize: "12px" }} />
                 <Bar dataKey="count" fill="#D4922A" radius={[6, 6, 0, 0]} name="New Clients" />
               </BarChart>
             </ResponsiveContainer>
