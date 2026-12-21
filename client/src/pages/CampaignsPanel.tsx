@@ -25,6 +25,7 @@ export default function CampaignsPanel() {
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<Audience>("all_clients");
   const [previewCount, setPreviewCount] = useState<number | null>(null);
+  const [scheduleAt, setScheduleAt] = useState("");
 
   const preview = trpc.campaigns.previewAudience.useQuery({ audience }, { enabled: false });
 
@@ -41,6 +42,15 @@ export default function CampaignsPanel() {
     onSuccess: (r) => {
       utils.campaigns.list.invalidate();
       toast.success(`Sent to ${r.delivered} of ${r.sent} recipients.`);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const schedule = trpc.campaigns.schedule.useMutation({
+    onSuccess: () => {
+      utils.campaigns.list.invalidate();
+      setScheduleAt("");
+      toast.success("Campaign scheduled.");
     },
     onError: (e) => toast.error(e.message),
   });
@@ -131,11 +141,17 @@ export default function CampaignsPanel() {
                       {c.recipientCount ? ` · ${c.deliveredCount}/${c.recipientCount} delivered` : ""}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col items-end gap-2">
                     {c.status === "draft" && (
-                      <Button size="sm" onClick={() => send.mutate({ id: c.id })} disabled={send.isPending}>
-                        <Send className="mr-1 h-4 w-4" /> Send
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="rounded-md border border-input bg-[var(--background)] px-2 py-1 text-xs" />
+                        <Button size="sm" variant="outline" onClick={() => schedule.mutate({ id: c.id, scheduledAt: new Date(scheduleAt).toISOString() })} disabled={schedule.isPending || !scheduleAt}>
+                          Schedule
+                        </Button>
+                        <Button size="sm" onClick={() => send.mutate({ id: c.id })} disabled={send.isPending}>
+                          <Send className="mr-1 h-4 w-4" /> Send
+                        </Button>
+                      </div>
                     )}
                     {c.status !== "sending" && (
                       <Button size="sm" variant="outline" onClick={() => remove.mutate({ id: c.id })} disabled={remove.isPending}>

@@ -48,6 +48,7 @@ import { buildInstallmentSchedule } from "./invoicePaymentPlan";
 import { groupPaymentsByInvoice, invoiceAmountToCents, isValidDateOnly, openBalanceStatus, summarizeInvoicePayments, summarizeInvoicePortfolio, summarizeInvoiceWithStatus, utcDateString, validatePaymentAmount, validateReceivedAt, validateRefundAmount } from "./invoicePayments";
 import { allowSmsLoginRequest, generateSmsLoginCode, hashSmsLoginCode, verifySmsLoginCodeHash, SMS_LOGIN_CODE_TTL_MS, SMS_LOGIN_MAX_ATTEMPTS } from "./_core/smsLogin";
 import { sendReviewRequest, validateReviewSiteUrl, reviewLogWithClientNames, REVIEW_REQUEST_COOLDOWN_DAYS } from "./_core/reviewRequests";
+import { executeCampaignSend, resolveCampaignAudience, renderCampaignBody, type CampaignAudience } from "./campaignSender";
 import { sendEmail, forgotPasswordEmail, invoiceReminderEmail, bookingConfirmationEmail, invoicePaidEmail, followUpEmail, testimonialRequestEmail, monthlyReportEmail, bookingCancelConfirmEmail, newClientWelcomeEmail, intakeAutoReplyEmail, getEmailDeliveryStatus, wasAcceptedByConfiguredSmtp } from "./_core/email";
 import { createPublicUploadToken, hashPublicUploadToken, isOwnerPhotoKeyForType, PUBLIC_UPLOAD_MAX_FILES, PUBLIC_UPLOAD_TTL_MS } from "./photoUploadSecurity";
 import { createGoogleOAuthState } from "./googleOAuthState";
@@ -997,48 +998,8 @@ const assetScanUrl = (token: string) => {
   const origin = process.env.SITE_ORIGIN || process.env.VITE_SITE_URL || "";
   return `${origin}/asset/${token}`;
 };
+
   // ── Marketing Campaigns (email + SMS) ───────────────────────────────────────
-
-type CampaignAudience = "all_clients" | "unpaid_invoices" | "completed_jobs" | "inactive_90d";
-
-type CampaignRecipientRow = { clientId: number | null; name: string; recipient: string };
-
-/** Select the base client columns used by every audience. */
-function clientSelect(db: Awaited<ReturnType<typeof requireDb>>) {
-  return db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients);
-}
-
-/** Resolve the recipient list for a campaign audience. Returns name + contact. */
-async function resolveCampaignAudience(db: Awaited<ReturnType<typeof requireDb>>, userId: number, audience: CampaignAudience): Promise<CampaignRecipientRow[]> {
-  const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-  let clientRows: Array<{ id: number; name: string; email: string | null; phone: string | null; updatedAt: Date | null }> = [];
-  if (audience === "all_clients") {
-    clientRows = await clientSelect(db).where(eq(clients.userId, userId));
-  } else if (audience === "inactive_90d") {
-    clientRows = await clientSelect(db).where(and(eq(clients.userId, userId), lt(clients.updatedAt, ninetyDaysAgo)));
-  } else {
-    const rows = audience === "unpaid_invoices"
-      ? await db.select({ clientId: invoices.clientId }).from(invoices).where(and(eq(invoices.userId, userId), sql`${invoices.status} IN ('sent','overdue','draft')`))
-      : await db.select({ clientId: jobs.clientId }).from(jobs).where(and(eq(jobs.userId, userId), eq(jobs.status, "completed")));
-    const ids = Array.from(new Set(rows.map((r: { clientId: number | null }) => r.clientId).filter((v): v is number => Boolean(v))));
-    if (ids.length) clientRows = await clientSelect(db).where(and(eq(clients.userId, userId), inArray(clients.id, ids)));
-  }
-  const out: CampaignRecipientRow[] = [];
-  const seen = new Set<string>();
-  for (const c of clientRows) {
-    const recipient = c.email || c.phone;
-    if (!recipient) continue;
-    if (seen.has(recipient)) continue;
-    seen.add(recipient);
-    out.push({ clientId: c.id, name: c.name, recipient });
-  }
-  return out;
-}
-
-/** Apply {name}/{business} placeholders to a message body. */
-function renderCampaignBody(body: string, name: string, business: string): string {
-  return body.replace(/\{name\}/g, name || "there").replace(/\{business\}/g, business);
-}
 
 const campaignsRouter = router({
     list: protectedProcedure.query(async ({ ctx }) => {
@@ -1091,7 +1052,7 @@ const campaignsRouter = router({
         const db = await requireDb();
         const [existing] = await db.select({ id: campaigns.id, status: campaigns.status }).from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
         if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
-        if (existing.status === "sending" || existing.status === "sent") throw new TRPCError({ code: "BAD_REQUEST", message: "Sent campaigns cannot be edited." });
+        if (existing.status === "sending" || existing.status === "sent" || existing.status === "scheduled") throw new TRPCError({ code: "BAD_REQUEST", message: "Sent or scheduled campaigns cannot be edited." });
         const { id, ...rest } = input;
         const updates: Record<string, unknown> = {};
         if (rest.name !== undefined) updates.name = rest.name;
@@ -1124,39 +1085,28 @@ const campaignsRouter = router({
         return { count: recipients.length, sample: recipients.slice(0, 5).map(r => r.recipient) };
       }),
 
+    schedule: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), scheduledAt: z.string().datetime() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [existing] = await db.select({ id: campaigns.id, status: campaigns.status }).from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
+        if (existing.status === "sending" || existing.status === "sent") throw new TRPCError({ code: "BAD_REQUEST", message: "Sent campaigns cannot be scheduled." });
+        const when = new Date(input.scheduledAt);
+        if (when.getTime() <= Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "Schedule time must be in the future." });
+        await db.update(campaigns).set({ status: "scheduled", scheduledAt: when }).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id)));
+        return { success: true, scheduledAt: when };
+      }),
+
     send: protectedProcedure
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const [campaign] = await db.select().from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
         if (!campaign) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
-        if (campaign.status === "sending" || campaign.status === "sent") throw new TRPCError({ code: "BAD_REQUEST", message: "This campaign has already been sent." });
-        const recipients = await resolveCampaignAudience(db, ctx.user.id, campaign.audience as CampaignAudience);
-        if (recipients.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "No recipients match this audience." });
-        await db.update(campaigns).set({ status: "sending", recipientCount: recipients.length }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, ctx.user.id)));
-        const [user] = await db.select({ name: users.name, businessName: users.businessName }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
-        const business = user?.businessName || user?.name || "Your service provider";
-        let delivered = 0;
-        let failed = 0;
-        const rows: Array<{ campaignId: number; userId: number; clientId: number | null; recipient: string; status: "sent" | "failed"; error?: string; sentAt?: Date }> = [];
-        for (const r of recipients) {
-          try {
-            if (campaign.channel === "email") {
-              if (!r.recipient.includes("@")) throw new Error("No email address");
-              await sendEmail({ to: r.recipient, subject: campaign.subject || campaign.name, html: renderCampaignBody(campaign.body, r.name, business) });
-            } else {
-              await sendMeteredSms(db, ctx.user.id, { to: r.recipient, body: renderCampaignBody(campaign.body, r.name, business) });
-            }
-            rows.push({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId, recipient: r.recipient, status: "sent", sentAt: new Date() });
-            delivered++;
-          } catch (err) {
-            failed++;
-            rows.push({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId, recipient: r.recipient, status: "failed", error: (err instanceof Error ? err.message : "send failed").slice(0, 500) });
-          }
-        }
-        if (rows.length) await db.insert(campaignRecipients).values(rows);
-        await db.update(campaigns).set({ status: failed === recipients.length ? "failed" : "sent", sentAt: new Date(), deliveredCount: delivered, failedCount: failed }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, ctx.user.id)));
-        return { sent: recipients.length, delivered, failed };
+        if (campaign.status === "sending" || campaign.status === "sent" || campaign.status === "scheduled") throw new TRPCError({ code: "BAD_REQUEST", message: "This campaign has already been sent or scheduled." });
+        const result = await executeCampaignSend(db, campaign.id, ctx.user.id);
+        return { sent: result.sent, delivered: result.delivered, failed: result.failed };
       }),
   });
 

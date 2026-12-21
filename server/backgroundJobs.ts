@@ -27,6 +27,7 @@ import {
 } from "../drizzle/schema";
 import { sendSms, normalizePhoneToE164 } from "./_core/sms";
 import { sendMeteredSms } from "./_core/smsMeter";
+import { runScheduledCampaigns } from "./campaignSender";
 import { deliverWorkflowWebhookEvent } from "./workflowWebhookDelivery";
 import { sendEmail, invoiceReminderEmail, followUpEmail, monthlyReportEmail, bookingReminderEmail, postSessionCheckInEmail, wasAcceptedByConfiguredSmtp } from "./_core/email";
 import { getRecurringInvoiceDeliveryOutcome } from "./recurringInvoiceDeliveryOutcome";
@@ -815,6 +816,7 @@ export function startBackgroundJobs() {
       ["workflow automations", processDueAutomations],
       ["google calendar sync", runGoogleCalendarSyncJob],
       ["review requests", runReviewRequestSweep],
+      ["scheduled campaigns", runScheduledCampaigns],
     ];
     for (const [name, job] of jobs) {
       try {
