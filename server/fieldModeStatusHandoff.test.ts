@@ -17,8 +17,9 @@ describe("Field Mode status handoff", () => {
     expect(source).toContain("Post update");
   });
 
-  it("prevents offline changes and exposes loading state", () => {
-    expect(source).toContain("!isOnline || updateJobStatus.isPending");
+  it("allows offline stage changes via the sync queue and exposes loading state", () => {
+    expect(source).toContain("queueOperation(\"jobs.update\"");
+    expect(source).toContain("updateJobStatus.isPending");
     expect(source).toContain("Start on-site work");
     expect(source).toContain("Mark complete");
   });

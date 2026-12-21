@@ -12097,12 +12097,18 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         id: z.number().int().positive(), title: safeOptionalString(255), description: safeOptionalString(5000),
         clientSummary: safeOptionalString(2000).nullable().optional(), clientSummaryVisible: z.boolean().optional(),
         status: z.enum(["lead", "quoted", "approved", "scheduled", "in_progress", "awaiting_client", "completed", "cancelled"]).optional(),
+        clientRequestId: z.string().min(8).max(64).optional(),
         priority: z.enum(["low", "normal", "high", "urgent"]).optional(), startDate: safeOptionalString(32), targetDate: safeOptionalString(32), budgetAmount: z.number().min(0).max(99_999_999).nullable().optional(), invoiceId: z.number().int().positive().nullable().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const [current] = await db.select().from(jobs).where(and(eq(jobs.id, input.id), eq(jobs.userId, ctx.user.id))).limit(1);
         if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+        // Idempotency for offline replay: a clientRequestId that already exists means this update was applied.
+        if (input.clientRequestId) {
+          const [existing] = await db.select({ id: jobActivities.id }).from(jobActivities).where(and(eq(jobActivities.userId, ctx.user.id), eq(jobActivities.clientRequestId, input.clientRequestId))).limit(1);
+          if (existing) return { success: true };
+        }
         if (input.invoiceId) {
           const [invoice] = await db.select({ id: invoices.id, clientId: invoices.clientId }).from(invoices)
             .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
@@ -12113,10 +12119,10 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         if (budgetAmount !== undefined) updates.budgetAmount = budgetAmount === null ? null : String(budgetAmount);
         if (input.status === "completed" && current.status !== "completed") updates.completedAt = new Date();
         if (input.status && input.status !== current.status) {
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "status_changed", message: `Status changed from ${current.status.replaceAll("_", " ")} to ${input.status.replaceAll("_", " ")}.` });
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "status_changed", message: `Status changed from ${current.status.replaceAll("_", " ")} to ${input.status.replaceAll("_", " ")}.`, clientRequestId: input.clientRequestId ?? null });
         }
         if (input.clientSummary !== undefined || input.clientSummaryVisible !== undefined) {
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "client_summary_updated", message: "Updated the reviewed client job summary." });
+          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "client_summary_updated", message: "Updated the reviewed client job summary.", clientRequestId: input.clientRequestId ?? null });
         }
         await db.update(jobs).set(updates).where(and(eq(jobs.id, id), eq(jobs.userId, ctx.user.id), eq(jobs.clientId, current.clientId)));
         if (input.status && input.status !== current.status) {
@@ -12140,11 +12146,15 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
       }),
 
     updateTask: protectedProcedure
-      .input(z.object({ id: z.number().int().positive(), status: z.enum(["todo", "in_progress", "done"]).optional(), title: safeOptionalString(255), dueDate: safeOptionalString(32), clientVisible: z.boolean().optional(), phaseId: z.number().int().positive().nullable().optional() }))
+      .input(z.object({ id: z.number().int().positive(), status: z.enum(["todo", "in_progress", "done"]).optional(), title: safeOptionalString(255), dueDate: safeOptionalString(32), clientVisible: z.boolean().optional(), phaseId: z.number().int().positive().nullable().optional(), clientRequestId: z.string().min(8).max(64).optional() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const [task] = await db.select().from(jobTasks).where(and(eq(jobTasks.id, input.id), eq(jobTasks.userId, ctx.user.id))).limit(1);
         if (!task) throw new TRPCError({ code: "NOT_FOUND" });
+        if (input.clientRequestId) {
+          const [existing] = await db.select({ id: jobActivities.id }).from(jobActivities).where(and(eq(jobActivities.userId, ctx.user.id), eq(jobActivities.clientRequestId, input.clientRequestId))).limit(1);
+          if (existing) return { success: true };
+        }
         // A phase assignment must reference a phase of the same job and owner.
         if (input.phaseId !== undefined && input.phaseId !== null) {
           const [phase] = await db.select({ id: jobPhases.id }).from(jobPhases).where(and(eq(jobPhases.id, input.phaseId), eq(jobPhases.userId, ctx.user.id), eq(jobPhases.jobId, task.jobId))).limit(1);
@@ -12153,7 +12163,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
         const { id, ...inputUpdates } = input;
         const updates: Record<string, unknown> = { ...inputUpdates };
         if (input.status === "done" && task.status !== "done") updates.completedAt = new Date();
-        if (input.status && input.status !== task.status) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_status_changed", message: `Checklist item “${task.title}” marked ${input.status.replaceAll("_", " ")}.` });
+        if (input.status && input.status !== task.status) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_status_changed", message: `Checklist item “${task.title}” marked ${input.status.replaceAll("_", " ")}.`, clientRequestId: input.clientRequestId ?? null });
         if (input.clientVisible !== undefined && input.clientVisible !== task.clientVisible) await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: task.jobId, actor: "owner", eventType: "task_visibility_changed", message: `Checklist item “${task.title}” is now ${input.clientVisible ? "shared with the client" : "private to the workspace"}.` });
         await db.update(jobTasks).set(updates).where(and(eq(jobTasks.id, id), eq(jobTasks.userId, ctx.user.id)));
         return { success: true };
