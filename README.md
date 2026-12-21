@@ -114,7 +114,7 @@ Twilio credentials; they stay honestly off otherwise.
   fast if taken (port-scanning is dev-only).
 - **Liveness and readiness**: `GET /api/health` is a dependency-free liveness check;
   `GET /api/ready` verifies database connectivity for deployment health checks.
-- **Background jobs**: 14 scheduled jobs (overdue detection, recurring invoices,
+- **Background jobs**: 15 scheduled jobs (overdue detection, recurring invoices,
   follow-up reminders, follow-up rules, monthly report, booking reminders,
   post-session check-ins, automations, calendar sync, review requests,
   scheduled campaigns, recurring service visits, webhook delivery retry,
