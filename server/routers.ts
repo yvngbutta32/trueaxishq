@@ -12102,7 +12102,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             }
           }
           if (replayed) return;
-          const { id, budgetAmount, ...rest } = input;
+          const { id, budgetAmount, clientRequestId: _clientRequestId, ...rest } = input;
           const updates: Record<string, unknown> = { ...rest, updatedAt: new Date() };
           if (budgetAmount !== undefined) updates.budgetAmount = budgetAmount === null ? null : String(budgetAmount);
           if (input.status === "completed" && current.status !== "completed") updates.completedAt = new Date();
