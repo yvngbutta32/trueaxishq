@@ -12083,35 +12083,42 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             .where(and(eq(invoices.id, input.invoiceId), eq(invoices.userId, ctx.user.id))).limit(1);
           if (!invoice || (invoice.clientId && invoice.clientId !== current.clientId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Invoice does not belong to this job client." });
         }
-        // Idempotency for offline replay: claim the clientRequestId with an atomic
-        // insert BEFORE applying the update or firing webhooks. A concurrent replay
-        // (same clientRequestId) fails the unique index and returns early, so the
-        // update and webhooks run at most once.
-        if (input.clientRequestId) {
-          try {
-            await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.id, actor: "owner", eventType: "offline_replay_claim", message: "Offline replay claim.", clientRequestId: input.clientRequestId });
-          } catch (error) {
-            if (error instanceof Error && /Duplicate entry/.test(error.message)) {
-              return { success: true };
+        // Idempotency for offline replay: claim the clientRequestId and apply the
+        // update in ONE transaction, so a failed update rolls back the claim and
+        // lets a replay retry. A concurrent replay (same clientRequestId) fails
+        // the unique index and returns early, so the update and webhooks run at
+        // most once.
+        let replayed = false;
+        await db.transaction(async (tx) => {
+          if (input.clientRequestId) {
+            try {
+              await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: input.id, actor: "owner", eventType: "offline_replay_claim", message: "Offline replay claim.", clientRequestId: input.clientRequestId });
+            } catch (error) {
+              if (error instanceof Error && /Duplicate entry/.test(error.message)) {
+                replayed = true;
+                return;
+              }
+              throw error;
             }
-            throw error;
           }
-        }
-        const { id, budgetAmount, ...rest } = input;
-        const updates: Record<string, unknown> = { ...rest, updatedAt: new Date() };
-        if (budgetAmount !== undefined) updates.budgetAmount = budgetAmount === null ? null : String(budgetAmount);
-        if (input.status === "completed" && current.status !== "completed") updates.completedAt = new Date();
+          if (replayed) return;
+          const { id, budgetAmount, ...rest } = input;
+          const updates: Record<string, unknown> = { ...rest, updatedAt: new Date() };
+          if (budgetAmount !== undefined) updates.budgetAmount = budgetAmount === null ? null : String(budgetAmount);
+          if (input.status === "completed" && current.status !== "completed") updates.completedAt = new Date();
+          if (input.status && input.status !== current.status) {
+            await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "status_changed", message: `Status changed from ${current.status.replaceAll("_", " ")} to ${input.status.replaceAll("_", " ")}.`, clientRequestId: null });
+          }
+          if (input.clientSummary !== undefined || input.clientSummaryVisible !== undefined) {
+            await tx.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "client_summary_updated", message: "Updated the reviewed client job summary.", clientRequestId: null });
+          }
+          await tx.update(jobs).set(updates).where(and(eq(jobs.id, id), eq(jobs.userId, ctx.user.id), eq(jobs.clientId, current.clientId)));
+        });
+        if (replayed) return { success: true };
         if (input.status && input.status !== current.status) {
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "status_changed", message: `Status changed from ${current.status.replaceAll("_", " ")} to ${input.status.replaceAll("_", " ")}.`, clientRequestId: null });
-        }
-        if (input.clientSummary !== undefined || input.clientSummaryVisible !== undefined) {
-          await db.insert(jobActivities).values({ userId: ctx.user.id, jobId: id, actor: "owner", eventType: "client_summary_updated", message: "Updated the reviewed client job summary.", clientRequestId: null });
-        }
-        await db.update(jobs).set(updates).where(and(eq(jobs.id, id), eq(jobs.userId, ctx.user.id), eq(jobs.clientId, current.clientId)));
-        if (input.status && input.status !== current.status) {
-          await deliverWorkflowWebhookEvent(db, ctx.user.id, "job.status_changed", { jobId: id, jobNumber: current.jobNumber, previousStatus: current.status, status: input.status });
+          await deliverWorkflowWebhookEvent(db, ctx.user.id, "job.status_changed", { jobId: input.id, jobNumber: current.jobNumber, previousStatus: current.status, status: input.status });
           if (input.status === "completed") {
-            await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.job.completed", { jobId: id, jobNumber: current.jobNumber, title: current.title });
+            await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.job.completed", { jobId: input.id, jobNumber: current.jobNumber, title: current.title });
           }
         }
         return { success: true };
