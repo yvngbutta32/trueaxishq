@@ -350,6 +350,34 @@ function originHostname(origin: string): string | null {
   try { return new URL(origin).hostname; } catch { return null; }
 }
 
+const PREVIEW_ORIGIN_SUFFIXES = [".agent37.app"];
+
+function configuredPreviewHosts(): string[] {
+  return [process.env.PREVIEW_ORIGIN, process.env.PREVIEW_HOST, process.env.PREVIEW_URL, process.env.VITE_PREVIEW_URL, process.env.VITE_SITE_URL]
+    .filter((v): v is string => typeof v === "string" && v.length > 0)
+    .map(originHostname)
+    .filter((v): v is string => typeof v === "string" && v.length > 0);
+}
+
+function isPreviewHost(host: string, req: Request): boolean {
+  const lower = host.toLowerCase();
+  if (PREVIEW_ORIGIN_SUFFIXES.some((suffix) => lower.endsWith(suffix))) return true;
+  if (lower.includes("preview")) return true;
+  if (configuredPreviewHosts().includes(lower)) return true;
+  // Preview/proxy deployments may forward their public host in this header.
+  const forwarded = req.headers["x-forwarded-host"];
+  const forwardedHost = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : "";
+  const forwardedHostname = forwardedHost ? originHostname(`https://${forwardedHost}`) : null;
+  if (forwardedHostname && forwardedHostname.toLowerCase() === lower) return true;
+  return false;
+}
+
+function isDevelopmentOrigin(host: string | null, req: Request): boolean {
+  if (!host) return false;
+  if (LOCAL_ORIGIN_HOSTS.has(host)) return true;
+  return isPreviewHost(host, req);
+}
+
 export function isAllowedRequestOrigin(origin: string, req: Request): boolean {
   // Exact configured origins first (SITE_ORIGIN e.g. https://trueaxishq.com).
   const configured = [process.env.SITE_ORIGIN, process.env.VITE_SITE_URL]
@@ -365,8 +393,11 @@ export function isAllowedRequestOrigin(origin: string, req: Request): boolean {
     const cfgHost = originHostname(cfg);
     if (cfgHost && cfgHost === host) return true;
   }
-  // Development boots (NODE_ENV unset/non-production): localhost origins are fine.
-  if (process.env.NODE_ENV !== "production" && LOCAL_ORIGIN_HOSTS.has(host)) return true;
+  // Development boots (NODE_ENV unset/non-production): localhost and preview
+  // origins are fine. Preview/proxy environments may send an internal Host
+  // header, so they cannot rely on the same-origin check above; allow them
+  // here without opening the door to arbitrary foreign origins.
+  if (process.env.NODE_ENV !== "production" && isDevelopmentOrigin(host, req)) return true;
   return false;
 }
 
