@@ -63,7 +63,7 @@ The only cost that can ever exist is a percentage of revenue you chose to collec
 | Database  | MySQL (mysql2 pool) |
 | Payments  | Stripe (checkout + webhook-driven status) |
 | Calendar  | Google Calendar API (OAuth), iCal feed export |
-| Tests     | Vitest (1,168 tests), CI-gated typecheck + lint + build + bundle budget |
+| Tests     | Vitest (1,339 tests), CI-gated typecheck + lint + build + bundle budget |
 
 ## Quick start
 
@@ -114,8 +114,11 @@ Twilio credentials; they stay honestly off otherwise.
   fast if taken (port-scanning is dev-only).
 - **Liveness and readiness**: `GET /api/health` is a dependency-free liveness check;
   `GET /api/ready` verifies database connectivity for deployment health checks.
-- **Background jobs**: 9 scheduled jobs (reminders, recurring invoices,
-  follow-ups, calendar sync, automations) run every hour in-process.
+- **Background jobs**: 14 scheduled jobs (overdue detection, recurring invoices,
+  follow-up reminders, follow-up rules, monthly report, booking reminders,
+  post-session check-ins, automations, calendar sync, review requests,
+  scheduled campaigns, recurring service visits, webhook delivery retry,
+  Stripe event recovery) run every hour in-process.
   An authenticated cron hook is also available at
   `POST /api/scheduled/dailyDigest` (requires `DIGEST_CRON_SECRET`).
 - **Security**: per-IP rate limiting, account lockout, suspicious payload
@@ -130,7 +133,7 @@ Twilio credentials; they stay honestly off otherwise.
 client/   React app (public pages, dashboard panels, client portal)
 server/   Express + tRPC routers, background jobs, security, PDF/iCal
 shared/   Types shared between client and server
-drizzle/  Schema + 96 migrations
+drizzle/  Schema + 103 migrations
 docs/     Audit history and research notes
 scripts/  CI gates and admin tooling
 ```
