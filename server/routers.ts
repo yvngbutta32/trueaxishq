@@ -801,7 +801,6 @@ const voiceRouter = router({
       if (transferNumber && !/^\+[1-9]\d{7,14}$/.test(transferNumber)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Transfer number must be E.164 (e.g. +15551234567) or empty." });
       }
-      const existing = await db.select().from(voiceSettings).where(eq(voiceSettings.userId, ctx.user.id)).limit(1);
       const values = {
         greeting: input.greeting.trim(),
         businessInfo: input.businessInfo.trim(),
@@ -810,11 +809,10 @@ const voiceRouter = router({
         transferNumber,
         language: input.language,
       };
-      if (existing.length) {
-        await db.update(voiceSettings).set(values).where(eq(voiceSettings.userId, ctx.user.id));
-      } else {
-        await db.insert(voiceSettings).values({ userId: ctx.user.id, ...values });
-      }
+      // Unique index on (userId) backs this upsert, so two concurrent saves
+      // cannot both insert and crash on ER_DUP_ENTRY.
+      await db.insert(voiceSettings).values({ userId: ctx.user.id, ...values })
+        .onDuplicateKeyUpdate({ set: values });
       await db.insert(auditLogs).values({
         userId: ctx.user.id, action: "voice.settings.updated", entityType: "integration", entityId: ctx.user.id,
         details: JSON.stringify({ agentMode: input.agentMode, voicemailEnabled: input.voicemailEnabled }),
@@ -2069,6 +2067,10 @@ export const appRouter = router({
             const minted = await db.update(customerAssets).set({ scanToken: token, updatedAt: new Date() })
               .where(and(eq(customerAssets.id, asset.id), eq(customerAssets.userId, ctx.user.id), isNull(customerAssets.scanToken)));
             if (minted[0].affectedRows) scanToken = token;
+            else {
+              const [again] = await db.select({ scanToken: customerAssets.scanToken }).from(customerAssets).where(and(eq(customerAssets.id, asset.id), eq(customerAssets.userId, ctx.user.id))).limit(1);
+              if (again?.scanToken) scanToken = again.scanToken;
+            }
           }
           if (!scanToken) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not create the label. Try again." });
         }
@@ -7322,12 +7324,12 @@ Only include actions when you have actually generated a complete draft. For gene
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
-        const [order] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1);
-        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
-        if (order.status !== "ordered") throw new TRPCError({ code: "BAD_REQUEST", message: "Only ordered purchase orders can be received." });
-        // Claim the status and book every line in one transaction. A second
-        // click or request cannot receive the same stock twice.
+        // Lock the order row inside the transaction so a concurrent receive
+        // cannot both read an "ordered" status and book the same stock twice.
         await db.transaction(async (tx) => {
+          const [order] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.id), eq(purchaseOrders.userId, ctx.user.id))).limit(1).for("update");
+          if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+          if (order.status !== "ordered") throw new TRPCError({ code: "BAD_REQUEST", message: "Only ordered purchase orders can be received." });
           const claim = await tx.update(purchaseOrders).set({ status: "received" }).where(and(
             eq(purchaseOrders.id, input.id),
             eq(purchaseOrders.userId, ctx.user.id),
