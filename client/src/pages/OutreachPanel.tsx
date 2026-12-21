@@ -6,9 +6,10 @@
  * into one place so all outbound/inbound communication is managed together.
  */
 import { PanelTabs } from "@/components/PanelTabs";
-import { Mail, Inbox, Zap, ClipboardList } from "lucide-react";
+import { Mail, Inbox, Zap, ClipboardList, Megaphone } from "lucide-react";
 import Automations from "./Automations";
 import IntakeFormsPanel from "./IntakeFormsPanel";
+import CampaignsPanel from "./CampaignsPanel";
 
 // FollowUpsPanel and SmartInboxPanel live inside Dashboard.tsx — passed as props
 interface OutreachPanelProps {
@@ -45,6 +46,12 @@ export default function OutreachPanel({ followUpsPanel, inboxPanel }: OutreachPa
           icon: ClipboardList,
           badge: "New",
           content: <IntakeFormsPanel />,
+        },
+        {
+          id: "campaigns",
+          label: "Campaigns",
+          icon: Megaphone,
+          content: <CampaignsPanel />,
         },
       ]}
     />

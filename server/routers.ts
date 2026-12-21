@@ -31,7 +31,7 @@ import { buildAutomationPreview, parseAutomationPreviewActions } from "./automat
 import { buildClientExperiencePreflight } from "./clientExperiencePreflight";
 import { strongPasswordSchema } from "./passwordPolicy";
 import { calculateJobCosting } from "../shared/jobCosting";
-import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, invoicePayments, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, smsSends, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests, communicationWallets, communicationWalletTransactions } from "../drizzle/schema";
+import { users, leads, clients, customerAssets, assetInspectionTemplates, assetInspectionResponses, invoices, bookings, followUps, emailTemplates, clientPulse, platformSettings, passwordResetTokens, inviteCodes, securityEvents, userSessions, clientPortalTokens, calendarFeedTokens, contracts, notifications, timeEntries, clientDocuments, clientCustomFields, clientCustomFieldValues, jobChecklistTemplates, jobChecklistTemplateItems, recurringInvoices, invoicePayments, auditLogs, userApiKeys, contactMessages, portalMessages, followUpRules, clientTags, testimonials, bookingCancelTokens, googleCalendarTokens, services, expenses, proposals, automations, automationLogs, intakeForms, intakeResponses, revenueGoals, contractTemplates, jobPhotos, jobs, jobTasks, jobActivities, clientApprovalRequests, teamMembers, staffAvailabilityBlocks, jobAssignments, serviceVisits, recurringServicePlans, integrationConnections, workflowWebhooks, workflowWebhookDeliveries, stripeWebhookEvents, publicPhotoUploadSessions, publicPhotoUploads, workspaceStaffInvites, workspaceStaffMemberships, twoFactorBackupCodes, priceBookItems, jobPhases, smsLoginCodes, inventoryItems, inventoryLocations, inventoryMovements, purchaseOrders, purchaseOrderItems, customReports, serviceVisitTrackLinks, subcontractors, jobSubcontractors, jobSubcontractorNotes, geocodeCache, pushSubscriptions, stripeAccounts, smsSends, voiceSettings, voiceCalls, voiceLines, assetServiceRequests, qboSyncRequests, reviewSettings, reviewRequests, communicationWallets, communicationWalletTransactions, campaigns, campaignRecipients } from "../drizzle/schema";
 import { registerUser, loginUser, createSessionToken, recordSession, revokeSession, revokeAllSessionsForUser, hashPassword, verifyPassword } from "./auth";
 import { runGoogleCalendarSyncForUser } from "./googleCalendarSync";
 import { recordFailedLogin, isAccountLocked, clearFailedLogins, logSecurityEvent, getClientIp, manualBlockIP, unblockIP, getSecurityStats, allowPasswordResetRequest } from "./security";
@@ -998,7 +998,159 @@ const assetScanUrl = (token: string) => {
   return `${origin}/asset/${token}`;
 };
 
+  // ── Marketing Campaigns (email + SMS) ───────────────────────────────────────
+
+/** Resolve the recipient list for a campaign audience. Returns name + contact. */
+async function resolveCampaignAudience(db: any, userId: number, audience: string): Promise<Array<{ clientId: number | null; name: string; recipient: string }>> {
+  const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+  let clientRows: any[] = [];
+  if (audience === "all_clients") {
+    clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(eq(clients.userId, userId));
+  } else if (audience === "unpaid_invoices") {
+    const unpaid = await db.select({ clientId: invoices.clientId }).from(invoices).where(and(eq(invoices.userId, userId), sql`${invoices.status} IN ('sent','overdue','draft')`));
+    const ids = Array.from(new Set(unpaid.map((r: any) => r.clientId).filter(Boolean))) as number[];
+    if (ids.length) clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(and(eq(clients.userId, userId), inArray(clients.id, ids)));
+  } else if (audience === "completed_jobs") {
+    const done = await db.select({ clientId: jobs.clientId }).from(jobs).where(and(eq(jobs.userId, userId), eq(jobs.status, "completed")));
+    const ids = Array.from(new Set(done.map((r: any) => r.clientId).filter(Boolean))) as number[];
+    if (ids.length) clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(and(eq(clients.userId, userId), inArray(clients.id, ids)));
+  } else if (audience === "inactive_90d") {
+    clientRows = await db.select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, updatedAt: clients.updatedAt }).from(clients).where(and(eq(clients.userId, userId), lt(clients.updatedAt, ninetyDaysAgo)));
+  }
+  const out: Array<{ clientId: number | null; name: string; recipient: string }> = [];
+  const seen = new Set<string>();
+  for (const c of clientRows) {
+    const recipient = c.email || c.phone;
+    if (!recipient) continue;
+    if (seen.has(recipient)) continue;
+    seen.add(recipient);
+    out.push({ clientId: c.id, name: c.name, recipient });
+  }
+  return out;
+}
+
+const campaignsRouter = router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const db = await requireDb();
+      return db.select().from(campaigns).where(eq(campaigns.userId, ctx.user.id)).orderBy(desc(campaigns.createdAt));
+    }),
+
+    get: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [row] = await db.select().from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
+        const recipients = await db.select().from(campaignRecipients).where(and(eq(campaignRecipients.campaignId, row.id), eq(campaignRecipients.userId, ctx.user.id))).orderBy(desc(campaignRecipients.createdAt)).limit(200);
+        return { ...row, recipients };
+      }),
+
+    create: protectedProcedure
+      .input(z.object({
+        name: z.string().trim().min(1).max(255),
+        channel: z.enum(["email", "sms"]).default("email"),
+        subject: z.string().trim().max(512).optional(),
+        body: z.string().trim().min(1).max(10000),
+        audience: z.enum(["all_clients", "unpaid_invoices", "completed_jobs", "inactive_90d"]).default("all_clients"),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [result] = await db.insert(campaigns).values({
+          userId: ctx.user.id,
+          name: input.name,
+          channel: input.channel,
+          subject: input.subject ?? null,
+          body: input.body,
+          audience: input.audience,
+          status: "draft",
+        });
+        return { id: Number((result as any).insertId) };
+      }),
+
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number().int().positive(),
+        name: z.string().trim().min(1).max(255).optional(),
+        channel: z.enum(["email", "sms"]).optional(),
+        subject: z.string().trim().max(512).nullable().optional(),
+        body: z.string().trim().min(1).max(10000).optional(),
+        audience: z.enum(["all_clients", "unpaid_invoices", "completed_jobs", "inactive_90d"]).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [existing] = await db.select({ id: campaigns.id, status: campaigns.status }).from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
+        if (existing.status === "sending" || existing.status === "sent") throw new TRPCError({ code: "BAD_REQUEST", message: "Sent campaigns cannot be edited." });
+        const { id, ...rest } = input;
+        const updates: Record<string, unknown> = {};
+        if (rest.name !== undefined) updates.name = rest.name;
+        if (rest.channel !== undefined) updates.channel = rest.channel;
+        if (rest.subject !== undefined) updates.subject = rest.subject;
+        if (rest.body !== undefined) updates.body = rest.body;
+        if (rest.audience !== undefined) updates.audience = rest.audience;
+        if (Object.keys(updates).length === 0) return { success: true };
+        await db.update(campaigns).set(updates).where(and(eq(campaigns.id, id), eq(campaigns.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    delete: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [existing] = await db.select({ id: campaigns.id, status: campaigns.status }).from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
+        if (existing.status === "sending") throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot delete a campaign that is currently sending." });
+        await db.delete(campaignRecipients).where(and(eq(campaignRecipients.campaignId, existing.id), eq(campaignRecipients.userId, ctx.user.id)));
+        await db.delete(campaigns).where(and(eq(campaigns.id, existing.id), eq(campaigns.userId, ctx.user.id)));
+        return { success: true };
+      }),
+
+    previewAudience: protectedProcedure
+      .input(z.object({ audience: z.enum(["all_clients", "unpaid_invoices", "completed_jobs", "inactive_90d"]) }))
+      .query(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const recipients = await resolveCampaignAudience(db, ctx.user.id, input.audience);
+        return { count: recipients.length, sample: recipients.slice(0, 5).map(r => r.recipient) };
+      }),
+
+    send: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await requireDb();
+        const [campaign] = await db.select().from(campaigns).where(and(eq(campaigns.id, input.id), eq(campaigns.userId, ctx.user.id))).limit(1);
+        if (!campaign) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found." });
+        if (campaign.status === "sending" || campaign.status === "sent") throw new TRPCError({ code: "BAD_REQUEST", message: "This campaign has already been sent." });
+        const recipients = await resolveCampaignAudience(db, ctx.user.id, campaign.audience as any);
+        if (recipients.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "No recipients match this audience." });
+        await db.update(campaigns).set({ status: "sending", recipientCount: recipients.length }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, ctx.user.id)));
+        const [user] = await db.select({ name: users.name, businessName: users.businessName }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
+        const freelancerName = user?.businessName || user?.name || "Your service provider";
+        let delivered = 0;
+        let failed = 0;
+        for (const r of recipients) {
+          try {
+            if (campaign.channel === "email") {
+              if (!r.recipient || !r.recipient.includes("@")) { failed++; continue; }
+              await sendEmail({ to: r.recipient, subject: campaign.subject || campaign.name, html: campaign.body.replace(/\{name\}/g, r.name || "there").replace(/\{business\}/g, freelancerName) });
+            } else {
+              if (!r.recipient) { failed++; continue; }
+              await sendMeteredSms(db, ctx.user.id, { to: r.recipient, body: campaign.body.replace(/\{name\}/g, r.name || "there") });
+            }
+            await db.insert(campaignRecipients).values({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId ?? null, recipient: r.recipient, status: "sent", sentAt: new Date() });
+            delivered++;
+          } catch (err) {
+            failed++;
+            await db.insert(campaignRecipients).values({ campaignId: campaign.id, userId: ctx.user.id, clientId: r.clientId ?? null, recipient: r.recipient, status: "failed", error: err instanceof Error ? err.message.slice(0, 500) : "send failed" });
+          }
+        }
+        await db.update(campaigns).set({ status: failed === recipients.length ? "failed" : "sent", sentAt: new Date(), deliveredCount: delivered, failedCount: failed }).where(and(eq(campaigns.id, campaign.id), eq(campaigns.userId, ctx.user.id)));
+        return { sent: recipients.length, delivered, failed };
+      }),
+  });
+
+
 export const appRouter = router({
+  campaigns: campaignsRouter,
   voice: voiceRouter,
   system: systemRouter,
   agency: agencyRouter,

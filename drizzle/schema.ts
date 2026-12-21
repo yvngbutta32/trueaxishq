@@ -1868,3 +1868,42 @@ export type VoiceSettings = typeof voiceSettings.$inferSelect;
 export type InsertVoiceSettings = typeof voiceSettings.$inferInsert;
 export type VoiceCall = typeof voiceCalls.$inferSelect;
 export type InsertVoiceCall = typeof voiceCalls.$inferInsert;
+
+// ─── Marketing Campaigns ─────────────────────────────────────────────────────
+export const campaigns = mysqlTable("campaigns", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  channel: mysqlEnum("channel", ["email", "sms"]).notNull().default("email"),
+  subject: varchar("subject", { length: 512 }),
+  body: text("body").notNull(),
+  audience: mysqlEnum("audience", ["all_clients", "unpaid_invoices", "completed_jobs", "inactive_90d"]).notNull().default("all_clients"),
+  status: mysqlEnum("status", ["draft", "scheduled", "sending", "sent", "failed"]).notNull().default("draft"),
+  scheduledAt: timestamp("scheduledAt"),
+  sentAt: timestamp("sentAt"),
+  recipientCount: int("recipientCount").default(0).notNull(),
+  deliveredCount: int("deliveredCount").default(0).notNull(),
+  failedCount: int("failedCount").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+},
+(t) => [index("campaigns_userId_idx").on(t.userId)]
+);
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = typeof campaigns.$inferInsert;
+
+export const campaignRecipients = mysqlTable("campaignRecipients", {
+  id: int("id").autoincrement().primaryKey(),
+  campaignId: int("campaignId").notNull(),
+  userId: int("userId").notNull(),
+  clientId: int("clientId"),
+  recipient: varchar("recipient", { length: 320 }).notNull(),
+  status: mysqlEnum("status", ["pending", "sent", "failed"]).notNull().default("pending"),
+  error: varchar("error", { length: 512 }),
+  sentAt: timestamp("sentAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+},
+(t) => [index("campaignRecipients_campaignId_idx").on(t.campaignId), index("campaignRecipients_userId_idx").on(t.userId)]
+);
+export type CampaignRecipient = typeof campaignRecipients.$inferSelect;
+export type InsertCampaignRecipient = typeof campaignRecipients.$inferInsert;
