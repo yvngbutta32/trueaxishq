@@ -43,6 +43,7 @@ import {
 } from "recharts";
 
 import OnboardingFirstHour from "./OnboardingFirstHour";
+import { FirstRunDemoPrompt } from "@/components/FirstRunDemoPrompt";
 import { ChangelogModal } from "./ChangelogModal";
 import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LABELS, FREQUENCY_COLORS, defaultConfirm, LEGACY_PANEL_REDIRECTS, getGreeting, formatCurrency, formatDate, formatBookingDate, formatBookingTime, Skeleton, PanelEmptyState, Modal, useFormField, LineItemRow } from "./shared";
 
@@ -85,6 +86,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
 
   return (
     <div className="space-y-6">
+      <FirstRunDemoPrompt />
       <OnboardingFirstHour setActivePanel={setActivePanel} />
       <ChangelogModal />
       <div>
