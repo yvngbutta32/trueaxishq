@@ -209,7 +209,7 @@ export default function ClientPulse() {
         <Button
           onClick={() => computeAll.mutate()}
           disabled={computeAll.isPending || records.length === 0}
-          className="gap-2 bg-violet-600 hover:bg-violet-700 text-white"
+          className="gap-2 bg-violet-600 hover:bg-[#6D28D9] text-white"
         >
           <RefreshCw className={`w-4 h-4 ${computeAll.isPending ? "animate-spin" : ""}`} />
           {computeAll.isPending ? "Analyzing..." : "Analyze All Clients"}
@@ -287,7 +287,7 @@ export default function ClientPulse() {
             <Button
               onClick={() => computeAll.mutate()}
               disabled={computeAll.isPending}
-              className="gap-2 bg-violet-600 hover:bg-violet-700 text-white"
+              className="gap-2 bg-violet-600 hover:bg-[#6D28D9] text-white"
             >
               <Sparkles className="w-4 h-4" />
               {computeAll.isPending ? "Analyzing..." : "Analyze Now"}
@@ -471,7 +471,7 @@ export default function ClientPulse() {
                 body: actionDialog.body,
               })}
               disabled={useAction.isPending || !actionDialog.subject || !actionDialog.body}
-              className="gap-2 bg-violet-600 hover:bg-violet-700 text-white"
+              className="gap-2 bg-violet-600 hover:bg-[#6D28D9] text-white"
             >
               <CheckCircle className="w-4 h-4" />
               {useAction.isPending ? "Saving..." : "Save to Follow-Ups"}

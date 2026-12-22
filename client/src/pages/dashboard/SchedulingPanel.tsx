@@ -288,7 +288,7 @@ function SchedulingPanel() {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-amber-600 opacity-70">Click "Suggest Times" to get AI-recommended slots based on your schedule.</p>
+              <p className="text-xs text-amber-ink">Click "Suggest Times" to get AI-recommended slots based on your schedule.</p>
             )}
           </div>
 

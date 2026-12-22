@@ -1165,7 +1165,7 @@ export default function Admin() {
                   />
                   <Button
                     size="sm"
-                    className="bg-red-600 hover:bg-red-700 text-white w-full"
+                    className="bg-red-600 hover:bg-[#B91C1C] text-white w-full"
                     onClick={() => blockIPMutation.mutate({ ip: blockIPInput.trim(), reason: blockIPReason.trim() || undefined })}
                     disabled={!blockIPInput.trim() || blockIPMutation.isPending}
                   >

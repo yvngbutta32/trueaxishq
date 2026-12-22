@@ -42,7 +42,7 @@ function MobileQuickStats() {
       {/* Revenue */}
       <div className="flex-1 flex flex-col items-center gap-0.5 py-2">
         <div className="flex items-center gap-1">
-          <DollarSign className="w-3 h-3 text-amber-ink" />
+          <DollarSign className="w-3 h-3 text-[#E8A840]" />
           <span className="ledger-num text-xs font-extrabold text-white">{totalRevenue >= 1000 ? `$${(totalRevenue/1000).toFixed(1)}k` : `$${Math.round(totalRevenue)}`}</span>
         </div>
         <span className="text-[9px] text-white/55 font-medium uppercase tracking-wide">Revenue</span>
@@ -60,7 +60,7 @@ function MobileQuickStats() {
       {/* Today's Sessions */}
       <div className="flex-1 flex flex-col items-center gap-0.5 py-2">
         <div className="flex items-center gap-1">
-          <Calendar className="w-3 h-3 text-amber-ink" />
+          <Calendar className="w-3 h-3 text-[#E8A840]" />
           <span className="text-xs font-extrabold text-white">{todaySessions}</span>
         </div>
         <span className="text-[9px] text-white/55 font-medium uppercase tracking-wide">Today</span>
@@ -165,7 +165,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
             const groupId = `mobile-sheet-group-${section.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
             return (
             <div key={section.label} role="group" aria-labelledby={groupId}>
-              <p id={groupId} className="text-[10px] font-semibold text-amber-ink uppercase tracking-wider mb-2 px-1">{section.label}</p>
+              <p id={groupId} className="text-[10px] font-semibold text-[#E8A840] uppercase tracking-wider mb-2 px-1">{section.label}</p>
               <div className="grid grid-cols-4 gap-1.5">
                 {section.items.map((item) => (
                   <button
@@ -176,7 +176,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
                     aria-current={active === item.panel ? "page" : undefined}
                     className={`relative flex flex-col items-center justify-center py-3.5 px-1 rounded-xl gap-1.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${
                       active === item.panel
-                        ? "bg-[#D4922A]/20 text-amber-ink"
+                        ? "bg-[#D4922A]/20 text-[#E8A840]"
                         : "bg-white/8 text-white/65 hover:bg-white/15 hover:text-white"
                     }`}
                   >
@@ -248,7 +248,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
                 aria-label={tab.label}
                 aria-current={isActive ? "page" : undefined}
                 className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"
-                style={{ color: isActive ? "#D4922A" : "#6B7280" }}
+                style={{ color: isActive ? "#D4922A" : "rgba(255,255,255,0.62)" }}
               >
                 {isActive && (
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-[#D4922A]" />
@@ -268,7 +268,7 @@ function MobileBottomNav({ active, setActive }: { active: ActivePanel; setActive
             aria-expanded={showSheet}
             aria-controls="mobile-all-features"
             className="flex-1 flex flex-col items-center justify-center pt-2.5 pb-1 gap-1 min-h-[52px] transition-all active:scale-95 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A]"
-            style={{ color: isSheetPanelActive || showSheet ? "#D4922A" : "#6B7280" }}
+            style={{ color: isSheetPanelActive || showSheet ? "#D4922A" : "rgba(255,255,255,0.62)" }}
           >
             {(isSheetPanelActive || showSheet) && (
               <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-[#D4922A]" />

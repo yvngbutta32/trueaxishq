@@ -169,7 +169,7 @@ export default function SubJobPage() {
                     <button onClick={() => void act("note", note)} disabled={busy || !note.trim()} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[color-mix(in oklab, var(--foreground) 18%, transparent)] bg-white px-4 text-sm font-bold text-[color-mix(in oklab, var(--foreground) 75%, transparent)] transition hover:bg-[color-mix(in oklab, var(--foreground) 4%, transparent)] disabled:opacity-50">
                       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send note
                     </button>
-                    <button onClick={() => void act("complete", note || undefined)} disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60">
+                    <button onClick={() => void act("complete", note || undefined)} disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E6B45] px-4 text-sm font-bold text-white transition hover:bg-[#175537] disabled:opacity-60">
                       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Work is done
                     </button>
                   </div>

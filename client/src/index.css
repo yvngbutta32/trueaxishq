@@ -555,6 +555,14 @@
 .dark .text-emerald-950\/65 { color: color-mix(in oklab, #F0F5F2 65%, transparent); }
 .dark .text-amber-950\/70 { color: color-mix(in oklab, #FBF6EB 70%, transparent); }
 
+/* Mid-tone accent text on chips, badges, and links: the 600 shades stay
+   saturated in the dark ramp, so lift them to the themed brand inks. */
+.dark .text-green-600, .dark .text-emerald-600, .dark .text-teal-600, .dark .text-lime-600 { color: #79C99A; }
+.dark .text-red-600, .dark .text-rose-600, .dark .text-pink-600 { color: #F29A8E; }
+.dark .text-amber-600, .dark .text-yellow-600, .dark .text-orange-600 { color: #E8A840; }
+.dark .text-blue-600, .dark .text-sky-600, .dark .text-cyan-600, .dark .text-indigo-600,
+.dark .text-violet-600, .dark .text-purple-600, .dark .text-fuchsia-600 { color: #C3D0E0; }
+
 /* Legacy helper classes still used on public pages (section labels, pills,
    tags) keep their light-mode ink on dark surfaces without these overrides. */
 .dark .section-label { color: var(--brand-amber-ink); }

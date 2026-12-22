@@ -50,7 +50,7 @@ export default function AdminLogin() {
       {/* Back to site */}
       <a
         href="/"
-        className="absolute top-6 left-6 flex items-center gap-2 text-sm text-gray-500 hover:text-gray-300 transition-colors"
+        className="absolute top-6 left-6 flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to site
@@ -74,7 +74,7 @@ export default function AdminLogin() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-white tracking-tight">Admin Access</h1>
-            <p className="text-sm text-gray-500 mt-1">Owner credentials required</p>
+            <p className="text-sm text-white/65 mt-1">Owner credentials required</p>
           </div>
         </div>
 
@@ -82,7 +82,7 @@ export default function AdminLogin() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Email */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">
+            <label className="block text-xs font-semibold text-white/70 uppercase tracking-wide">
               Email
             </label>
             <input
@@ -93,7 +93,7 @@ export default function AdminLogin() {
               placeholder="owner@example.com"
               required
               autoComplete="email"
-              className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-gray-600 outline-none transition-all"
+              className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder:text-white/40 outline-none transition-all"
               style={{
                 background: "rgba(255,255,255,0.06)",
                 border: "1px solid rgba(255,255,255,0.1)",
@@ -105,7 +105,7 @@ export default function AdminLogin() {
 
           {/* Password */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">
+            <label className="block text-xs font-semibold text-white/70 uppercase tracking-wide">
               Password
             </label>
             <div className="relative">
@@ -116,7 +116,7 @@ export default function AdminLogin() {
                 placeholder="••••••••"
                 required
                 autoComplete="current-password"
-                className="w-full px-4 py-3 pr-11 rounded-xl text-sm text-white placeholder-gray-600 outline-none transition-all"
+                className="w-full px-4 py-3 pr-11 rounded-xl text-sm text-white placeholder:text-white/40 outline-none transition-all"
                 style={{
                   background: "rgba(255,255,255,0.06)",
                   border: "1px solid rgba(255,255,255,0.1)",
@@ -127,7 +127,7 @@ export default function AdminLogin() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="tap-target-abs absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-500 transition-colors hover:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161B22]"
+                className="tap-target-abs absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-white/60 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161B22]"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -155,7 +155,7 @@ export default function AdminLogin() {
         </form>
 
         {/* Footer note */}
-        <p className="text-center text-xs text-gray-600">
+        <p className="text-center text-xs text-white/55">
           This page is restricted to the site owner only.
           <br />
           All access attempts are logged.

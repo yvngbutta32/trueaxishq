@@ -63,7 +63,7 @@ export default function StaffWorkspace() {
     <p className="text-xs font-semibold text-amber-900">The owner started a live “on my way” link for this visit.</p>
     <p className="mt-1 text-[11px] leading-4 text-amber-800/80">Sharing is optional and consent-based: your device position goes only to this visit’s tracking link, never to your client record or history. It stops when you turn it off or the visit arrives.</p>
     {sharingVisitIds.has(visit.id) ? (
-      <button type="button" onClick={() => stopSharing(visit.id)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700">Stop sharing my position</button>
+      <button type="button" onClick={() => stopSharing(visit.id)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#D4922A] px-3 py-2 text-xs font-bold text-[#221205] hover:bg-[#7A5210] hover:text-white">Stop sharing my position</button>
     ) : (
       <button type="button" onClick={() => startSharing(visit.id)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#1C2333] px-3 py-2 text-xs font-bold text-white hover:bg-[#2c3d56]"><Navigation className="h-3.5 w-3.5" />Share my live position</button>
     )}
