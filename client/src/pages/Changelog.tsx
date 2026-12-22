@@ -5,7 +5,7 @@ import { useLocation } from "wouter";
 
 const TAG_COLORS: Record<string, string> = {
   Platform: "bg-[#1C2333] text-white",
-  "Field Ops": "bg-[#D4922A]/15 text-[#7a5210]",
+  "Field Ops": "bg-[#D4922A]/15 text-[var(--brand-amber-ink)]",
   Money: "bg-emerald-100 text-emerald-800",
   Clients: "bg-blue-100 text-blue-800",
   Integrations: "bg-violet-100 text-violet-800",
@@ -41,7 +41,7 @@ export default function Changelog() {
               <p className="text-xs text-ink-muted mt-1">
                 {formatChangelogDate(entry.date)}{entry.commit && <> · <code className="font-mono">{entry.commit}</code></>}
               </p>
-              <p className="text-sm text-[#4A4A4A] mt-2 leading-6">{entry.description}</p>
+              <p className="text-sm text-[var(--foreground-soft)] mt-2 leading-6">{entry.description}</p>
             </li>
           ))}
         </ol>

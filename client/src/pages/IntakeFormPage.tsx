@@ -150,7 +150,7 @@ export default function IntakeFormPage() {
               </div>
               <a
                 href={bookingUrl}
-                className="block w-full text-center py-2.5 px-4 rounded-xl bg-[#D4922A] text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+                className="block w-full text-center py-2.5 px-4 rounded-xl bg-[#D4922A] text-[#221205] text-sm font-semibold hover:opacity-90 transition-opacity"
               >
                 Book a Session →
               </a>
@@ -330,9 +330,9 @@ export default function IntakeFormPage() {
             )}
           </div>
 
-          <Button
+          <Button variant="yellow"
             type="submit"
-            className="w-full gradient-amber text-white border-0 hover:opacity-90"
+            className="w-full gradient-amber text-[#221205] border-0 hover:opacity-90"
             disabled={submitMutation.isPending || uploadingPhoto}
             aria-busy={submitMutation.isPending}
           >

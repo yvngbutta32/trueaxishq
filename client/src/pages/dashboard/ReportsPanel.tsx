@@ -178,7 +178,7 @@ function BuilderTab({ editing, onDone }: { editing: SavedReport | null; onDone: 
           <Field label="To (optional)" value={dateTo} onChange={v => { setDateTo(v); setPreviewed(false); }} type="date" />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
-          <Button onClick={runPreview} disabled={preview.isFetching} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">{preview.isFetching ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Play className="h-4 w-4 mr-1" />} Run preview</Button>
+          <Button onClick={runPreview} disabled={preview.isFetching} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">{preview.isFetching ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Play className="h-4 w-4 mr-1" />} Run preview</Button>
           {previewed && !preview.isFetching && !preview.error && preview.data && (
             <Button variant="outline" className="border-[var(--border)]" onClick={() => { setSaveName(editing?.name ?? `${DATASET_LABELS[dataset]} — ${METRIC_LABELS[metric]}`); setSaveOpen(true); }}><Plus className="h-4 w-4 mr-1" /> {editing ? "Update saved report" : "Save this report"}</Button>
           )}
@@ -199,7 +199,7 @@ function BuilderTab({ editing, onDone }: { editing: SavedReport | null; onDone: 
               const config = { dataset, metric, groupBy, filters };
               if (editing) updateReport.mutate({ id: editing.id, name: saveName.trim(), config });
               else createReport.mutate({ name: saveName.trim(), config });
-            }} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">{editing ? "Update report" : "Save report"}</Button>
+            }} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">{editing ? "Update report" : "Save report"}</Button>
           </div>
         </div>
       </Modal>

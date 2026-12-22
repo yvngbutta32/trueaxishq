@@ -129,7 +129,7 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
   // Clamp whenever expanded changes
   useEffect(() => {
     const w = expanded ? PANEL_W : BUBBLE_SIZE;
-    const h = expanded ? PANEL_H : BUBBLE_SIZE;
+    const h = expanded ? Math.min(PANEL_H, window.innerHeight - EDGE_MARGIN * 2) : BUBBLE_SIZE;
     const clamped = clampPos(posRef.current.x, posRef.current.y, w, h);
     posRef.current = clamped;
     savePos(clamped);
@@ -323,7 +323,7 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
           </div>
           <div className={`max-w-[82%] flex flex-col gap-1.5 ${msg.role === "user" ? "items-end" : "items-start"}`}>
             <div className={`px-3.5 py-2.5 rounded-xl text-sm leading-relaxed whitespace-pre-wrap ${
-              msg.role === "assistant" ? "bg-gray-100 text-gray-800 rounded-tl-sm" : "gradient-amber text-white rounded-tr-sm"
+              msg.role === "assistant" ? "bg-gray-100 text-gray-800 rounded-tl-sm" : "gradient-amber text-[#221205] rounded-tr-sm"
             }`}>
               {msg.content}
             </div>
@@ -339,7 +339,7 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
                       className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full transition-all ${
                         isSaved
                           ? "bg-green-100 text-green-700 cursor-default"
-                          : "bg-[#1E6B45]/10 text-[#1E6B45] hover:bg-[#1E6B45]/20 active:scale-95 border border-[#1E6B45]/30"
+                          : "bg-[#1E6B45]/10 text-[var(--brand-pine-ink)] hover:bg-[#1E6B45]/20 active:scale-95 border border-[#1E6B45]/30"
                       }`}
                     >
                       {isSaved ? <CheckCircle2 className="w-3.5 h-3.5" /> : <ActionIcon type={action.type} />}
@@ -391,10 +391,10 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
         disabled={chatMutation.isPending}
         style={{ minHeight: 44, maxHeight: 120, touchAction: "pan-y" }}
       />
-      <Button
+      <Button variant="yellow"
         onClick={() => sendMessage()}
         disabled={!input.trim() || chatMutation.isPending}
-        className="gradient-amber text-white border-0 rounded-xl w-11 h-11 p-0 flex-shrink-0"
+        className="gradient-amber text-[#221205] border-0 rounded-xl w-11 h-11 p-0 flex-shrink-0"
         aria-label="Send message"
       >
         <Send className="w-4 h-4" />
@@ -429,13 +429,13 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
       {...(withDrag ? dragProps : {})}
     >
       <div className="flex items-center gap-2.5 pointer-events-none">
-        {withDrag && <GripHorizontal className="w-4 h-4 text-white/50 flex-shrink-0" />}
-        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-          <Bot className="w-4 h-4 text-white" />
+        {withDrag && <GripHorizontal className="w-4 h-4 text-[#221205]/55 flex-shrink-0" />}
+        <div className="w-8 h-8 rounded-full bg-[#221205]/10 flex items-center justify-center">
+          <Bot className="w-4 h-4 text-[#221205]" />
         </div>
         <div>
-          <p className="text-sm font-bold text-white">AI Assistant</p>
-          <p className="text-xs text-white/80">
+          <p className="text-sm font-bold text-[#221205]">AI Assistant</p>
+          <p className="text-xs text-[#221205]/75">
             {chatMutation.isPending ? "Thinking…" : withDrag ? "Drag to move · tap to save drafts" : "Tap to save drafts to dashboard"}
           </p>
         </div>
@@ -444,14 +444,14 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
         <button
           onClick={() => setExpanded(false)}
           aria-label="Minimize chat"
-          className="p-1.5 rounded-lg hover:bg-white/20 text-white transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+          className="p-1.5 rounded-lg hover:bg-[#221205]/10 text-[#221205] transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
         >
           <Minimize2 className="w-4 h-4" />
         </button>
         <button
           onClick={onClose}
           aria-label="Close AI Assistant"
-          className="p-1.5 rounded-lg hover:bg-white/20 text-white transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+          className="p-1.5 rounded-lg hover:bg-[#221205]/10 text-[#221205] transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
         >
           <X className="w-4 h-4" />
         </button>
@@ -492,7 +492,7 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
           <button
             onClick={handleExpand}
             aria-label="Open AI Assistant"
-            className="w-14 h-14 rounded-full gradient-amber text-white shadow-xl hover:opacity-90 active:scale-95 transition-all flex items-center justify-center relative"
+            className="w-14 h-14 rounded-full gradient-amber text-[#221205] shadow-xl hover:opacity-90 active:scale-95 transition-all flex items-center justify-center relative"
           >
             <Sparkles className="w-6 h-6" aria-hidden="true" />
             {unreadCount > 0 && (
@@ -550,7 +550,7 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
         <button
           onClick={handleExpand}
           aria-label="Open AI Assistant"
-          className="w-14 h-14 rounded-full gradient-amber text-white shadow-xl hover:opacity-90 active:scale-95 transition-all flex items-center justify-center focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-2 relative"
+          className="w-14 h-14 rounded-full gradient-amber text-[#221205] shadow-xl hover:opacity-90 active:scale-95 transition-all flex items-center justify-center focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-2 relative"
           style={{ cursor: "inherit", pointerEvents: "auto" }}
         >
           <Sparkles className="w-6 h-6" aria-hidden="true" />
@@ -585,7 +585,7 @@ export default function AIAssistant({ visible, onClose, onNavigateToPanel, panel
         top: renderPos.y,
         zIndex: 9999,
         width: Math.min(PANEL_W, window.innerWidth - EDGE_MARGIN * 2),
-        height: PANEL_H,
+        height: Math.min(PANEL_H, window.innerHeight - EDGE_MARGIN * 2),
         touchAction: "none",
         userSelect: "none",
         willChange: "left, top",

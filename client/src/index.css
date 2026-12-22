@@ -266,6 +266,12 @@
   --color-amber-ink:   #7A5210;
   --color-amber-soft:  #E8A840;
   --color-ink-muted:   #6B6B6B;
+  /* Brand inks for text and icons on themed surfaces; swapped to light
+     tints in dark mode so brand-colored labels stay readable. */
+  --brand-navy-ink:    #1B2D4F;
+  --brand-pine-ink:    #1E6B45;
+  --brand-brick-ink:   #C0392B;
+  --brand-amber-ink:   #7A5210;
   --input-placeholder: #7A7771;
   --brand-amber:       #D4922A;
   --brand-amber-light: #E8A840;
@@ -337,6 +343,10 @@
 .dark {
   color-scheme: dark;
   --color-amber-ink:          #E8A840;
+  --brand-navy-ink:           #C3D0E0;
+  --brand-pine-ink:           #79C99A;
+  --brand-brick-ink:          #F29A8E;
+  --brand-amber-ink:          #E8A840;
   --brand-teal:               #79C99A;
   --brand-teal-dark:          #79C99A;
   --background:              oklch(0.185 0.006 85);  /* warm charcoal #24231F */
@@ -519,6 +529,39 @@
    translucent overlays on dark surfaces and stay white-translucent. */
 .dark .bg-white { background-color: var(--card); }
 
+/* Dark-mode text for the 950 accent shades used on tinted panels.
+   These read near-black on *-50 tints in light mode; when the tinted panels
+   dim in dark mode the same text flips to a light wash for contrast.
+   Only text utilities change — translucent bg-*-950 blocks on always-dark
+   cards keep their deep tone. */
+.dark .text-sky-950 { color: #F0F3F7; }
+.dark .text-indigo-950 { color: #F0F3F7; }
+.dark .text-teal-950 { color: #F0F5F2; }
+.dark .text-violet-950 { color: #F0F3F7; }
+.dark .text-cyan-950 { color: #F0F3F7; }
+.dark .text-emerald-950 { color: #F0F5F2; }
+.dark .text-amber-950 { color: #FBF6EB; }
+.dark .text-rose-950 { color: #FAF0EE; }
+.dark .text-red-950 { color: #FAF0EE; }
+.dark .text-green-950 { color: #F0F5F2; }
+.dark .text-sky-950\/75 { color: color-mix(in oklab, #F0F3F7 75%, transparent); }
+.dark .text-sky-950\/70 { color: color-mix(in oklab, #F0F3F7 70%, transparent); }
+.dark .text-indigo-950\/75 { color: color-mix(in oklab, #F0F3F7 75%, transparent); }
+.dark .text-teal-950\/75 { color: color-mix(in oklab, #F0F5F2 75%, transparent); }
+.dark .text-teal-950\/70 { color: color-mix(in oklab, #F0F5F2 70%, transparent); }
+.dark .text-violet-950\/70 { color: color-mix(in oklab, #F0F3F7 70%, transparent); }
+.dark .text-cyan-950\/70 { color: color-mix(in oklab, #F0F3F7 70%, transparent); }
+.dark .text-emerald-950\/70 { color: color-mix(in oklab, #F0F5F2 70%, transparent); }
+.dark .text-emerald-950\/65 { color: color-mix(in oklab, #F0F5F2 65%, transparent); }
+.dark .text-amber-950\/70 { color: color-mix(in oklab, #FBF6EB 70%, transparent); }
+
+/* Legacy helper classes still used on public pages (section labels, pills,
+   tags) keep their light-mode ink on dark surfaces without these overrides. */
+.dark .section-label { color: var(--brand-amber-ink); }
+.dark .pill-retro, .dark .tag-amber {
+  background: rgba(232, 168, 64, 0.12); color: var(--brand-amber-ink); border-color: rgba(232, 168, 64, 0.32);
+}
+
 
 /* ─── Base Layer ────────────────────────────────────────────────────────────── */
 @layer base {
@@ -649,9 +692,9 @@
   input:-webkit-autofill:focus,
   textarea:-webkit-autofill,
   select:-webkit-autofill {
-    -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
-    -webkit-text-fill-color: #1A1A1A !important;
-    caret-color: #D4922A !important;
+    -webkit-box-shadow: 0 0 0 1000px var(--card) inset !important;
+    -webkit-text-fill-color: var(--foreground) !important;
+    caret-color: var(--color-amber-ink) !important;
     transition: background-color 5000s ease-in-out 0s;
   }
 
@@ -1114,6 +1157,17 @@
     background-size: 28px 28px;
   }
 
+  /* Soft ambient warmth on the dashboard canvas — a quiet studio glow instead
+     of a flat gray page. Very low alpha so it never fights content or contrast. */
+  .dash-canvas {
+    background-image:
+      radial-gradient(1100px 520px at 8% -8%, color-mix(in oklab, var(--primary) 10%, transparent), transparent 70%),
+      radial-gradient(900px 480px at 100% 0%, color-mix(in oklab, var(--brand-teal) 7%, transparent), transparent 70%),
+      radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 0);
+    background-repeat: no-repeat, no-repeat, repeat;
+    background-size: auto, auto, 22px 22px;
+  }
+
   /* ── Animations ────────────────────────────────────────────────────────── */
   @keyframes fade-in-up {
     from { opacity: 0; transform: translateY(16px); }
@@ -1455,9 +1509,12 @@
 /* Panel transitions — every dashboard panel enters the same way, every time. */
 @keyframes panel-in {
   from { opacity: 0; transform: translateY(12px) scale(0.997); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  /* End at `transform: none` so the finished animation leaves no transform on
+     the wrapper — a retained transform becomes the containing block for fixed
+     descendants (modals/dialogs) and pushes them off the viewport. */
+  to   { opacity: 1; transform: none; }
 }
-.panel-in { animation: panel-in var(--duration-panel) var(--ease-out-soft) both; }
+.panel-in { animation: panel-in var(--duration-panel) var(--ease-out-soft); }
 
 /* Staggered entrances — grid children rise in sequence (first 8, rest follow). */
 @keyframes rise-in {

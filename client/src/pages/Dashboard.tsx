@@ -474,7 +474,7 @@ export default function Dashboard() {
       {/* Main Content */}
       <div
         ref={mainRef}
-        className={`flex-1 min-w-0 transition-all duration-300 ${collapsed ? "md:ml-16" : "md:ml-60"} md:pb-8 overflow-y-auto overflow-x-hidden`}
+        className={`dash-canvas flex-1 min-w-0 transition-all duration-300 ${collapsed ? "md:ml-16" : "md:ml-60"} md:pb-8 overflow-y-auto overflow-x-hidden`}
         style={{ minHeight: 0 } as React.CSSProperties}
         tabIndex={-1}
       >
@@ -504,6 +504,7 @@ export default function Dashboard() {
               </span>
             </div>
             <div className="hidden md:block">
+              <span className="mb-1 block h-[2px] w-6 rounded-full bg-[#D4922A]" aria-hidden="true" />
               <h1 className="text-base font-bold text-[var(--foreground)] leading-tight">{panelTitles[active]}</h1>
               <p className="text-xs text-[var(--foreground-soft)] leading-tight">{panelSubtitles[active]}</p>
             </div>
@@ -627,7 +628,7 @@ export default function Dashboard() {
               {(user as { avatarUrl?: string } | null)?.avatarUrl ? (
                 <img src={(user as { avatarUrl?: string }).avatarUrl} alt="" aria-hidden="true" className="w-full h-full object-cover" />
               ) : (
-                <div aria-hidden="true" className="w-full h-full gradient-amber flex items-center justify-center text-white text-xs font-bold">
+                <div aria-hidden="true" className="w-full h-full gradient-amber flex items-center justify-center text-[#221205] text-xs font-bold">
                   {user?.name?.slice(0, 2).toUpperCase() || "U"}
                 </div>
               )}

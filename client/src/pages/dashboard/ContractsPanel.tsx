@@ -236,9 +236,9 @@ This agreement is governed by the laws of [State/Country].`,
 
   const statusColors: Record<string, string> = {
     draft: "bg-[var(--muted)] text-[var(--muted-foreground)]",
-    sent: "bg-[#1B2D4F]/10 text-[#1B2D4F]",
+    sent: "bg-[#1B2D4F]/10 text-[var(--brand-navy-ink)]",
     signed: "bg-green-500/15 text-green-600",
-    declined: "bg-red-500/15 text-[#A0301F]",
+    declined: "bg-red-500/15 text-[var(--brand-brick-ink)]",
     expired: "bg-orange-500/15 text-orange-400",
   };
 
@@ -266,7 +266,7 @@ This agreement is governed by the laws of [State/Country].`,
           <h2 className="text-xl font-bold text-[var(--foreground)]">Contracts & Proposals</h2>
           <p className="text-sm text-[var(--muted-foreground)] mt-0.5">Create, send, and track contracts and proposals</p>
         </div>
-        <Button onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm(true); }} className="bg-[#D4922A] hover:bg-[#D4911A] text-white gap-2">
+        <Button onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm(true); }} className="bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] gap-2">
           <Plus className="w-4 h-4" /> New
         </Button>
       </div>
@@ -274,7 +274,7 @@ This agreement is governed by the laws of [State/Country].`,
       {/* Filter tabs */}
       <div className="flex gap-2 mb-5" role="group" aria-label="Filter by document type">
         {(["all", "contract", "proposal"] as const).map(t => (
-          <button key={t} type="button" aria-pressed={filterType === t} onClick={() => setFilterType(t)} className={`min-h-9 px-4 py-1.5 rounded-full text-sm font-medium transition-all capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 ${ filterType === t ? "bg-[#D4922A] text-white" : "bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)] hover:border-[#D4922A]" }`}>{t === "all" ? "All" : t + "s"}</button>
+          <button key={t} type="button" aria-pressed={filterType === t} onClick={() => setFilterType(t)} className={`min-h-9 px-4 py-1.5 rounded-full text-sm font-medium transition-all capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 ${ filterType === t ? "bg-[#D4922A] text-[#221205]" : "bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)] hover:border-[#D4922A]" }`}>{t === "all" ? "All" : t + "s"}</button>
         ))}
       </div>
 
@@ -283,16 +283,16 @@ This agreement is governed by the laws of [State/Country].`,
         <div className="space-y-3">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : isError ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
-          <p className="font-semibold text-[#A0301F]">Could not load contracts and proposals.</p>
-          <p className="mt-1 text-sm text-[#A0301F]/80">Check your connection and try again.</p>
+          <p className="font-semibold text-[var(--brand-brick-ink)]">Could not load contracts and proposals.</p>
+          <p className="mt-1 text-sm text-[var(--brand-brick-ink)]/80">Check your connection and try again.</p>
           <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>Try again</Button>
         </div>
       ) : list.length === 0 ? (
         <div className="bg-white rounded-xl border border-[var(--border)] p-12 text-center">
           <FileSignature className="w-10 h-10 text-[var(--foreground-soft)] mx-auto mb-3" />
-          <p className="font-semibold text-[#2A2A2A] mb-1">No {filterType === "all" ? "contracts or proposals" : filterType + "s"} yet</p>
+          <p className="font-semibold text-[var(--foreground)] mb-1">No {filterType === "all" ? "contracts or proposals" : filterType + "s"} yet</p>
           <p className="text-sm text-[var(--muted-foreground)] mb-4">Create your first one to get started</p>
-          <Button onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm(true); }} size="sm" className="bg-[#D4922A] hover:bg-[#D4911A] text-white">Create {filterType === "proposal" ? "Proposal" : "Contract"}</Button>
+          <Button onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm(true); }} size="sm" className="bg-[#D4922A] hover:bg-[#D4911A] text-[#221205]">Create {filterType === "proposal" ? "Proposal" : "Contract"}</Button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -301,7 +301,7 @@ This agreement is governed by the laws of [State/Country].`,
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${ c.type === "proposal" ? "bg-[#D4922A]/15 text-[#7A5210]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]" }`}>{c.type}</span>
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${ c.type === "proposal" ? "bg-[#D4922A]/15 text-[var(--brand-amber-ink)]" : "bg-[#1B2D4F]/10 text-[var(--brand-navy-ink)]" }`}>{c.type}</span>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${statusColors[c.status] || "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{c.status}</span>
                     {c.proposalAmount && <span className="text-xs font-semibold text-amber-ink">{formatCurrency(c.proposalAmount)}</span>}
                   </div>
@@ -309,7 +309,7 @@ This agreement is governed by the laws of [State/Country].`,
                   <p className="text-sm text-[var(--muted-foreground)]">{c.clientName}{c.clientEmail ? ` · ${c.clientEmail}` : ""}</p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
-                  <button type="button" onClick={e => { e.stopPropagation(); setPreviewContract(c); }} className="p-2 rounded-lg hover:bg-[#1B2D4F]/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Preview ${c.title}`} title="Preview"><Eye className="w-3.5 h-3.5 text-[#1B2D4F]" /></button>
+                  <button type="button" onClick={e => { e.stopPropagation(); setPreviewContract(c); }} className="p-2 rounded-lg hover:bg-[#1B2D4F]/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Preview ${c.title}`} title="Preview"><Eye className="w-3.5 h-3.5 text-[var(--brand-navy-ink)]" /></button>
                   <button type="button" onClick={e => { e.stopPropagation(); openEdit(c); }} className="p-2 rounded-lg hover:bg-[var(--muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Edit ${c.title}`} title="Edit"><Edit2 className="w-3.5 h-3.5 text-[var(--muted-foreground)]" /></button>
                   {c.type === "proposal" && c.status === "signed" && !c.linkedInvoiceId && (
                     <button type="button" disabled={convertMut.isPending} onClick={e => { e.stopPropagation(); convertMut.mutate({ id: c.id }); }} className="p-2 rounded-lg hover:bg-green-500/10 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]" aria-label={`Convert ${c.title} to invoice`} title="Convert to Invoice"><ArrowUpRight className="w-3.5 h-3.5 text-green-600" /></button>
@@ -320,9 +320,9 @@ This agreement is governed by the laws of [State/Country].`,
               {/* Expanded detail */}
               {selectedId === c.id && selected && (
                 <div className="mt-4 pt-4 border-t border-[var(--border)]">
-                  <div className="bg-[var(--background)] rounded-xl p-4 text-sm text-[#2A2A2A] whitespace-pre-wrap font-mono leading-relaxed max-h-64 overflow-y-auto">{selected.body}</div>
+                  <div className="bg-[var(--background)] rounded-xl p-4 text-sm text-[var(--foreground)] whitespace-pre-wrap font-mono leading-relaxed max-h-64 overflow-y-auto">{selected.body}</div>
                   <div className="flex flex-wrap items-center gap-3 mt-3">
-                    {c.status === "draft" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "sent" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[#1B2D4F] hover:underline flex items-center gap-1 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"><Send className="w-3 h-3" /> Mark as Sent</button>}
+                    {c.status === "draft" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "sent" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-[var(--brand-navy-ink)] hover:underline flex items-center gap-1 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"><Send className="w-3 h-3" /> Mark as Sent</button>}
                     {c.status === "sent" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "signed" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-green-600 hover:underline flex items-center gap-1 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]"><CheckCircle className="w-3 h-3" /> Mark as Signed</button>}
                     {c.status === "sent" && <button type="button" disabled={updateMut.isPending} onClick={e => { e.stopPropagation(); updateMut.mutate({ id: c.id, status: "declined" }); }} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-red-500 hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]">Mark as Declined</button>}
                     {c.expiresAt && <span className="text-xs text-[var(--muted-foreground)] ml-auto">Expires {formatDate(c.expiresAt)}</span>}
@@ -364,7 +364,7 @@ This agreement is governed by the laws of [State/Country].`,
                 <span className="text-[10px] text-[var(--foreground-soft)]">Start from template:</span>
                 <select
                   aria-label="Start from template"
-                  className="text-xs border border-[var(--border)] rounded-lg px-2 py-1 bg-[var(--background)] text-[#2A2A2A] hover:border-[#D4922A] focus:outline-none focus:ring-1 focus:ring-[#D4922A]"
+                  className="text-xs border border-[var(--border)] rounded-lg px-2 py-1 bg-[var(--background)] text-[var(--foreground)] hover:border-[#D4922A] focus:outline-none focus:ring-1 focus:ring-[#D4922A]"
                   defaultValue=""
                   onChange={e => {
                     const tpl = CONTRACT_TEMPLATES.find(t => t.label === e.target.value);
@@ -383,7 +383,7 @@ This agreement is governed by the laws of [State/Country].`,
             <p className="text-xs text-[var(--muted-foreground)] mt-1">Markdown supported. Use **bold**, # headings, - bullet lists.</p>
           </div>
           <div className="flex gap-3 pt-2">
-            <Button onClick={handleSubmit} disabled={createMut.isPending || updateMut.isPending} className="bg-[#D4922A] hover:bg-[#D4911A] text-white flex-1">
+            <Button onClick={handleSubmit} disabled={createMut.isPending || updateMut.isPending} className="bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] flex-1">
               {(createMut.isPending || updateMut.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editingId ? "Save Changes" : "Create"}
             </Button>
             <Button variant="outline" onClick={() => { setShowForm(false); setEditingId(null); }} className="flex-1">Cancel</Button>
@@ -402,12 +402,12 @@ This agreement is governed by the laws of [State/Country].`,
             <div className="flex items-start justify-between mb-5">
               <div>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide mr-2 ${
-                  previewContract.type === "proposal" ? "bg-[#D4922A]/15 text-[#7A5210]" : "bg-[#1B2D4F]/10 text-[#1B2D4F]"
+                  previewContract.type === "proposal" ? "bg-[#D4922A]/15 text-[var(--brand-amber-ink)]" : "bg-[#1B2D4F]/10 text-[var(--brand-navy-ink)]"
                 }`}>{previewContract.type}</span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${
                   previewContract.status === "signed" ? "bg-green-500/15 text-green-600" :
-                  previewContract.status === "sent" ? "bg-[#1B2D4F]/10 text-[#1B2D4F]" :
-                  previewContract.status === "declined" ? "bg-red-500/15 text-[#A0301F]" :
+                  previewContract.status === "sent" ? "bg-[#1B2D4F]/10 text-[var(--brand-navy-ink)]" :
+                  previewContract.status === "declined" ? "bg-red-500/15 text-[var(--brand-brick-ink)]" :
                   "bg-[var(--muted)] text-[var(--muted-foreground)]"
                 }`}>{previewContract.status}</span>
                 <h2 className="text-xl font-extrabold text-[var(--foreground)] mt-2 tracking-tight">{previewContract.title}</h2>
@@ -445,10 +445,10 @@ This agreement is governed by the laws of [State/Country].`,
                   if (line.startsWith("# ")) return <h1 key={i} className="text-lg font-extrabold text-[var(--foreground)] mt-4 mb-2 first:mt-0">{line.slice(2)}</h1>;
                   if (line.startsWith("## ")) return <h2 key={i} className="text-base font-bold text-[var(--foreground)] mt-3 mb-1.5">{line.slice(3)}</h2>;
                   if (line.startsWith("### ")) return <h3 key={i} className="text-sm font-bold text-[var(--foreground)] mt-2 mb-1">{line.slice(4)}</h3>;
-                  if (line.startsWith("- ") || line.startsWith("* ")) return <li key={i} className="text-sm text-[#2A2A2A] ml-4 list-disc leading-relaxed">{line.slice(2)}</li>;
+                  if (line.startsWith("- ") || line.startsWith("* ")) return <li key={i} className="text-sm text-[var(--foreground)] ml-4 list-disc leading-relaxed">{line.slice(2)}</li>;
                   if (line.startsWith("**") && line.endsWith("**")) return <p key={i} className="text-sm font-bold text-[var(--foreground)] my-1">{line.slice(2, -2)}</p>;
                   if (line.trim() === "") return <div key={i} className="h-2" />;
-                  return <p key={i} className="text-sm text-[#2A2A2A] leading-relaxed my-1">{line}</p>;
+                  return <p key={i} className="text-sm text-[var(--foreground)] leading-relaxed my-1">{line}</p>;
                 })}
               </div>
             </div>
@@ -470,7 +470,7 @@ This agreement is governed by the laws of [State/Country].`,
 
             {/* Actions */}
             <div className="flex gap-3">
-              <Button className="flex-1 bg-[#D4922A] hover:bg-[#D4911A] text-white gap-2" onClick={() => { openEdit(previewContract); setPreviewContract(null); }}>
+              <Button className="flex-1 bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] gap-2" onClick={() => { openEdit(previewContract); setPreviewContract(null); }}>
                 <Edit2 className="w-4 h-4" /> Edit Document
               </Button>
               <Button variant="outline" className="flex-1 gap-2" onClick={() => setPreviewContract(null)}>

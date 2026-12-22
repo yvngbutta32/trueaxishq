@@ -325,7 +325,7 @@ export default function BookingPage() {
                 <button
                   type="button"
                   onClick={() => { window.location.assign(depositCheckoutUrl); }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4922A] hover:bg-[#7A5210] transition-colors text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#D4922A] hover:bg-[#7A5210] hover:text-white transition-colors text-sm font-bold text-[#221205] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
                 >
                   <CreditCard className="w-4 h-4" />
                   Pay booking deposit{deposit ? ` ($${(deposit / 100).toFixed(deposit % 100 === 0 ? 0 : 2)})` : ""}
@@ -580,7 +580,7 @@ export default function BookingPage() {
             {detailsError && (
               <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{detailsError}</p>
             )}
-            <Button
+            <Button variant="yellow"
               className="w-full gradient-amber text-[var(--foreground)] border-0 mt-6 h-12 text-base"
               onClick={() => {
                 if (!form.clientName.trim()) { setDetailsError("Please enter your name."); return; }
@@ -632,7 +632,7 @@ export default function BookingPage() {
                       aria-label={isFullyOccupied ? `${dayName} ${dateStr} is fully booked` : `${dayName} ${dateStr}`}
                       className={`p-3 rounded-xl border-2 text-center transition-all min-h-[64px] focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-2 ${
                         isFullyOccupied
-                          ? "cursor-not-allowed border-[var(--border)] bg-[var(--muted)] text-[#9A9892] opacity-70"
+                          ? "cursor-not-allowed border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)] opacity-70"
                           : isSelected
                           ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink"
                           : "border-[var(--border-strong)] bg-[var(--background)] hover:border-white/25 text-[var(--foreground-soft)]"
@@ -663,7 +663,7 @@ export default function BookingPage() {
                         aria-label={isOccupied ? `${time} is unavailable` : time}
                         className={`py-2.5 px-3 rounded-xl border-2 text-sm font-medium transition-all min-h-[44px] focus-visible:outline-[3px] focus-visible:outline-[#D4922A] focus-visible:outline-offset-2 ${
                           isOccupied
-                            ? "cursor-not-allowed border-[var(--border)] bg-[var(--muted)] text-[#9A9892] line-through"
+                            ? "cursor-not-allowed border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)] line-through"
                             : isSelected
                             ? "border-[#D4922A] bg-[#D4922A]/10 text-amber-ink"
                             : "border-[var(--border-strong)] bg-[var(--background)] hover:border-white/25 text-[var(--foreground-soft)]"
@@ -677,7 +677,7 @@ export default function BookingPage() {
               </fieldset>
             )}
 
-            <Button
+            <Button variant="yellow"
               className="w-full gradient-amber text-[var(--foreground)] border-0 h-12 text-base"
               onClick={() => {
                 if (!form.preferredDate) { toast.error("Please select a date"); return; }
@@ -797,7 +797,7 @@ export default function BookingPage() {
               )}
             </div>
 
-            <Button
+            <Button variant="yellow"
               className="w-full gradient-amber text-[var(--foreground)] border-0 h-12 text-base gap-2"
               onClick={() => void handleSubmit()}
               disabled={submitMutation.isPending || photoUploading}

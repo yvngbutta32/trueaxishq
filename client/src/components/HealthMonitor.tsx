@@ -127,7 +127,7 @@ function StatusRow({ label, status, detail }: { label: string; status: string; d
   const isOk = status === "ok" || status === "configured";
   return (
     <div className="flex items-center justify-between">
-      <span className="text-xs text-[#4A4A4A]">{label}</span>
+      <span className="text-xs text-[var(--foreground-soft)]">{label}</span>
       <div className="flex items-center gap-1.5">
         {detail && <span className="text-xs text-gray-500">{detail}</span>}
         <span className={`text-xs font-medium ${isOk ? "text-emerald-800" : "text-yellow-900"}`}>

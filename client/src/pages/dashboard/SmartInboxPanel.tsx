@@ -42,7 +42,7 @@ function SmartInboxPanel({ setActivePanel }: { setActivePanel: (p: ActivePanel) 
   const unreadCount = items.filter(f => !f.read).length;
 
   const typeIcon = (type: string) => {
-    if (type === "message") return <MessageSquare className="w-4 h-4 text-[#1B2D4F]" aria-hidden="true" />;
+    if (type === "message") return <MessageSquare className="w-4 h-4 text-[var(--brand-navy-ink)]" aria-hidden="true" />;
     if (type === "booking") return <Calendar className="w-4 h-4 text-amber-ink" aria-hidden="true" />;
     if (type === "invoice_paid") return <CheckCircle className="w-4 h-4 text-emerald-700" aria-hidden="true" />;
     if (type === "invoice_overdue") return <AlertCircle className="w-4 h-4 text-red-600" aria-hidden="true" />;
@@ -90,7 +90,7 @@ function SmartInboxPanel({ setActivePanel }: { setActivePanel: (p: ActivePanel) 
         {FILTERS.map(f => (
           <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
             className={`min-h-10 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4922A] ${
-              filter === f.id ? "bg-[#D4922A] text-white" : "bg-white border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#D4922A]"
+              filter === f.id ? "bg-[#D4922A] text-[#221205]" : "bg-white border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#D4922A]"
             }`}>
             {f.label}{f.id === "unread" && unreadCount > 0 ? ` (${unreadCount})` : ""}
           </button>
@@ -114,7 +114,7 @@ function SmartInboxPanel({ setActivePanel }: { setActivePanel: (p: ActivePanel) 
           <div className="w-16 h-16 rounded-xl bg-[var(--muted)] flex items-center justify-center mx-auto mb-4">
             <Inbox className="w-8 h-8 text-[var(--muted-foreground)]" aria-hidden="true" />
           </div>
-          <p className="font-semibold text-[#2A2A2A]">{items.length === 0 ? "Nothing here yet" : "No items match this filter"}</p>
+          <p className="font-semibold text-[var(--foreground)]">{items.length === 0 ? "Nothing here yet" : "No items match this filter"}</p>
           <p className="text-sm text-[var(--foreground-soft)] mt-1">
             {items.length === 0 ? "New bookings, messages, and payments will appear here." : "Try another filter or show everything."}
           </p>
@@ -133,12 +133,12 @@ function SmartInboxPanel({ setActivePanel }: { setActivePanel: (p: ActivePanel) 
                 item.read ? "bg-white border-[var(--border)]" : typeColor(item.type)
               }`}
             >
-              <div className="w-8 h-8 rounded-lg bg-white/90 border border-[var(--border)] flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div className="w-8 h-8 rounded-lg bg-[color-mix(in_oklab,var(--card)_90%,transparent)] border border-[var(--border)] flex items-center justify-center flex-shrink-0 mt-0.5">
                 {typeIcon(item.type)}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
-                  <p className={`text-sm font-semibold truncate ${item.read ? "text-[#2A2A2A]" : "text-[var(--foreground)]"}`}>
+                  <p className={`text-sm font-semibold truncate ${item.read ? "text-[var(--foreground)]" : "text-[var(--foreground)]"}`}>
                     {!item.read && <span className="sr-only">Unread: </span>}{item.title}
                   </p>
                   {!item.read && <span className="w-2 h-2 rounded-full bg-[#D4922A] flex-shrink-0 mt-1" aria-hidden="true" />}

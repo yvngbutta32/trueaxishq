@@ -139,9 +139,9 @@ export default function ContractTemplatesPanel() {
           <h2 className="text-xl font-extrabold text-[var(--foreground)]">Contract Templates</h2>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">{templates.length} templates · click "Use" to apply to a new contract</p>
         </div>
-        <Button
+        <Button variant="yellow"
           size="sm"
-          className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5"
+          className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5"
           onClick={() => { resetForm(); setShowCreate(true); }}
         >
           <Plus className="w-3.5 h-3.5" />New Template
@@ -156,7 +156,7 @@ export default function ContractTemplatesPanel() {
             onClick={() => setCategoryFilter(cat)}
             className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
               categoryFilter === cat
-                ? "bg-[#D4922A] text-white"
+                ? "bg-[#D4922A] text-[#221205]"
                 : "bg-white/5 text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:bg-white/10 hover:text-[var(--foreground)]"
             }`}
           >
@@ -201,7 +201,7 @@ export default function ContractTemplatesPanel() {
           </div>
           <div className="flex gap-2 justify-end pt-2 border-t border-[var(--border)]">
             <Button size="sm" variant="outline" onClick={resetForm}>Cancel</Button>
-            <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={handleSave} disabled={createTemplate.isPending || updateTemplate.isPending}>
+            <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={handleSave} disabled={createTemplate.isPending || updateTemplate.isPending}>
               <Save className="w-3.5 h-3.5" />{createTemplate.isPending || updateTemplate.isPending ? "Saving…" : "Save Template"}
             </Button>
           </div>
@@ -235,7 +235,7 @@ export default function ContractTemplatesPanel() {
           </div>
           <div className="flex gap-2 justify-end">
             <Button size="sm" variant="outline" onClick={() => setUseTemplateId(null)}>Cancel</Button>
-            <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={handleUseTemplate} disabled={applyTemplate.isPending}>
+            <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={handleUseTemplate} disabled={applyTemplate.isPending}>
               <Copy className="w-3.5 h-3.5" />{applyTemplate.isPending ? "Applying…" : "Copy to Clipboard"}
             </Button>
           </div>
@@ -260,7 +260,7 @@ export default function ContractTemplatesPanel() {
             <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(previewTemplate.body); toast.success("Copied!"); }}>
               <Copy className="w-3.5 h-3.5 mr-1.5" />Copy Raw
             </Button>
-            <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => { setPreviewId(null); setUseTemplateId(previewTemplate.id); }}>
+            <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => { setPreviewId(null); setUseTemplateId(previewTemplate.id); }}>
               <Sparkles className="w-3.5 h-3.5" />Use Template
             </Button>
           </div>

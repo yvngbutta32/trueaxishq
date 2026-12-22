@@ -51,6 +51,14 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
         </button>
       </div>
 
+      {/* Today — a small dated ledger line so the workspace feels lived-in */}
+      {!collapsed && (
+        <div className="flex items-center gap-2 border-b border-[#243A5E]/70 px-5 py-2.5 text-[10px] font-mono uppercase tracking-[0.16em] text-white/45">
+          <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#D4922A]" aria-hidden="true" />
+          <span>{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>
+        </div>
+      )}
+
       {/* Nav — scrollable, footer stays pinned */}
       <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto min-h-0 scroll-smooth sidebar-scrollbar" aria-label="Dashboard sections">
         {NAV_GROUPS.map((group) => (
@@ -92,6 +100,11 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: {
 
       {/* Footer */}
       <div className="p-3 border-t border-[#243A5E] space-y-1">
+        {!collapsed && (
+          <p className="px-3 pb-2 text-[10px] italic leading-relaxed text-white/40">
+            Built for the people who do the work.
+          </p>
+        )}
 
         {(user as { isOwner?: boolean } | null)?.isOwner && (
           <button type="button" onClick={() => navigate("/admin")} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/65 hover:bg-white/10 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset" aria-label="Admin panel" title={collapsed ? "Admin Panel" : undefined}>

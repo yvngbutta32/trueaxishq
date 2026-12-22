@@ -118,9 +118,9 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
               aria-required="true"
               aria-invalid={!!errors.name}
               className="form-input"
-              style={errors.name ? { borderColor: "#C0392B" } : {}}
+              style={errors.name ? { borderColor: "var(--brand-brick-ink)" } : {}}
             />
-            {errors.name && <p role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>{errors.name}</p>}
+            {errors.name && <p role="alert" className="text-xs mt-1" style={{ color: "var(--brand-brick-ink)" }}>{errors.name}</p>}
           </div>
           <div>
             <label htmlFor="ob-email" className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--color-amber-ink)" }}>
@@ -136,9 +136,9 @@ function OnboardingModal({ open, onClose }: { open: boolean; onClose: () => void
               aria-required="true"
               aria-invalid={!!errors.email}
               className="form-input"
-              style={errors.email ? { borderColor: "#C0392B" } : {}}
+              style={errors.email ? { borderColor: "var(--brand-brick-ink)" } : {}}
             />
-            {errors.email && <p role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>{errors.email}</p>}
+            {errors.email && <p role="alert" className="text-xs mt-1" style={{ color: "var(--brand-brick-ink)" }}>{errors.email}</p>}
           </div>
         </div>
       ),
@@ -791,9 +791,9 @@ function HowItWorksSection() {
           <div className="rounded-lg p-3" style={{ background: "var(--muted)", border: "1px solid rgba(212,146,42,0.12)" }}>
             <div className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: "color-mix(in oklab, var(--foreground) 45%, transparent)" }}>This Week</div>
             {[
-              { day: "Mon", time: "10:00 AM", client: "Sarah Chen", service: "Strategy Session", status: "Confirmed", statusColor: "#1E6B45" },
+              { day: "Mon", time: "10:00 AM", client: "Sarah Chen", service: "Strategy Session", status: "Confirmed", statusColor: "var(--brand-pine-ink)" },
               { day: "Wed", time: "2:00 PM", client: "Marcus Lee", service: "Consulting Call", status: "Pending", statusColor: "#7A520D" },
-              { day: "Fri", time: "11:30 AM", client: "Priya Patel", service: "Design Review", status: "Confirmed", statusColor: "#1E6B45" },
+              { day: "Fri", time: "11:30 AM", client: "Priya Patel", service: "Design Review", status: "Confirmed", statusColor: "var(--brand-pine-ink)" },
             ].map((b, i) => (
               <div key={i} className="flex items-center gap-3 py-2" style={{ borderBottom: i < 2 ? "1px solid rgba(212,146,42,0.06)" : "none" }}>
                 <div className="w-10 text-center">
@@ -805,7 +805,7 @@ function HowItWorksSection() {
                   <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>{b.client}</div>
                   <div className="text-[10px]" style={{ color: "color-mix(in oklab, var(--foreground) 50%, transparent)" }}>{b.service}</div>
                 </div>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `${b.statusColor}18`, color: b.statusColor }}>{b.status}</span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `color-mix(in oklab, ${b.statusColor} 10%, transparent)`, color: b.statusColor }}>{b.status}</span>
               </div>
             ))}
           </div>
@@ -831,7 +831,7 @@ function HowItWorksSection() {
             {[
               { id: "INV-0044", client: "Sarah Chen", amount: "$2,400", status: "Paid", color: "var(--brand-teal)" },
               { id: "INV-0043", client: "James Wu", amount: "$3,200", status: "Paid", color: "var(--brand-teal)" },
-              { id: "INV-0042", client: "Marcus Lee", amount: "$1,800", status: "Overdue", color: "#C0392B" },
+              { id: "INV-0042", client: "Marcus Lee", amount: "$1,800", status: "Overdue", color: "var(--brand-brick-ink)" },
               { id: "INV-0041", client: "Priya Patel", amount: "$950", status: "Sent", color: "var(--color-amber-ink)" },
             ].map((inv, i) => (
               <div key={i} className="px-3 py-2.5 flex items-center gap-3" style={{ borderBottom: i < 3 ? "1px solid rgba(212,146,42,0.06)" : "none" }}>
@@ -839,7 +839,7 @@ function HowItWorksSection() {
                   <div className="text-xs font-semibold" style={{ color: "var(--foreground)" }}>{inv.id} · {inv.client}</div>
                 </div>
                 <span className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{inv.amount}</span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `${inv.color}18`, color: inv.color }}>{inv.status}</span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `color-mix(in oklab, ${inv.color} 10%, transparent)`, color: inv.color }}>{inv.status}</span>
               </div>
             ))}
           </div>
@@ -1104,7 +1104,7 @@ function ClientPulseShowcase() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-sm" style={{ color: "var(--foreground)" }}>{c.name}</span>
-                      <span className="tag" style={{ background: `${c.color}18`, color: c.color, border: `1px solid ${c.color}28`, fontSize: "0.58rem" }}>{c.status}</span>
+                      <span className="tag" style={{ background: `color-mix(in oklab, ${c.color} 10%, transparent)`, color: c.color, border: `1px solid color-mix(in oklab, ${c.color} 16%, transparent)`, fontSize: "0.58rem" }}>{c.status}</span>
                     </div>
                     <div className="flex items-center gap-3 mt-1">
                       <span className="text-xs" style={{ color: "color-mix(in oklab, var(--foreground) 60%, transparent)" }}>{c.role}</span>

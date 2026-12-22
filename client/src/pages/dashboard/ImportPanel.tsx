@@ -167,7 +167,7 @@ export default function ImportPanel() {
           const reached = i <= stepIndex;
           const active = step === id;
           return (
-            <li key={id} aria-current={active ? "step" : undefined} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-white" : reached ? "bg-[var(--muted)] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
+            <li key={id} aria-current={active ? "step" : undefined} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${active ? "bg-[#D4922A] text-[#221205]" : reached ? "bg-[var(--muted)] text-[var(--foreground)]" : "bg-slate-100 text-slate-400"}`}>
               <span className={active ? "" : reached ? "text-amber-ink" : ""}>{i + 1}.</span> {label}
             </li>
           );
@@ -243,7 +243,7 @@ export default function ImportPanel() {
               <button
                 disabled={csvText.trim().length < 10 || previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target })}
-                className="gradient-amber inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
+                className="gradient-amber inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-[#221205] hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                 {previewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                 {previewMutation.isPending ? "Checking…" : "Preview the import"}
               </button>
@@ -291,7 +291,7 @@ export default function ImportPanel() {
               <button
                 disabled={previewMutation.isPending}
                 onClick={() => previewMutation.mutate({ csv: csvText, target, mapping })}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[#7a5210] hover:bg-[#D4922A]/10">
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[var(--brand-amber-ink)] hover:bg-[#D4922A]/10">
                 <RefreshCw className={`h-4 w-4 ${previewMutation.isPending ? "animate-spin" : ""}`} /> Re-check with this mapping
               </button>
             </div>
@@ -355,7 +355,7 @@ export default function ImportPanel() {
             <button
               disabled={preview.validRows === 0 || commitMutation.isPending}
               onClick={() => commitMutation.mutate({ csv: csvText, target, mapping, duplicateMode })}
-              className="gradient-amber inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
+              className="gradient-amber inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-[#221205] hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
               {commitMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               {commitMutation.isPending ? "Importing…" : `Import ${preview.validRows} row${preview.validRows === 1 ? "" : "s"}`}
             </button>
@@ -392,7 +392,7 @@ export default function ImportPanel() {
             </div>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={reset} className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[#7a5210] hover:bg-[#D4922A]/10"><RefreshCw className="h-4 w-4" /> Import another file</button>
+            <button onClick={reset} className="inline-flex items-center gap-2 rounded-xl border border-[#D4922A]/40 px-4 py-2 text-sm font-bold text-[var(--brand-amber-ink)] hover:bg-[#D4922A]/10"><RefreshCw className="h-4 w-4" /> Import another file</button>
           </div>
         </section>
       )}
@@ -410,7 +410,7 @@ export default function ImportPanel() {
               type="button"
               disabled={seedDemo.isPending || clearDemo.isPending}
               onClick={() => clearDemo.mutate()}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#B42318]/40 px-4 py-2 text-sm font-bold text-[#B42318] hover:bg-[#B42318]/10 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#B42318]/40 px-4 py-2 text-sm font-bold text-[var(--brand-brick-ink)] hover:bg-[#B42318]/10 disabled:opacity-60"
             >
               {clearDemo.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
               {clearDemo.isPending ? "Removing…" : "Remove all sample data"}
@@ -429,7 +429,7 @@ export default function ImportPanel() {
             </button>
           </div>
         )}
-        {demoError && <p className="mt-2 text-sm font-bold text-[#B42318]">{demoError}</p>}
+        {demoError && <p className="mt-2 text-sm font-bold text-[var(--brand-brick-ink)]">{demoError}</p>}
       </section>
 
       <section aria-labelledby="export-heading" className="mt-10 rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[var(--muted)] p-5">
@@ -448,7 +448,7 @@ export default function ImportPanel() {
             {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <HardDriveDownload className="h-4 w-4" />}
             {exporting ? "Preparing backup…" : "Download full backup (JSON)"}
           </button>
-          {exportError && <p className="text-sm font-bold text-[#B42318]">Couldn't prepare the export: {exportError.message}</p>}
+          {exportError && <p className="text-sm font-bold text-[var(--brand-brick-ink)]">Couldn't prepare the export: {exportError.message}</p>}
           {lastExport && <p className="text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">Backup ready — download should have started.</p>}
         </div>
         {lastExport && (

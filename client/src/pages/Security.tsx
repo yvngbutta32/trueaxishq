@@ -73,7 +73,7 @@ export default function Security() {
               <h2 className="text-sm font-bold flex items-center gap-2"><section.icon className="w-4 h-4 text-amber-ink" /> {section.title}</h2>
               <ul className="mt-3 space-y-2">
                 {section.points.map(point => (
-                  <li key={point.slice(0, 40)} className="flex gap-2 text-sm text-[#4A4A4A] leading-6">
+                  <li key={point.slice(0, 40)} className="flex gap-2 text-sm text-[var(--foreground-soft)] leading-6">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-1" aria-hidden="true" />
                     {point}
                   </li>
@@ -85,7 +85,7 @@ export default function Security() {
 
         <section className="mt-6 rounded-xl border border-[#D4922A]/25 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-5">
           <h2 className="text-sm font-bold">Found a vulnerability?</h2>
-          <p className="mt-1 text-sm text-[#4A4A4A] leading-6">
+          <p className="mt-1 text-sm text-[var(--foreground-soft)] leading-6">
             Email <a href="mailto:security@trueaxishq.com" className="text-amber-ink hover:underline">security@trueaxishq.com</a> with
             the details. We investigate every credible report and fix confirmed issues fast — disclosures are welcome and appreciated.
           </p>

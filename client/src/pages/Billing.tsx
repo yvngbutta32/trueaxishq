@@ -67,7 +67,7 @@ export default function Billing() {
         <div className="text-center max-w-sm">
           <Shield className="w-12 h-12 text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mx-auto mb-4" aria-hidden="true" />
           <h1 className="text-xl font-bold text-[var(--foreground)] mb-2">Sign in to manage billing</h1>
-          <Button className="gradient-amber text-white border-0 mt-4" onClick={() => window.location.href = "/login"}>
+          <Button variant="yellow" className="gradient-amber text-[#221205] border-0 mt-4" onClick={() => window.location.href = "/login"}>
             Sign In
           </Button>
         </div>
@@ -170,7 +170,7 @@ export default function Billing() {
                 aria-pressed={billingCycle === opt}
                 className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all min-h-[40px] ${
                   billingCycle === opt
-                    ? "gradient-amber text-white"
+                    ? "gradient-amber text-[#221205]"
                     : "text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--foreground)]"
                 }`}
               >
@@ -214,7 +214,7 @@ export default function Billing() {
                     aria-label={`${plan.name} plan — $${price} per ${billingCycle === "annual" ? "month (billed annually)" : "month"}`}
                   >
                     {plan.highlighted && (
-                      <div className="text-xs font-bold text-[#175537] bg-[#D4922A]/10 border border-[#D4922A]/20 rounded-full px-3 py-1 text-center mb-4 -mt-1" role="note">
+                      <div className="text-xs font-bold text-[var(--brand-pine-ink)] bg-[#D4922A]/10 border border-[#D4922A]/20 rounded-full px-3 py-1 text-center mb-4 -mt-1" role="note">
                         Most Popular
                       </div>
                     )}
@@ -261,8 +261,8 @@ export default function Billing() {
                       </Button>
                     ) : (
                       <Button
-                        className={`w-full gap-2 ${plan.highlighted ? "gradient-amber text-white border-0" : "bg-[var(--muted)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] hover:border-[var(--border-strong)]"}`}
-                        variant={plan.highlighted ? "default" : "outline"}
+                        className={`w-full gap-2 ${plan.highlighted ? "gradient-amber text-[#221205] border-0" : "bg-[var(--muted)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] hover:border-[var(--border-strong)]"}`}
+                        variant={plan.highlighted ? "yellow" : "outline"}
                         onClick={() => {
                           if (!isAuthenticated) {
                             window.location.href = "/login";

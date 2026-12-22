@@ -108,9 +108,9 @@ export default function RecurringInvoicesPanel() {
           <h2 className="text-xl font-extrabold text-[var(--foreground)]">Recurring Invoices</h2>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mt-0.5">Automate your billing — invoices are generated automatically on each due date</p>
         </div>
-        <Button
+        <Button variant="yellow"
           onClick={() => setShowForm(!showForm)}
-          className="gradient-amber text-white border-0 hover:opacity-90 gap-2 flex-shrink-0"
+          className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2 flex-shrink-0"
         >
           <Plus className="w-4 h-4" />New Schedule
         </Button>
@@ -127,7 +127,7 @@ export default function RecurringInvoicesPanel() {
         </div>
         <div className="bg-white rounded-xl p-4 border border-[var(--border)] card-lift">
           <div className="w-9 h-9 rounded-xl bg-[#1E6B45]/15 flex items-center justify-center mb-3">
-            <DollarSign className="w-4 h-4 text-[#1E6B45]" />
+            <DollarSign className="w-4 h-4 text-[var(--brand-pine-ink)]" />
           </div>
           <p className="text-2xl font-extrabold text-[var(--foreground)]">{formatCurrency(monthlyRevenue)}</p>
           <p className="text-xs text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)] mt-0.5">Est. Monthly Revenue</p>
@@ -229,10 +229,10 @@ export default function RecurringInvoicesPanel() {
             </div>
           </div>
           <div className="flex gap-2 mt-5">
-            <Button
+            <Button variant="yellow"
               onClick={handleSubmit}
               disabled={create.isPending}
-              className="gradient-amber text-white border-0 hover:opacity-90 gap-2"
+              className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2"
             >
               {create.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               Create Schedule
@@ -259,10 +259,10 @@ export default function RecurringInvoicesPanel() {
             </div>
             <p className="text-sm font-semibold text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">No recurring schedules yet</p>
             <p className="text-xs text-[color-mix(in oklab, var(--foreground) 40%, transparent)] mt-1">Create a schedule and invoices will be generated automatically</p>
-            <Button
+            <Button variant="yellow"
               onClick={() => setShowForm(true)}
               size="sm"
-              className="mt-4 gradient-amber text-white border-0 hover:opacity-90 gap-1.5"
+              className="mt-4 gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />Create First Schedule
             </Button>

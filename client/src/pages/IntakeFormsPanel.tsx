@@ -177,9 +177,9 @@ export default function IntakeFormsPanel() {
           <h2 className="text-xl font-extrabold text-[var(--foreground)]">Intake Forms</h2>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">Build questionnaires for new client onboarding</p>
         </div>
-        <Button
+        <Button variant="yellow"
           size="sm"
-          className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5"
+          className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5"
           onClick={() => { resetBuilder(); setShowCreate(true); }}
         >
           <Plus className="w-3.5 h-3.5" />New Form
@@ -297,9 +297,9 @@ export default function IntakeFormsPanel() {
 
           <div className="flex gap-2 justify-end pt-2 border-t border-[var(--border)]">
             <Button size="sm" variant="outline" onClick={resetBuilder}>Cancel</Button>
-            <Button
+            <Button variant="yellow"
               size="sm"
-              className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5"
+              className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5"
               onClick={handleSave}
               disabled={createForm.isPending || updateForm.isPending}
             >
@@ -316,7 +316,7 @@ export default function IntakeFormsPanel() {
           <ClipboardList className="w-10 h-10 text-[color-mix(in oklab, var(--foreground) 20%, transparent)] mx-auto mb-3" />
           <p className="text-sm font-semibold text-[color-mix(in oklab, var(--foreground) 50%, transparent)]">No intake forms yet</p>
           <p className="text-xs text-[color-mix(in oklab, var(--foreground) 30%, transparent)] mt-1 mb-4">Create your first questionnaire to collect client info</p>
-          <Button size="sm" className="gradient-amber text-white border-0" onClick={() => setShowCreate(true)}>
+          <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0" onClick={() => setShowCreate(true)}>
             <Plus className="w-3.5 h-3.5 mr-1.5" />Create First Form
           </Button>
         </div>

@@ -155,7 +155,7 @@ export default function Contact() {
                 </div>
                 <h2 ref={successHeadingRef} tabIndex={-1} className="text-xl font-bold mb-2 outline-none">Message Received!</h2>
                 <p className="text-[var(--foreground-soft)] text-sm mb-6">Thank you for reaching out. Your message was received and saved in TrueAxis HQ for review.</p>
-                <Button onClick={() => navigate("/")} className="bg-[#D4922A] hover:bg-[#D4911A] text-white border-0 px-6 py-2.5 rounded-xl text-sm min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
+                <Button onClick={() => navigate("/")} className="bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] border-0 px-6 py-2.5 rounded-xl text-sm min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2">
                   Back to Home
                 </Button>
               </div>
@@ -177,7 +177,7 @@ export default function Contact() {
                 <Button
                   type="submit"
                   disabled={submitContact.isPending}
-                  className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-white border-0 py-3 rounded-xl text-sm font-semibold min-h-[48px] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] border-0 py-3 rounded-xl text-sm font-semibold min-h-[48px] flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {submitContact.isPending ? (
                     <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" aria-hidden="true" />Sending...</span>

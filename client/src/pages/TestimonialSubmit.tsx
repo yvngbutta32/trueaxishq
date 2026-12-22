@@ -119,7 +119,7 @@ export default function TestimonialSubmit() {
               onClick={() => submitMutation.mutate({ token, body, rating })}
               disabled={rating === 0 || body.trim().length < 10 || submitMutation.isPending}
               aria-busy={submitMutation.isPending}
-              className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-white font-semibold py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+              className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] font-semibold py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
             >
               {submitMutation.isPending ? (
                 <><Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />Submitting…</>

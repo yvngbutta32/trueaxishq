@@ -116,7 +116,7 @@ function ArticleAccordion({ q, a }: { q: string; a: string }) {
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-white/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset min-h-11"
+        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[var(--muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-inset min-h-11"
         aria-expanded={open}
       >
         <span className="text-sm font-medium text-[var(--foreground)]">{q}</span>
@@ -218,7 +218,7 @@ export default function Help() {
             type="button"
             onClick={() => setActiveCategory(null)}
             aria-pressed={!activeCategory}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${!activeCategory ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${!activeCategory ? "bg-[#D4922A] text-[#221205]" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
           >
             All Topics
           </button>
@@ -228,7 +228,7 @@ export default function Help() {
               key={cat.title}
               onClick={() => setActiveCategory(activeCategory === cat.title ? null : cat.title)}
               aria-pressed={activeCategory === cat.title}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${activeCategory === cat.title ? "bg-[#D4922A] text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] min-h-11 ${activeCategory === cat.title ? "bg-[#D4922A] text-[#221205]" : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
             >
               {cat.title}
             </button>
@@ -268,7 +268,7 @@ export default function Help() {
             <button
               type="button"
               onClick={() => { setSearch(""); setActiveCategory(null); searchRef.current?.focus(); }}
-              className="mt-4 inline-flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 min-h-11"
+              className="mt-4 inline-flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 min-h-11"
             >
               Show all articles
             </button>
@@ -283,7 +283,7 @@ export default function Help() {
             <button
               type="button"
               onClick={() => navigate("/contact")}
-              className="flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-white px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-white min-h-[48px]"
+              className="flex items-center justify-center gap-2 bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] px-6 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 focus-visible:ring-offset-white min-h-[48px]"
             >
               <Mail className="w-4 h-4" aria-hidden="true" />
               Open Contact Form

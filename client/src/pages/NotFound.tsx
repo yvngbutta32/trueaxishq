@@ -11,14 +11,14 @@ export default function NotFound() {
     <div className="min-h-screen w-full flex items-center justify-center bg-[var(--muted)]">
       <div className="text-center px-6 max-w-md">
         {/* Big 404 */}
-        <div className="text-[120px] font-extrabold leading-none text-[#0D1117] opacity-10 select-none mb-2">404</div>
+        <div className="text-[120px] font-extrabold leading-none text-[var(--foreground)] opacity-10 select-none mb-2">404</div>
         <div className="-mt-8 mb-6">
           <span className="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-[#D4922A]/10 border border-[#D4922A]/20">
             <span className="text-3xl">🔍</span>
           </span>
         </div>
 
-        <h1 className="text-2xl font-extrabold text-[#0D1117] mb-2">Page not found</h1>
+        <h1 className="text-2xl font-extrabold text-[var(--foreground)] mb-2">Page not found</h1>
         <p className="text-sm text-gray-500 mb-8 leading-relaxed">
           The page you're looking for doesn't exist or has been moved.<br />
           Let's get you back on track.
@@ -28,9 +28,9 @@ export default function NotFound() {
           id="not-found-button-group"
           className="flex flex-col sm:flex-row gap-3 justify-center"
         >
-          <Button
+          <Button variant="yellow"
             onClick={() => setLocation("/")}
-            className="gradient-amber text-white border-0 hover:opacity-90 flex items-center gap-2"
+            className="gradient-amber text-[#221205] border-0 hover:opacity-90 flex items-center gap-2"
           >
             <Home className="w-4 h-4" />
             Go to Homepage

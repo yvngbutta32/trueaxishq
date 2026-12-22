@@ -67,7 +67,7 @@ function ItemsTab() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-        <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className="w-9 h-9 rounded-xl bg-[#D4922A] flex items-center justify-center text-white mb-3"><Package className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{items.data?.length ?? 0}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Items tracked</p></div>
+        <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className="w-9 h-9 rounded-xl bg-[#D4922A] flex items-center justify-center text-[#221205] mb-3"><Package className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{items.data?.length ?? 0}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Items tracked</p></div>
         <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white mb-3 ${lowCount > 0 ? "bg-amber-500" : "bg-emerald-500"}`}><AlertTriangle className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{lowCount}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Low or out of stock</p></div>
         <div className="bg-white rounded-xl p-4 border border-[var(--border)]"><div className="w-9 h-9 rounded-xl bg-[#1C2333] flex items-center justify-center text-white mb-3"><TrendingUp className="w-4 h-4" /></div><p className="text-xl font-extrabold text-[var(--foreground)]">{formatCurrency(stockValue)}</p><p className="text-xs text-[var(--muted-foreground)] mt-0.5">Stock value at cost</p></div>
       </div>
@@ -76,7 +76,7 @@ function ItemsTab() {
         <h3 className="font-bold text-[var(--foreground)]">Items</h3>
         <div className="flex flex-wrap items-center gap-3">
           {lowCount > 0 && <label className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--foreground)]"><input type="checkbox" checked={lowStockOnly} onChange={event => setLowStockOnly(event.target.checked)} className="h-4 w-4 accent-[#D4922A]" /> Low stock only ({lowCount})</label>}
-          <Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add item</Button>
+          <Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]"><Plus className="h-4 w-4 mr-1" /> Add item</Button>
         </div>
       </div>
 
@@ -87,7 +87,7 @@ function ItemsTab() {
       <div className="bg-white rounded-xl border border-[var(--border)] divide-y divide-[var(--border)]">
         {items.isLoading ? <div className="p-5"><Skeleton className="h-16" /></div>
           : items.error ? <div className="p-6 text-center" role="alert"><p className="text-sm text-red-600">Could not load inventory: {items.error.message}</p><Button size="sm" variant="outline" className="mt-3 border-[var(--border)]" onClick={() => void items.refetch()}>Try again</Button></div>
-          : items.data?.length === 0 ? <PanelEmpty icon={Package} title="No items yet" description="No items yet. Add the materials you keep on hand — filters, blades, fittings — to track what's on the truck." action={<Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add item</Button>} />
+          : items.data?.length === 0 ? <PanelEmpty icon={Package} title="No items yet" description="No items yet. Add the materials you keep on hand — filters, blades, fittings — to track what's on the truck." action={<Button size="sm" onClick={() => setItemModal(true)} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]"><Plus className="h-4 w-4 mr-1" /> Add item</Button>} />
           : visibleItems.length === 0 ? <PanelEmpty icon={Package} title="No items are low on stock" description="Every active item is above its reorder point." action={<Button size="sm" variant="outline" className="border-[var(--border)]" onClick={() => setLowStockOnly(false)}>Show all items</Button>} />
           : visibleItems.map(item => (
             <div key={item.id} className="flex flex-wrap items-center gap-3 p-4">
@@ -126,7 +126,7 @@ function ItemsTab() {
             <Button disabled={!form.name.trim() || createItem.isPending} onClick={() => createItem.mutate({
               name: form.name.trim(), sku: form.sku.trim() || undefined, unit: form.unit.trim() || "each",
               unitCost: num(form.unitCost), unitPrice: num(form.unitPrice), reorderPoint: num(form.reorderPoint),
-            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">Add item</Button>
+            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">Add item</Button>
           </div>
         </div>
       </Modal>
@@ -144,7 +144,7 @@ function ItemsTab() {
             <Button disabled={!receiveFor || !receiveForm.locationId || num(receiveForm.quantity) <= 0 || receiveStock.isPending} onClick={() => receiveFor && receiveStock.mutate({
               itemId: receiveFor.id, locationId: Number(receiveForm.locationId), quantity: num(receiveForm.quantity),
               unitCost: receiveForm.unitCost ? num(receiveForm.unitCost) : undefined, note: receiveForm.note.trim() || undefined,
-            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">Receive stock</Button>
+            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">Receive stock</Button>
           </div>
         </div>
       </Modal>
@@ -158,7 +158,7 @@ function ItemsTab() {
             <Button variant="outline" onClick={() => setAdjustFor(null)}>Cancel</Button>
             <Button disabled={!adjustFor || !adjustForm.locationId || num(adjustForm.quantity) === 0 || !adjustForm.note.trim() || adjustStock.isPending} onClick={() => adjustFor && adjustStock.mutate({
               itemId: adjustFor.id, locationId: Number(adjustForm.locationId), quantity: num(adjustForm.quantity), note: adjustForm.note.trim(),
-            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">Save adjustment</Button>
+            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">Save adjustment</Button>
           </div>
         </div>
       </Modal>
@@ -177,7 +177,7 @@ function ItemsTab() {
             <Button variant="outline" onClick={() => setUseFor(null)}>Cancel</Button>
             <Button disabled={!useFor || !useForm.locationId || !useForm.jobId || num(useForm.quantity) <= 0 || consumeForJob.isPending} onClick={() => useFor && consumeForJob.mutate({
               itemId: useFor.id, locationId: Number(useForm.locationId), jobId: Number(useForm.jobId), quantity: num(useForm.quantity),
-            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">Log to job</Button>
+            })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">Log to job</Button>
           </div>
         </div>
       </Modal>
@@ -213,12 +213,12 @@ function PurchaseOrdersTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold text-[var(--foreground)]">Purchase orders</h3>
-        <Button size="sm" onClick={openCreate} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>
+        <Button size="sm" onClick={openCreate} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>
       </div>
 
       <div className="space-y-3">
         {orders.isLoading ? <div className="bg-white rounded-xl border border-[var(--border)] p-5"><Skeleton className="h-20" /></div>
-          : orders.data?.length === 0 ? <div className="bg-white rounded-xl border border-[var(--border)]"><PanelEmpty icon={ClipboardList} title="No purchase orders yet" description="Order stock from suppliers, then receive it into any warehouse or truck in one tap." action={<Button size="sm" onClick={openCreate} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>} /></div>
+          : orders.data?.length === 0 ? <div className="bg-white rounded-xl border border-[var(--border)]"><PanelEmpty icon={ClipboardList} title="No purchase orders yet" description="Order stock from suppliers, then receive it into any warehouse or truck in one tap." action={<Button size="sm" onClick={openCreate} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]"><Plus className="h-4 w-4 mr-1" /> New purchase order</Button>} /></div>
           : orders.data!.map(order => (
             <div key={order.id} className="bg-white rounded-xl border border-[var(--border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -228,7 +228,7 @@ function PurchaseOrdersTab() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-bold text-[var(--foreground)]">{formatCurrency(num(order.totalAmount))}</p>
-                  {order.status === "draft" && <Button size="sm" variant="outline" className="border-[#1B2D4F]/20 text-[#1B2D4F] hover:bg-[#1B2D4F]/[0.06]" disabled={submitPO.isPending} onClick={() => submitPO.mutate({ id: order.id })}>Submit</Button>}
+                  {order.status === "draft" && <Button size="sm" variant="outline" className="border-[#1B2D4F]/20 text-[var(--brand-navy-ink)] hover:bg-[#1B2D4F]/[0.06]" disabled={submitPO.isPending} onClick={() => submitPO.mutate({ id: order.id })}>Submit</Button>}
                   {order.status === "ordered" && <Button size="sm" variant="outline" className="border-emerald-200 text-emerald-800 hover:bg-emerald-50" disabled={receivePO.isPending} onClick={() => receivePO.mutate({ id: order.id })}><RefreshCw className="h-3.5 w-3.5 mr-1" /> Receive</Button>}
                   {(order.status === "draft" || order.status === "ordered") && <Button size="sm" variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => setPendingCancel(order)}>Cancel</Button>}
                 </div>
@@ -288,7 +288,7 @@ function PurchaseOrdersTab() {
               <Button disabled={!form.supplierName.trim() || !form.locationId || lines.length === 0 || lines.some(line => !line.description.trim() || num(line.quantity) <= 0) || createPO.isPending} onClick={() => createPO.mutate({
                 supplierName: form.supplierName.trim(), locationId: Number(form.locationId), jobId: form.jobId ? Number(form.jobId) : undefined, expectedDate: form.expectedDate || undefined, notes: form.notes.trim() || undefined,
                 items: lines.map(line => ({ inventoryItemId: line.inventoryItemId ? Number(line.inventoryItemId) : undefined, description: line.description.trim(), quantity: num(line.quantity), unitCost: num(line.unitCost) })),
-              })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white">Create draft</Button>
+              })} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]">Create draft</Button>
             </div>
           </div>
         </div>
@@ -320,7 +320,7 @@ function LocationsTab() {
             <option value="warehouse">Warehouse</option>
             <option value="truck">Truck</option>
           </select>
-          <Button onClick={() => name.trim() && createLocation.mutate({ name: name.trim(), type })} disabled={!name.trim() || createLocation.isPending} className="bg-[#D4922A] hover:bg-[#C07F1D] text-white"><Plus className="h-4 w-4 mr-1" /> Add</Button>
+          <Button onClick={() => name.trim() && createLocation.mutate({ name: name.trim(), type })} disabled={!name.trim() || createLocation.isPending} className="bg-[#D4922A] hover:bg-[#C07F1D] text-[#221205]"><Plus className="h-4 w-4 mr-1" /> Add</Button>
         </div>
       </div>
 

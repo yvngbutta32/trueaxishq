@@ -75,8 +75,8 @@ function AnalyticsPanel() {
   // Only two client counts are returned by the overview query, so the breakdown
   // shows Active versus every other client (prospect or inactive) — no duplicate slice.
   const pieData = [
-    { name: "Active clients", value: activeClients, color: "#7A5210" },
-    { name: "Prospects and inactive", value: Math.max(totalClients - activeClients, 0), color: "#1B2D4F" },
+    { name: "Active clients", value: activeClients, color: "var(--brand-amber-ink)" },
+    { name: "Prospects and inactive", value: Math.max(totalClients - activeClients, 0), color: "var(--brand-navy-ink)" },
   ].filter(d => d.value > 0);
 
   const topServices = analytics?.topServices || [];

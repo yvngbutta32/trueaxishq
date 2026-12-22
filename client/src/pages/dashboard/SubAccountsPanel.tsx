@@ -73,7 +73,7 @@ function SubAccountsInner() {
           Each workspace signs in with its own email, sees only its own clients and jobs, and carries the full Pro feature set under your Agency plan.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span className="rounded-full bg-[#D4922A]/10 px-3 py-1 font-bold text-[#7a5210]">
+          <span className="rounded-full bg-[#D4922A]/10 px-3 py-1 font-bold text-[var(--brand-amber-ink)]">
             {subs.length} of {limit} workspaces in use
           </span>
           <span className="flex items-center gap-1 text-xs text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">
@@ -83,7 +83,7 @@ function SubAccountsInner() {
       </section>
 
       {actionError && (
-        <p role="alert" className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm font-bold text-[#B42318]">{actionError}</p>
+        <p role="alert" className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm font-bold text-[var(--brand-brick-ink)]">{actionError}</p>
       )}
 
       {subsQuery.isLoading ? (
@@ -92,8 +92,8 @@ function SubAccountsInner() {
         </section>
       ) : subsQuery.isError ? (
         <section role="alert" className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 p-6 text-center">
-          <p className="text-sm font-bold text-[#B42318]">Could not load client workspaces.</p>
-          <button type="button" onClick={() => void subsQuery.refetch()} className="mt-3 rounded-xl border border-[#B42318]/40 px-3 py-1.5 text-xs font-bold text-[#B42318] hover:bg-[#B42318]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318]">Try again</button>
+          <p className="text-sm font-bold text-[var(--brand-brick-ink)]">Could not load client workspaces.</p>
+          <button type="button" onClick={() => void subsQuery.refetch()} className="mt-3 rounded-xl border border-[#B42318]/40 px-3 py-1.5 text-xs font-bold text-[var(--brand-brick-ink)] hover:bg-[#B42318]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318]">Try again</button>
         </section>
       ) : subs.length === 0 ? (
         <section className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 10%, transparent)] bg-[var(--muted)] p-6 text-center">
@@ -111,7 +111,7 @@ function SubAccountsInner() {
                   <p className="text-xs text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">{sub.email}</p>
                 </div>
                 {sub.subSuspended ? (
-                  <span className="rounded-full bg-[#B42318]/10 px-2.5 py-1 text-xs font-bold text-[#B42318]">Suspended</span>
+                  <span className="rounded-full bg-[#B42318]/10 px-2.5 py-1 text-xs font-bold text-[var(--brand-brick-ink)]">Suspended</span>
                 ) : (
                   <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Active
@@ -144,7 +144,7 @@ function SubAccountsInner() {
                   className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318] focus-visible:ring-offset-2 ${
                     sub.subSuspended
                       ? "bg-[#175537] text-white hover:bg-[#13442d]"
-                      : "border border-[#B42318]/40 text-[#B42318] hover:bg-[#B42318]/10"
+                      : "border border-[#B42318]/40 text-[var(--brand-brick-ink)] hover:bg-[#B42318]/10"
                   }`}
                 >
                   {sub.subSuspended ? <PlayCircle className="h-4 w-4" aria-hidden="true" /> : <PauseCircle className="h-4 w-4" aria-hidden="true" />}
@@ -235,7 +235,7 @@ function SubAccountsInner() {
               <button
                 type="submit"
                 disabled={busy || !form.businessName || !form.email || form.password.length < 8}
-                className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#D4922A] px-4 py-2 text-sm font-bold text-white hover:bg-[#7a5210] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+                className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#D4922A] px-4 py-2 text-sm font-bold text-[#221205] hover:bg-[#7a5210] hover:text-white disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
               >
                 {createSub.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Create workspace

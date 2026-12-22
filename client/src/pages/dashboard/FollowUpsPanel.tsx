@@ -105,11 +105,11 @@ function FollowUpsPanel() {
           <p className="text-sm text-[var(--muted-foreground)]">Let AI write personalized follow-up emails for your clients</p>
         </div>
         {fuTab === "emails" ? (
-          <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowGenerate(true)}>
+          <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowGenerate(true)}>
             <Zap className="w-3.5 h-3.5" />Generate Email
           </Button>
         ) : (
-          <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAddRule(true)}>
+          <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAddRule(true)}>
             <Plus className="w-3.5 h-3.5" />New Rule
           </Button>
         )}
@@ -119,7 +119,7 @@ function FollowUpsPanel() {
         {(["emails", "sequences"] as const).map(t => (
           <button key={t} type="button" role="tab" aria-selected={fuTab === t} onClick={() => setFuTab(t)}
             className={`flex-1 min-h-9 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] ${
-              fuTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[#2A2A2A]"
+              fuTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[var(--foreground)]"
             }`}>
             {t === "sequences" ? "Auto-Sequences" : "AI Emails"}
           </button>
@@ -191,7 +191,7 @@ function FollowUpsPanel() {
               </div>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1" onClick={() => setShowAddRule(false)}>Cancel</Button>
-                <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => addRule.mutate({ name: ruleForm.context || `${ruleForm.triggerDays}-Day Rule`, triggerDays: ruleForm.triggerDays, emailSubject: `Checking in — let's reconnect`, emailBody: `Hi {clientName}, I noticed it's been a while since we last connected. I'd love to catch up and see how things are going. Would you like to schedule a session?` })} disabled={addRule.isPending}>
+                <Button variant="yellow" className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => addRule.mutate({ name: ruleForm.context || `${ruleForm.triggerDays}-Day Rule`, triggerDays: ruleForm.triggerDays, emailSubject: `Checking in — let's reconnect`, emailBody: `Hi {clientName}, I noticed it's been a while since we last connected. I'd love to catch up and see how things are going. Would you like to schedule a session?` })} disabled={addRule.isPending}>
                   {addRule.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Rule"}
                 </Button>
               </div>
@@ -203,7 +203,7 @@ function FollowUpsPanel() {
       {/* Info Card */}
       <div className="bg-gradient-to-r from-[#D4922A]/10 to-[#1B2D4F]/10 border border-[#D4922A]/20 rounded-xl p-5">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl gradient-amber flex items-center justify-center text-white flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl gradient-amber flex items-center justify-center text-[#221205] flex-shrink-0">
             <Zap className="w-5 h-5" />
           </div>
           <div>
@@ -291,7 +291,7 @@ function FollowUpsPanel() {
           </div>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowGenerate(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => generate.mutate(form)} disabled={generate.isPending}>
+            <Button variant="yellow" className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2" onClick={() => generate.mutate(form)} disabled={generate.isPending}>
               {generate.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />Generating...</> : <><Zap className="w-4 h-4" />Generate</>}
             </Button>
           </div>
@@ -306,11 +306,11 @@ function FollowUpsPanel() {
             <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl mb-4 overflow-hidden">
               <div className="px-4 py-2 border-b border-[var(--border)] flex items-center gap-2">
                 <span className="text-[11px] font-bold text-[var(--foreground-soft)] uppercase tracking-wide w-14">From</span>
-                <span className="text-sm text-[#2A2A2A]">Your business via TrueAxis HQ</span>
+                <span className="text-sm text-[var(--foreground)]">Your business via TrueAxis HQ</span>
               </div>
               <div className="px-4 py-2 border-b border-[var(--border)] flex items-center gap-2">
                 <span className="text-[11px] font-bold text-[var(--foreground-soft)] uppercase tracking-wide w-14">To</span>
-                <span className="text-sm text-[#2A2A2A]">{previewFollowUp.clientEmail || previewFollowUp.clientName}</span>
+                <span className="text-sm text-[var(--foreground)]">{previewFollowUp.clientEmail || previewFollowUp.clientName}</span>
               </div>
               <div className="px-4 py-2 flex items-center gap-2">
                 <span className="text-[11px] font-bold text-[var(--foreground-soft)] uppercase tracking-wide w-14">Subject</span>
@@ -349,7 +349,7 @@ function FollowUpsPanel() {
 
             {/* Actions */}
             <div className="flex gap-3">
-              <Button className="flex-1 bg-[#D4922A] hover:bg-[#D4911A] text-white gap-2" onClick={() => copyToClipboard(previewFollowUp.body)}>
+              <Button className="flex-1 bg-[#D4922A] hover:bg-[#D4911A] text-[#221205] gap-2" onClick={() => copyToClipboard(previewFollowUp.body)}>
                 {copied ? <><Check className="w-4 h-4" />Copied!</> : <><Copy className="w-4 h-4" />Copy Body</>}
               </Button>
               {previewFollowUp.clientEmail && previewFollowUp.status === "draft" && previewFollowUp.id && (

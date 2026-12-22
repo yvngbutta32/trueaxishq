@@ -258,7 +258,7 @@ export default function Proposals() {
           { label: "Total", value: stats.total, color: "#2a3e63" },
           { label: "Drafts", value: stats.draft, color: "color-mix(in oklab, var(--foreground) 40%, transparent)" },
           { label: "Signed", value: stats.signed, color: "#5C9275" },
-          { label: "Signed Value", value: `$${stats.totalValue.toLocaleString(undefined,{maximumFractionDigits:0})}`, color: "#1E6B45" },
+          { label: "Signed Value", value: `$${stats.totalValue.toLocaleString(undefined,{maximumFractionDigits:0})}`, color: "var(--brand-pine-ink)" },
         ].map(s => (
           <div key={s.label} className="bg-white border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] rounded-xl p-4 text-center">
             <p className="text-xl font-bold" style={{ color: s.color }}>{s.value}</p>
@@ -279,7 +279,7 @@ export default function Proposals() {
       ) : proposalList.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="w-16 h-16 rounded-lg bg-[rgba(59,130,246,0.12)] flex items-center justify-center mb-4">
-            <FileText className="w-8 h-8 text-[#2a3e63]" />
+            <FileText className="w-8 h-8 text-[var(--brand-navy-ink)]" />
           </div>
           <h3 className="text-lg font-semibold text-[color-mix(in oklab, var(--foreground) 85%, transparent)] mb-2">No proposals yet</h3>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 45%, transparent)] mb-6 max-w-sm">Create a proposal with your scope, line items, and pricing. Send it to clients for electronic signature.</p>
@@ -304,12 +304,12 @@ export default function Proposals() {
             return (
               <div key={p.id} className="group flex items-center gap-4 bg-white border border-[color-mix(in oklab, var(--foreground) 7.0%, transparent)] rounded-xl px-5 py-4 hover:border-[rgba(59,130,246,0.3)] transition-all">
                 <div className="w-10 h-10 rounded-xl bg-[rgba(59,130,246,0.1)] flex items-center justify-center flex-shrink-0">
-                  <FileText className="w-5 h-5 text-[#2a3e63]" />
+                  <FileText className="w-5 h-5 text-[var(--brand-navy-ink)]" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-[color-mix(in oklab, var(--foreground) 90%, transparent)] truncate">{p.title}</h3>
-                    <Badge variant="outline" className="text-xs capitalize flex items-center gap-1 flex-shrink-0" style={{ borderColor: `${statusColor}40`, color: statusColor }}>
+                    <Badge variant="outline" className="text-xs capitalize flex items-center gap-1 flex-shrink-0" style={{ borderColor: `color-mix(in oklab, ${statusColor} 25%, transparent)`, color: statusColor }}>
                       <StatusIcon className="w-3 h-3" />{p.status}
                     </Badge>
                   </div>
@@ -323,16 +323,16 @@ export default function Proposals() {
                 <div className="flex flex-wrap justify-end gap-1 transition-opacity sm:opacity-60 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                   <button type="button" aria-label={`Preview proposal ${p.title}`} onClick={() => setPreviewId(p.id)} title="Preview" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors"><Eye className="w-4 h-4" /></button>
                   {p.status === "draft" && (
-                    <button type="button" aria-label={`Send proposal ${p.title}`} onClick={() => sendMut.mutate({ id: p.id, origin: window.location.origin })} title="Send" className="p-2 rounded-lg hover:bg-[rgba(59,130,246,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2a3e63] transition-colors"><Send className="w-4 h-4" /></button>
+                    <button type="button" aria-label={`Send proposal ${p.title}`} onClick={() => sendMut.mutate({ id: p.id, origin: window.location.origin })} title="Send" className="p-2 rounded-lg hover:bg-[rgba(59,130,246,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] transition-colors"><Send className="w-4 h-4" /></button>
                   )}
                   {p.status === "signed" && !p.linkedInvoiceId && (
-                    <button type="button" aria-label={`Convert proposal ${p.title} to invoice`} onClick={() => convertMut.mutate({ id: p.id })} title="Convert to Invoice" className="p-2 rounded-lg hover:bg-[rgba(30,107,69,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#1E6B45] transition-colors"><ArrowRight className="w-4 h-4" /></button>
+                    <button type="button" aria-label={`Convert proposal ${p.title} to invoice`} onClick={() => convertMut.mutate({ id: p.id })} title="Convert to Invoice" className="p-2 rounded-lg hover:bg-[rgba(30,107,69,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-pine-ink)] transition-colors"><ArrowRight className="w-4 h-4" /></button>
                   )}
                   {p.token && (
                     <button type="button" aria-label={`Copy secure link for proposal ${p.title}`} onClick={() => { const url = `${window.location.origin}/proposal/${p.token}`; navigator.clipboard.writeText(url); toast.success("Link copied"); }} title="Copy link" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors"><Copy className="w-4 h-4" /></button>
                   )}
-                  {p.status === "draft" && <button type="button" aria-label={`Edit draft proposal ${p.title}`} onClick={() => openEditProposal(p)} title="Edit draft" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2a3e63] transition-colors"><Pencil className="w-4 h-4" /></button>}
-                  <button type="button" aria-label={`Duplicate proposal ${p.title}`} onClick={() => duplicateMut.mutate({ id: p.id })} disabled={duplicateMut.isPending} title="Duplicate as a fresh draft" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2a3e63] disabled:opacity-50 transition-colors"><FileText className="w-4 h-4" /></button>
+                  {p.status === "draft" && <button type="button" aria-label={`Edit draft proposal ${p.title}`} onClick={() => openEditProposal(p)} title="Edit draft" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] transition-colors"><Pencil className="w-4 h-4" /></button>}
+                  <button type="button" aria-label={`Duplicate proposal ${p.title}`} onClick={() => duplicateMut.mutate({ id: p.id })} disabled={duplicateMut.isPending} title="Duplicate as a fresh draft" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] disabled:opacity-50 transition-colors"><FileText className="w-4 h-4" /></button>
                   <button type="button" aria-label={`Delete proposal ${p.title}`} onClick={() => setDeleteConfirm(p.id)} title="Delete" className="p-2 rounded-lg hover:bg-[rgba(255,80,80,0.12)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
@@ -378,7 +378,7 @@ export default function Proposals() {
             <Button
               onClick={handleAiGenerate}
               disabled={aiGenerateMut.isPending || aiBrief.trim().length < 10}
-              className="bg-[#D4922A] hover:bg-[#7a5210] text-white font-semibold gap-2 min-w-[140px]"
+              className="bg-[#D4922A] hover:bg-[#7a5210] hover:text-white text-[#221205] font-semibold gap-2 min-w-[140px]"
             >
               {aiGenerateMut.isPending ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</>
@@ -394,7 +394,7 @@ export default function Proposals() {
       <Dialog open={priceBookOpen} onOpenChange={setPriceBookOpen}>
         <DialogContent className="bg-white border-[color-mix(in oklab, var(--foreground) 10%, transparent)] text-[color-mix(in oklab, var(--foreground) 95%, transparent)] max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[#2a3e63]" /> Price book</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[var(--brand-navy-ink)]" /> Price book</DialogTitle>
           </DialogHeader>
           <p className="text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Reusable services and materials for fast, consistent quoting. Tap an item to add it to this proposal.</p>
           <div className="relative mt-3">
@@ -474,10 +474,10 @@ export default function Proposals() {
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Line Items</label>
                 <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setForm(p => ({...p, lineItems: [...p.lineItems, newLineItem()]}))} className="text-xs text-[#2a3e63] hover:text-[#7290B8] flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] rounded">
+                  <button type="button" onClick={() => setForm(p => ({...p, lineItems: [...p.lineItems, newLineItem()]}))} className="text-xs text-[var(--brand-navy-ink)] hover:text-[#7290B8] flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] rounded">
                     <Plus className="w-3 h-3" /> Add Line
                   </button>
-                  <button type="button" onClick={() => priceBookAllowed === false ? toast.info(featureLockToast("priceBook")) : setPriceBookOpen(true)} title={priceBookAllowed === false ? "Price book is a Pro-plan feature" : "Insert from your price book"} className={`text-xs flex items-center gap-1 transition-colors ${priceBookAllowed === false ? "text-[#9A9A9A]" : "text-[#2a3e63] hover:text-[#7290B8]"}`}>
+                  <button type="button" onClick={() => priceBookAllowed === false ? toast.info(featureLockToast("priceBook")) : setPriceBookOpen(true)} title={priceBookAllowed === false ? "Price book is a Pro-plan feature" : "Insert from your price book"} className={`text-xs flex items-center gap-1 transition-colors ${priceBookAllowed === false ? "text-[var(--muted-foreground)]" : "text-[var(--brand-navy-ink)] hover:text-[#7290B8]"}`}>
                     {priceBookAllowed === false ? <Lock className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />} Price book{priceBookAllowed === false ? " (Pro)" : ""}
                   </button>
                 </div>
@@ -522,7 +522,7 @@ export default function Proposals() {
                   <span>${taxAmt.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between font-bold text-[color-mix(in oklab, var(--foreground) 95%, transparent)] text-base pt-1">
-                  <span>Total</span><span className="text-[#1E6B45]">${total.toFixed(2)}</span>
+                  <span>Total</span><span className="text-[var(--brand-pine-ink)]">${total.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -607,7 +607,7 @@ export default function Proposals() {
                   ))}
                 </div>
                 <div className="flex justify-between font-bold text-[color-mix(in oklab, var(--foreground) 95%, transparent)] mt-2 pt-2">
-                  <span>Total</span><span className="text-[#1E6B45]">${parseFloat(String(previewProposal.total)).toFixed(2)}</span>
+                  <span>Total</span><span className="text-[var(--brand-pine-ink)]">${parseFloat(String(previewProposal.total)).toFixed(2)}</span>
                 </div>
               </div>
               {previewProposal.token && (

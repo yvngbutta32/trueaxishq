@@ -219,14 +219,14 @@ export default function Automations() {
 
       {!isLoading && (
         <section className="rounded-xl border border-[rgba(27,45,79,0.2)] bg-[rgba(27,45,79,0.05)] p-5" aria-labelledby="automation-starters-heading">
-          <h2 id="automation-starters-heading" className="text-sm font-semibold text-[#2c3d56]">Start with a reviewable workflow</h2>
+          <h2 id="automation-starters-heading" className="text-sm font-semibold text-[var(--brand-navy-ink)]">Start with a reviewable workflow</h2>
           <p className="mt-1 text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Choose a starting point, review every field, then save it as a paused draft. Nothing sends or activates from this chooser.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {AUTOMATION_STARTERS.map((starter) => (
               <div key={starter.title} className="rounded-lg border border-[rgba(27,45,79,0.16)] bg-white p-4">
                 <h3 className="text-sm font-semibold text-[color-mix(in oklab, var(--foreground) 90%, transparent)]">{starter.title}</h3>
                 <p className="mt-1 min-h-10 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 58.0%, transparent)]">{starter.description}</p>
-                <Button size="sm" variant="outline" className="mt-3 border-[rgba(27,45,79,0.32)] text-[#2c3d56] hover:bg-[rgba(27,45,79,0.1)]" onClick={() => { setEditingId(null); setForm(starter.draft); setStep(1); setOpen(true); toast.message("Starter loaded as a paused draft. Review it before saving."); }}>
+                <Button size="sm" variant="outline" className="mt-3 border-[rgba(27,45,79,0.32)] text-[var(--brand-navy-ink)] hover:bg-[rgba(27,45,79,0.1)]" onClick={() => { setEditingId(null); setForm(starter.draft); setStep(1); setOpen(true); toast.message("Starter loaded as a paused draft. Review it before saving."); }}>
                   Use starter
                 </Button>
               </div>
@@ -241,14 +241,14 @@ export default function Automations() {
       ) : automations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <div className="w-16 h-16 rounded-lg bg-[rgba(27,45,79,0.12)] flex items-center justify-center mb-4">
-            <Zap className="w-8 h-8 text-[#2c3d56]" />
+            <Zap className="w-8 h-8 text-[var(--brand-navy-ink)]" />
           </div>
           <h3 className="text-lg font-semibold text-[color-mix(in oklab, var(--foreground) 85%, transparent)] mb-2">No automations yet</h3>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 45%, transparent)] mb-6 max-w-sm">Load 3 ready-made templates or build your own from scratch.</p>
           <ol className="mx-auto mb-6 grid max-w-md gap-1.5 text-left text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">
-            <li className="flex items-center gap-2"><span className="w-4 h-4 rounded-full bg-[rgba(27,45,79,0.15)] text-[#2c3d56] text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>Load a starter template — nothing activates on its own</li>
-            <li className="flex items-center gap-2"><span className="w-4 h-4 rounded-full bg-[rgba(27,45,79,0.15)] text-[#2c3d56] text-[10px] font-bold flex items-center justify-center flex-shrink-0">2</span>Review the trigger, timing, and message in plain English</li>
-            <li className="flex items-center gap-2"><span className="w-4 h-4 rounded-full bg-[rgba(27,45,79,0.15)] text-[#2c3d56] text-[10px] font-bold flex items-center justify-center flex-shrink-0">3</span>Test it, then flip it on when it looks right</li>
+            <li className="flex items-center gap-2"><span className="w-4 h-4 rounded-full bg-[rgba(27,45,79,0.15)] text-[var(--brand-navy-ink)] text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>Load a starter template — nothing activates on its own</li>
+            <li className="flex items-center gap-2"><span className="w-4 h-4 rounded-full bg-[rgba(27,45,79,0.15)] text-[var(--brand-navy-ink)] text-[10px] font-bold flex items-center justify-center flex-shrink-0">2</span>Review the trigger, timing, and message in plain English</li>
+            <li className="flex items-center gap-2"><span className="w-4 h-4 rounded-full bg-[rgba(27,45,79,0.15)] text-[var(--brand-navy-ink)] text-[10px] font-bold flex items-center justify-center flex-shrink-0">3</span>Test it, then flip it on when it looks right</li>
           </ol>
           <div className="flex flex-col sm:flex-row gap-3">
             <Button onClick={() => seedMut.mutate()} disabled={seedMut.isPending} className="bg-[#1B2D4F] hover:bg-[#2A3E63] text-white font-semibold gap-2">
@@ -273,12 +273,12 @@ export default function Automations() {
             return (
               <div key={a.id} className={`group flex items-center gap-4 border rounded-xl px-5 py-4 transition-all ${a.active ? "bg-white border-[color-mix(in oklab, var(--foreground) 7.0%, transparent)] hover:border-[rgba(27,45,79,0.3)]" : "bg-[rgba(255,255,255,0.02)] border-[color-mix(in oklab, var(--foreground) 4%, transparent)] opacity-60"}`}>
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${a.active ? "bg-[rgba(27,45,79,0.15)]" : "bg-[rgba(255,255,255,0.05)]"}`}>
-                  <Zap className={`w-5 h-5 ${a.active ? "text-[#2c3d56]" : "text-[color-mix(in oklab, var(--foreground) 30%, transparent)]"}`} />
+                  <Zap className={`w-5 h-5 ${a.active ? "text-[var(--brand-navy-ink)]" : "text-[color-mix(in oklab, var(--foreground) 30%, transparent)]"}`} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-[color-mix(in oklab, var(--foreground) 90%, transparent)] truncate">{a.name}</h3>
-                    <Badge variant="outline" className={`text-xs flex-shrink-0 ${a.active ? "border-[rgba(92,146,117,0.3)] text-[#5C9275]" : "border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 40%, transparent)]"}`}>
+                    <Badge variant="outline" className={`text-xs flex-shrink-0 ${a.active ? "border-[rgba(92,146,117,0.3)] text-[var(--brand-pine-ink)]" : "border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 40%, transparent)]"}`}>
                       {a.active ? "Active" : "Paused"}
                     </Badge>
                   </div>
@@ -289,12 +289,12 @@ export default function Automations() {
                   </div>
                 </div>
                 <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                  <button aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)} title="Edit automation" className="p-2 rounded-lg hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2c3d56] transition-colors"><Pencil className="w-4 h-4" /></button>
-                  <button aria-label={`Preview ${a.name}`} onClick={() => setPreviewAutomationId(a.id)} title="Preview without running" className="p-2 rounded-lg hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2c3d56] transition-colors"><Eye className="w-4 h-4" /></button>
-                  <button aria-label={`View history for ${a.name}`} onClick={() => setLogAutomationId(logAutomationId === a.id ? null : a.id)} title="View run history" className={`p-2 rounded-lg transition-colors ${logAutomationId === a.id ? "bg-[rgba(27,45,79,0.15)] text-[#2c3d56]" : "hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#2c3d56]"}`}><History className="w-4 h-4" /></button>
+                  <button aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)} title="Edit automation" className="p-2 rounded-lg hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] transition-colors"><Pencil className="w-4 h-4" /></button>
+                  <button aria-label={`Preview ${a.name}`} onClick={() => setPreviewAutomationId(a.id)} title="Preview without running" className="p-2 rounded-lg hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] transition-colors"><Eye className="w-4 h-4" /></button>
+                  <button aria-label={`View history for ${a.name}`} onClick={() => setLogAutomationId(logAutomationId === a.id ? null : a.id)} title="View run history" className={`p-2 rounded-lg transition-colors ${logAutomationId === a.id ? "bg-[rgba(27,45,79,0.15)] text-[var(--brand-navy-ink)]" : "hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)]"}`}><History className="w-4 h-4" /></button>
                   <button aria-label={`Send test notification for ${a.name}`} onClick={() => testMut.mutate({ id: a.id })} title="Send owner-notification test" className="p-2 rounded-lg hover:bg-[rgba(27,45,79,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[#7290b8] transition-colors"><Play className="w-4 h-4" /></button>
                   <button aria-label={`${a.active ? "Pause" : "Activate"} ${a.name}`} onClick={() => toggleMut.mutate({ id: a.id, active: !a.active })} title={a.active ? "Pause" : "Activate"} className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors">
-                    {a.active ? <ToggleRight className="w-4 h-4 text-[#5C9275]" /> : <ToggleLeft className="w-4 h-4" />}
+                    {a.active ? <ToggleRight className="w-4 h-4 text-[var(--brand-pine-ink)]" /> : <ToggleLeft className="w-4 h-4" />}
                   </button>
                   <button aria-label={`Delete ${a.name}`} onClick={() => setDeleteConfirm(a.id)} title="Delete" className="p-2 rounded-lg hover:bg-[rgba(255,80,80,0.12)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                 </div>
@@ -340,14 +340,14 @@ export default function Automations() {
       <Dialog open={previewAutomationId !== null} onOpenChange={open => { if (!open) setPreviewAutomationId(null); }}>
         <DialogContent className="bg-white border-[color-mix(in oklab, var(--foreground) 10%, transparent)] text-[color-mix(in oklab, var(--foreground) 95%, transparent)] max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Eye className="w-5 h-5 text-[#2c3d56]" /> Automation Preview</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><Eye className="w-5 h-5 text-[var(--brand-navy-ink)]" /> Automation Preview</DialogTitle>
           </DialogHeader>
           {previewLoading ? (
             <div className="py-8 text-sm text-[color-mix(in oklab, var(--foreground) 55.0%, transparent)]">Preparing a safe preview…</div>
           ) : preview ? (
             <div className="space-y-4 py-2">
               <div className="rounded-lg border border-[rgba(27,45,79,0.2)] bg-[rgba(27,45,79,0.07)] p-3 text-sm text-[color-mix(in oklab, var(--foreground) 70%, transparent)]">
-                <div className="flex items-center gap-2 font-medium text-[#2c3d56]"><ShieldCheck className="w-4 h-4" /> Preview only — nothing will be sent or changed.</div>
+                <div className="flex items-center gap-2 font-medium text-[var(--brand-navy-ink)]"><ShieldCheck className="w-4 h-4" /> Preview only — nothing will be sent or changed.</div>
                 <p className="mt-1 text-xs">This review does not create drafts, send emails, write logs, or update run counts.</p>
               </div>
               <div className="rounded-lg border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] p-3">
@@ -382,7 +382,7 @@ export default function Automations() {
       {/* Create Dialog */}
       <Dialog open={open} onOpenChange={v => { setOpen(v); if (!v) { setForm(EMPTY_FORM); setEditingId(null); setStep(1); } }}>
         <DialogContent className="bg-white border-[color-mix(in oklab, var(--foreground) 10%, transparent)] text-[color-mix(in oklab, var(--foreground) 95%, transparent)] max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><Zap className="w-5 h-5 text-[#2c3d56]" /> {editingId !== null ? "Edit Automation" : "New Automation"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Zap className="w-5 h-5 text-[var(--brand-navy-ink)]" /> {editingId !== null ? "Edit Automation" : "New Automation"}</DialogTitle></DialogHeader>
           {/* Guided 3-step builder: one decision per screen, with a visible progress path. */}
           <div className="flex items-center justify-between px-1 pb-1" aria-label={`Builder step ${step} of 3`}>
             {[
@@ -436,13 +436,13 @@ export default function Automations() {
               <p className="text-xs text-[color-mix(in oklab, var(--foreground) 50%, transparent)]">Choose what happens automatically. Actions run in the order shown — stack as many as you need.</p>
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">Do this (Actions)</label>
-                <button onClick={addAction} className="text-xs text-[#2c3d56] hover:text-[#7290b8] flex items-center gap-1 transition-colors"><Plus className="w-3 h-3" /> Add Action</button>
+                <button onClick={addAction} className="text-xs text-[var(--brand-navy-ink)] hover:text-[#7290b8] flex items-center gap-1 transition-colors"><Plus className="w-3 h-3" /> Add Action</button>
               </div>
               <div className="space-y-3">
                 {form.actions.map((action, idx) => (
                   <div key={idx} className="bg-white border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] rounded-lg p-3 space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-[rgba(27,45,79,0.12)] text-[#2c3d56] text-[10px] font-bold flex items-center justify-center flex-shrink-0">{idx + 1}</span>
+                      <span className="w-5 h-5 rounded-full bg-[rgba(27,45,79,0.12)] text-[var(--brand-navy-ink)] text-[10px] font-bold flex items-center justify-center flex-shrink-0">{idx + 1}</span>
                       <select value={action.type} onChange={e2 => updateAction(idx, "type", e2.target.value as ActionType)} className="flex-1 bg-[rgba(255,255,255,0.05)] border border-[color-mix(in oklab, var(--foreground) 12%, transparent)] rounded-md px-2 py-1.5 text-sm text-[color-mix(in oklab, var(--foreground) 90%, transparent)]">
                         {ACTIONS.map(a => <option key={a.value} value={a.value} className="bg-white">{a.label}</option>)}
                       </select>
@@ -481,7 +481,7 @@ export default function Automations() {
                 <Input value={form.description} onChange={e2 => setForm(p2 => ({ ...p2, description: e2.target.value }))} placeholder="What this rule protects or accomplishes" maxLength={500} className="bg-[rgba(255,255,255,0.05)] border-[color-mix(in oklab, var(--foreground) 12%, transparent)] text-[color-mix(in oklab, var(--foreground) 90%, transparent)]" />
               </div>
               <div className="rounded-lg border border-[rgba(27,45,79,0.2)] bg-[rgba(27,45,79,0.07)] p-3" aria-label="Plain-English summary">
-                <p className="text-xs font-semibold text-[#2c3d56] flex items-center gap-1.5"><CheckCircle className="w-3.5 h-3.5" /> In plain English</p>
+                <p className="text-xs font-semibold text-[var(--brand-navy-ink)] flex items-center gap-1.5"><CheckCircle className="w-3.5 h-3.5" /> In plain English</p>
                 <p className="mt-1 text-sm text-[color-mix(in oklab, var(--foreground) 80%, transparent)]">
                   When <strong>{TRIGGERS.find(t => t.value === form.trigger)?.label ?? form.trigger}</strong>
                   {form.triggerDelayHours > 0 ? <> (after {form.triggerDelayHours} hour{form.triggerDelayHours === 1 ? "" : "s"})</> : null},

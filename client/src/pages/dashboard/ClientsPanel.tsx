@@ -46,10 +46,10 @@ import { type ActivePanel, type ConfirmState, type LineItem, Field, FREQUENCY_LA
 // ─── Clients Panel ────────────────────────────────────────────────────────────
 const PIPELINE_STAGES = [
   { id: "inquiry" as const, label: "Inquiry", color: "#6B7280", bg: "rgba(107,114,128,0.15)", desc: "New leads" },
-  { id: "proposal_sent" as const, label: "Proposal Sent", color: "#7A5210", bg: "rgba(212,146,42,0.15)", desc: "Awaiting decision" },
-  { id: "active" as const, label: "Active", color: "#1E6B45", bg: "rgba(30,107,69,0.15)", desc: "Current clients" },
+  { id: "proposal_sent" as const, label: "Proposal Sent", color: "var(--brand-amber-ink)", bg: "rgba(212,146,42,0.15)", desc: "Awaiting decision" },
+  { id: "active" as const, label: "Active", color: "var(--brand-pine-ink)", bg: "rgba(30,107,69,0.15)", desc: "Current clients" },
   { id: "completed" as const, label: "Completed", color: "#2a3e63", bg: "rgba(59,130,246,0.15)", desc: "Finished projects" },
-  { id: "lost" as const, label: "Lost", color: "#C0392B", bg: "rgba(192,57,43,0.12)", desc: "Didn't convert" },
+  { id: "lost" as const, label: "Lost", color: "var(--brand-brick-ink)", bg: "rgba(192,57,43,0.12)", desc: "Didn't convert" },
 ];
 type PipelineStageId = "inquiry" | "proposal_sent" | "active" | "completed" | "lost";
 
@@ -327,8 +327,8 @@ function ClientsPanel() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <div role="group" aria-label="Client view" className="flex rounded-lg border border-[var(--border)] overflow-hidden">
-            <button type="button" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "list" ? "bg-[#D4922A] text-white" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>List</button>
-            <button type="button" aria-pressed={viewMode === "pipeline"} onClick={() => setViewMode("pipeline")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "pipeline" ? "bg-[#D4922A] text-white" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>Pipeline</button>
+            <button type="button" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "list" ? "bg-[#D4922A] text-[#221205]" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>List</button>
+            <button type="button" aria-pressed={viewMode === "pipeline"} onClick={() => setViewMode("pipeline")} className={`px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "pipeline" ? "bg-[#D4922A] text-[#221205]" : "bg-transparent text-[var(--muted-foreground)] hover:bg-white/5"}`}>Pipeline</button>
           </div>
           <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={exportClientsCSV} title="Export clients as CSV">
             <Download className="w-3.5 h-3.5" />Export CSV
@@ -336,7 +336,7 @@ function ClientsPanel() {
           <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setShowCsvImport(true)}>
             <Upload className="w-3.5 h-3.5" />Import CSV
           </Button>
-          <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}>
+          <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}>
             <Plus className="w-3.5 h-3.5" />Add Client
           </Button>
         </div>
@@ -434,7 +434,7 @@ function ClientsPanel() {
               icon={<Users className="w-9 h-9" />}
               title="No clients yet"
               description="Add your first client to start building your roster, or import a list from another tool."
-              action={<Button type="button" size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}><Plus className="w-3.5 h-3.5" />Add your first client</Button>}
+              action={<Button variant="yellow" type="button" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}><Plus className="w-3.5 h-3.5" />Add your first client</Button>}
             />
           )
         ) : clientList.map(c => (
@@ -450,7 +450,7 @@ function ClientsPanel() {
             />
             <div className="col-span-2 flex items-center gap-3 min-w-0 flex-1 sm:flex-none">
               <div className="relative flex-shrink-0">
-                <div className="w-9 h-9 rounded-full gradient-amber flex items-center justify-center text-white text-xs font-bold">
+                <div className="w-9 h-9 rounded-full gradient-amber flex items-center justify-center text-[#221205] text-xs font-bold">
                   {c.avatarInitials || c.name.slice(0, 2).toUpperCase()}
                 </div>
                 {(() => {
@@ -520,7 +520,7 @@ function ClientsPanel() {
           <Field label="Notes" value={form.notes} onChange={setFormNotes} placeholder="Any important notes about this client..." textarea rows={3} />
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={handleCreate} disabled={createClient.isPending}>
+            <Button variant="yellow" className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={handleCreate} disabled={createClient.isPending}>
               {createClient.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add Client"}
             </Button>
           </div>
@@ -536,14 +536,14 @@ function ClientsPanel() {
               {(["info", "tags", "messages"] as const).map(t => (
                 <button key={t} type="button" role="tab" aria-selected={profileTab === t} onClick={() => setProfileTab(t)}
                   className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
-                    profileTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[#2A2A2A]"
+                    profileTab === t ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--foreground-soft)] hover:text-[var(--foreground)]"
                   }`}>
                   {t === "messages" ? "Messages" : t === "tags" ? "Tags" : "Info"}
                 </button>
               ))}
             </div>
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-xl gradient-amber flex items-center justify-center text-white text-lg font-bold">
+              <div className="w-14 h-14 rounded-xl gradient-amber flex items-center justify-center text-[#221205] text-lg font-bold">
                 {selectedClient.avatarInitials || selectedClient.name.slice(0, 2).toUpperCase()}
               </div>
               <div>
@@ -576,8 +576,8 @@ function ClientsPanel() {
                   <input value={newTag} onChange={e => setNewTag(e.target.value)} aria-label="New client tag"
                     onKeyDown={e => { if (e.key === "Enter" && newTag.trim()) { addTag.mutate({ clientId: selectedClient.id, tag: newTag.trim() }); setNewTag(""); } }}
                     placeholder="Add tag (e.g. VIP, Referral, Hot Lead)" className="form-input-light flex-1 text-sm" />
-                  <Button size="sm" onClick={() => { if (newTag.trim()) { addTag.mutate({ clientId: selectedClient.id, tag: newTag.trim() }); setNewTag(""); } }}
-                    disabled={!newTag.trim() || addTag.isPending} className="gradient-amber text-white border-0">
+                  <Button variant="yellow" size="sm" onClick={() => { if (newTag.trim()) { addTag.mutate({ clientId: selectedClient.id, tag: newTag.trim() }); setNewTag(""); } }}
+                    disabled={!newTag.trim() || addTag.isPending} className="gradient-amber text-[#221205] border-0">
                     Add
                   </Button>
                 </div>
@@ -601,7 +601,7 @@ function ClientsPanel() {
                   {(messages as Array<{ id: number; senderRole: string; body: string; createdAt: Date }>).map(m => (
                     <div key={m.id} className={`flex ${ m.senderRole === "owner" ? "justify-end" : "justify-start"}`}>
                       <div className={`max-w-[80%] px-3 py-2 rounded-xl text-sm ${
-                        m.senderRole === "owner" ? "bg-[#D4922A] text-white" : "bg-white border border-[var(--border)] text-[var(--foreground)]"
+                        m.senderRole === "owner" ? "bg-[#D4922A] text-[#221205]" : "bg-white border border-[var(--border)] text-[var(--foreground)]"
                       }`}>
                         <p>{m.body}</p>
                         <p className={`text-[10px] mt-1 ${ m.senderRole === "owner" ? "text-white/70" : "text-[var(--foreground-soft)]"}`}>{new Date(m.createdAt).toLocaleString()}</p>
@@ -613,8 +613,8 @@ function ClientsPanel() {
                   <input value={msgText} onChange={e => setMsgText(e.target.value)} aria-label="Reply to client message"
                     onKeyDown={e => { if (e.key === "Enter" && msgText.trim()) { sendReply.mutate({ clientId: selectedClient.id, body: msgText }); } }}
                     placeholder="Reply to client..." className="form-input-light flex-1 text-sm" />
-                  <Button size="sm" onClick={() => { if (msgText.trim()) sendReply.mutate({ clientId: selectedClient.id, body: msgText }); }}
-                    disabled={!msgText.trim() || sendReply.isPending} className="gradient-amber text-white border-0">
+                  <Button variant="yellow" size="sm" onClick={() => { if (msgText.trim()) sendReply.mutate({ clientId: selectedClient.id, body: msgText }); }}
+                    disabled={!msgText.trim() || sendReply.isPending} className="gradient-amber text-[#221205] border-0">
                     Send
                   </Button>
                 </div>
@@ -623,7 +623,7 @@ function ClientsPanel() {
             {profileTab === "info" && selectedClient.notes && (
               <div className="bg-[var(--background)] rounded-xl p-4">
                 <p className="text-xs font-semibold text-[var(--muted-foreground)] mb-1">Notes</p>
-                <p className="text-sm text-[#2A2A2A] whitespace-pre-wrap">{selectedClient.notes}</p>
+                <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{selectedClient.notes}</p>
               </div>
             )}
             {profileTab === "info" && (
@@ -647,7 +647,7 @@ function ClientsPanel() {
                 {clientCustomFields.filter(field => field.active).map(field => {
                   const value = selectedClientCustomValues?.find(item => item.fieldId === field.id)?.value ?? "";
                   const options = field.fieldType === "select" ? (JSON.parse(field.options || "[]") as string[]) : [];
-                  return <label key={field.id} className="block text-xs font-medium text-[#4A4A4A]">{field.label}
+                  return <label key={field.id} className="block text-xs font-medium text-[var(--foreground-soft)]">{field.label}
                     {field.fieldType === "select" ? <select value={value} onChange={e => setClientCustomValue.mutate({ clientId: selectedClient.id, fieldId: field.id, value: e.target.value || null })} className="form-input-light mt-1 w-full text-sm"><option value="">Not set</option>{options.map(option => <option key={option} value={option}>{option}</option>)}</select> : <input defaultValue={value} onBlur={e => { if (e.target.value !== value) setClientCustomValue.mutate({ clientId: selectedClient.id, fieldId: field.id, value: e.target.value.trim() || null }); }} className="form-input-light mt-1 w-full text-sm" maxLength={2000} />}
                   </label>;
                 })}
@@ -684,8 +684,8 @@ function ClientsPanel() {
                 </div>
                 <div className="flex gap-3 flex-wrap">
                   {selectedClient.status !== "active" && (
-                    <Button
-                      className="flex-1 gradient-amber text-white border-0 hover:opacity-90 gap-2"
+                    <Button variant="yellow"
+                      className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2"
                       onClick={() => { updateClient.mutate({ id: selectedClient.id, status: "active" }); }}
                       disabled={updateClient.isPending}
                     >
@@ -694,7 +694,7 @@ function ClientsPanel() {
                   )}
                   <Button
                     variant="outline"
-                    className="flex-1 gap-2 border-[#1B2D4F]/20 text-[#1B2D4F] hover:bg-[#1B2D4F]/[0.06]"
+                    className="flex-1 gap-2 border-[#1B2D4F]/20 text-[var(--brand-navy-ink)] hover:bg-[#1B2D4F]/[0.06]"
                     onClick={() => getPortalToken.mutate({ clientId: selectedClient.id, origin: window.location.origin })}
                     disabled={getPortalToken.isPending}
                   >
@@ -738,7 +738,7 @@ function ClientsPanel() {
       <Modal open={showCsvImport} onClose={() => { setShowCsvImport(false); setCsvText(""); setCsvPreview([]); }} title="Import Clients from CSV">
         <div className="space-y-4">
           {/* Info + Download Template */}
-          <div className="bg-[#1B2D4F]/[0.05] border border-[#1B2D4F]/15 rounded-xl p-3 text-xs text-[#1B2D4F] flex items-start justify-between gap-3">
+          <div className="bg-[#1B2D4F]/[0.05] border border-[#1B2D4F]/15 rounded-xl p-3 text-xs text-[var(--brand-navy-ink)] flex items-start justify-between gap-3">
             <div>
               <strong>Expected columns:</strong> name, email, phone, service, status (active/inactive/prospect). First row can be a header row — works with exports from HoneyBook, Dubsado, 17hats, Notion, and most CRMs.
             </div>
@@ -750,7 +750,7 @@ function ClientsPanel() {
                 const a = document.createElement("a"); a.href = url; a.download = "clients-import-template.csv"; a.click();
                 URL.revokeObjectURL(url);
               }}
-              className="flex-shrink-0 text-[#1B2D4F] underline underline-offset-2 font-semibold hover:text-[#2A3E63] whitespace-nowrap"
+              className="flex-shrink-0 text-[var(--brand-navy-ink)] underline underline-offset-2 font-semibold hover:text-[#2A3E63] whitespace-nowrap"
             >
               Download Template
             </button>
@@ -801,7 +801,7 @@ function ClientsPanel() {
               <div className="border border-[var(--border)] rounded-xl overflow-hidden">
                 {csvPreview.slice(0, 5).map((row, i) => (
                   <div key={i} className="flex items-center gap-3 px-3 py-2 border-t border-[var(--muted)] first:border-t-0 text-xs">
-                    <div className="w-6 h-6 rounded-full gradient-amber flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">
+                    <div className="w-6 h-6 rounded-full gradient-amber flex items-center justify-center text-[#221205] text-[10px] font-bold flex-shrink-0">
                       {row.name.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -817,8 +817,8 @@ function ClientsPanel() {
           )}
           <div className="flex gap-3">
             <Button variant="outline" className="flex-1" onClick={() => { setShowCsvImport(false); setCsvText(""); setCsvPreview([]); }}>Cancel</Button>
-            <Button
-              className="flex-1 gradient-amber text-white border-0 hover:opacity-90"
+            <Button variant="yellow"
+              className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90"
               onClick={() => importCsv.mutate({ rows: csvPreview.map(r => ({ name: r.name, email: r.email || undefined, phone: r.phone || undefined, service: r.service || undefined, status: (r.status as any) || "active" })) })}
               disabled={csvPreview.length === 0 || importCsv.isPending}
             >

@@ -332,11 +332,11 @@ function PanelEmptyState({ icon, title, description, action }: {
   icon: React.ReactNode; title: string; description?: string; action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-      <div className="mb-3 text-[var(--muted-foreground)] opacity-50" aria-hidden="true">{icon}</div>
-      <p className="text-sm font-semibold text-[var(--foreground)]">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--muted-foreground)]">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[color-mix(in_oklab,var(--foreground)_2%,var(--card))] px-4 py-12 text-center">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] text-amber-ink" aria-hidden="true">{icon}</div>
+      <p className="display-type text-base font-semibold text-[var(--foreground)]">{title}</p>
+      {description && <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-[var(--muted-foreground)]">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

@@ -284,7 +284,7 @@ export default function Register() {
                 style={passwordMismatch ? { borderColor: "rgba(192,57,43,0.55)", boxShadow: "0 0 0 3px rgba(192,57,43,0.10)" } : {}}
               />
               {passwordMismatch && (
-                <p id="confirm-password-error" role="alert" className="text-xs mt-1" style={{ color: "#C0392B" }}>Passwords do not match</p>
+                <p id="confirm-password-error" role="alert" className="text-xs mt-1" style={{ color: "var(--brand-brick-ink)" }}>Passwords do not match</p>
               )}
             </div>
 

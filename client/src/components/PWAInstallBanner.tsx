@@ -134,7 +134,7 @@ export default function PWAInstallBanner() {
             <Button
               size="sm"
               onClick={handleInstall}
-              className="bg-[#D4922A] hover:bg-[#d4901c] text-white border-0 h-8 px-3 text-xs font-semibold"
+              className="bg-[#D4922A] hover:bg-[#d4901c] text-[#221205] border-0 h-8 px-3 text-xs font-semibold"
             >
               <Download className="w-3.5 h-3.5 mr-1" />
               Install
@@ -171,7 +171,7 @@ export default function PWAInstallBanner() {
             </p>
             <ol className="space-y-3">
               <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-[#D4922A] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                <span className="w-6 h-6 rounded-full bg-[#D4922A] text-[#221205] text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
                 <p className="text-sm text-gray-300">
                   Tap the <strong className="text-white">Share</strong> button{" "}
                   <span className="inline-block bg-white/10 rounded px-1.5 py-0.5 text-xs">⬆</span>{" "}
@@ -179,21 +179,21 @@ export default function PWAInstallBanner() {
                 </p>
               </li>
               <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-[#D4922A] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                <span className="w-6 h-6 rounded-full bg-[#D4922A] text-[#221205] text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
                 <p className="text-sm text-gray-300">
                   Scroll down and tap{" "}
                   <strong className="text-white">"Add to Home Screen"</strong>
                 </p>
               </li>
               <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-[#D4922A] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+                <span className="w-6 h-6 rounded-full bg-[#D4922A] text-[#221205] text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
                 <p className="text-sm text-gray-300">
                   Tap <strong className="text-white">"Add"</strong> — TrueAxis HQ will appear on your home screen
                 </p>
               </li>
             </ol>
             <Button
-              className="w-full mt-5 bg-[#D4922A] hover:bg-[#d4901c] text-white border-0"
+              className="w-full mt-5 bg-[#D4922A] hover:bg-[#d4901c] text-[#221205] border-0"
               onClick={handleDismiss}
             >
               Got it

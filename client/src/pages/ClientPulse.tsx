@@ -98,7 +98,7 @@ function HealthRing({ score }: { score: number }) {
 
 function RiskBadge({ pulse }: { pulse: PulseRecord["pulse"] }) {
   if (!pulse) return <Badge variant="outline" className="text-xs">Not analyzed</Badge>;
-  if (pulse.churnRisk) return <Badge className="bg-red-500/15 text-[#8C2417] border-red-200 text-xs gap-1"><AlertTriangle className="w-3 h-3" />Churn Risk</Badge>;
+  if (pulse.churnRisk) return <Badge className="bg-red-500/15 text-[var(--brand-brick-ink)] border-red-200 text-xs gap-1"><AlertTriangle className="w-3 h-3" />Churn Risk</Badge>;
   if (pulse.goingSilent) return <Badge className="bg-orange-500/15 text-orange-600 border-orange-200 text-xs gap-1"><Clock className="w-3 h-3" />Going Silent</Badge>;
   if (pulse.upsellReady) return <Badge className="bg-amber-500/15 text-[#7A520D] border-amber-700/30 text-xs gap-1"><TrendingUp className="w-3 h-3" />Upsell Ready</Badge>;
   if (pulse.healthScore >= HEALTHY_MIN) return <Badge className="bg-green-500/15 text-green-600 border-green-200 text-xs gap-1"><Heart className="w-3 h-3" />Healthy</Badge>;

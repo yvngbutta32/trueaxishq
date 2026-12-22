@@ -19,7 +19,7 @@ function SourceLink({ url, label }: { url: string; label: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-xs text-[#7a5210] hover:underline mt-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
+      className="inline-flex items-center gap-1 text-xs text-[var(--brand-amber-ink)] hover:underline mt-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
     >
       <ExternalLink className="w-3 h-3" aria-hidden="true" /> {label}
     </a>
@@ -95,7 +95,7 @@ export default function Compare() {
           <button
             type="button"
             onClick={() => scrollToId("compare-behind")}
-            className="rounded-full border border-[#C0392B]/25 bg-white px-3 py-1.5 text-xs font-medium text-[#8a1f14] hover:bg-[#C0392B]/5 transition-colors min-h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C0392B]"
+            className="rounded-full border border-[#C0392B]/25 bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-brick-ink)] hover:bg-[#C0392B]/5 transition-colors min-h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C0392B]"
           >
             Where they&apos;re ahead
           </button>
@@ -107,10 +107,10 @@ export default function Compare() {
               <h2 id={`${sectionId(row.feature, index)}-title`} className="text-sm font-bold">{row.feature}</h2>
 
               <div className="mt-3 rounded-lg border border-[#D4922A]/30 bg-[#D4922A]/5 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7a5210] flex items-center gap-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--brand-amber-ink)] flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> TrueAxis HQ
                 </p>
-                <p className="text-sm text-[#4A4A4A] mt-1 leading-6">{row.us}</p>
+                <p className="text-sm text-[var(--foreground-soft)] mt-1 leading-6">{row.us}</p>
                 <p className="text-[11px] text-ink-muted mt-1">
                   Verified by our test suite: {row.usEvidence.join(", ")}
                 </p>
@@ -121,7 +121,7 @@ export default function Compare() {
                   claim ? (
                     <div key={key}>
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{COMPETITOR_NAMES[key]}</p>
-                      <p className="text-sm text-[#4A4A4A] leading-6">{claim.summary}</p>
+                      <p className="text-sm text-[var(--foreground-soft)] leading-6">{claim.summary}</p>
                       <SourceLink url={claim.sourceUrl} label={claim.sourceLabel} />
                     </div>
                   ) : null,
@@ -133,7 +133,7 @@ export default function Compare() {
 
         <section id="compare-behind" className="mt-8 rounded-xl border border-[#C0392B]/25 bg-[#C0392B]/5 p-5 scroll-mt-4" aria-labelledby="compare-behind-title">
           <h2 id="compare-behind-title" className="text-sm font-bold flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#C0392B]" aria-hidden="true" /> Where they're ahead of us
+            <ShieldAlert className="w-4 h-4 text-[var(--brand-brick-ink)]" aria-hidden="true" /> Where they're ahead of us
           </h2>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
             No product wins every row. These are the gaps we haven't closed — stated plainly.
@@ -142,7 +142,7 @@ export default function Compare() {
             {COMPARE_BEHIND.map(b => (
               <li key={b.area}>
                 <p className="text-sm font-bold">{b.area}</p>
-                <p className="text-sm text-[#4A4A4A] leading-6 mt-1">{b.honest}</p>
+                <p className="text-sm text-[var(--foreground-soft)] leading-6 mt-1">{b.honest}</p>
               </li>
             ))}
           </ul>

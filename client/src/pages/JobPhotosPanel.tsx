@@ -340,7 +340,7 @@ function PhotoGalleryTab({
               <Button
                 onClick={() => editPhoto && updateMutation.mutate({ id: editPhoto.id, caption: editCaption })}
                 disabled={updateMutation.isPending}
-                className="bg-[#D4922A] hover:bg-[#7a5210] text-white"
+                className="bg-[#D4922A] hover:bg-[#7a5210] hover:text-white text-[#221205]"
               >
                 {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
               </Button>
@@ -574,7 +574,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
                 <div className="p-2 flex gap-1">
                   <Button
                     size="sm"
-                    className="flex-1 h-7 text-xs bg-[#D4922A] hover:bg-[#7a5210] text-white"
+                    className="flex-1 h-7 text-xs bg-[#D4922A] hover:bg-[#7a5210] hover:text-white text-[#221205]"
                     onClick={() => handleAiScan(photo)}
                     disabled={scanningPhotoId === photo.id || extractOcrMutation.isPending}
                   >
@@ -600,7 +600,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
                 </div>
                 {scannedPhotoUrl === photo.photoUrl && (
                   <div className="absolute top-2 left-2">
-                    <Badge className="text-[10px] bg-[#D4922A] text-white border-0 px-1.5 py-0.5">Scanned</Badge>
+                    <Badge className="text-[10px] bg-[#D4922A] text-[#221205] border-0 px-1.5 py-0.5">Scanned</Badge>
                   </div>
                 )}
               </div>
@@ -757,7 +757,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
           {/* Action buttons */}
           <div className="flex gap-2">
             <Button
-              className="flex-1 bg-[#D4922A] hover:bg-[#7a5210] text-white font-semibold h-11"
+              className="flex-1 bg-[#D4922A] hover:bg-[#7a5210] hover:text-white text-[#221205] font-semibold h-11"
               onClick={handleAddToInvoice}
               disabled={addToInvoiceMutation.isPending}
             >
@@ -825,13 +825,13 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
             {/* Mode toggle */}
             <div className="flex rounded-lg overflow-hidden border border-[#243A5E]">
               <button
-                className={`flex-1 py-2 text-sm font-medium transition-colors ${invoiceMode === "new" ? "bg-[#D4922A] text-white" : "bg-[#16233c] text-gray-400 hover:text-white"}`}
+                className={`flex-1 py-2 text-sm font-medium transition-colors ${invoiceMode === "new" ? "bg-[#D4922A] text-[#221205]" : "bg-[#16233c] text-gray-400 hover:text-white"}`}
                 onClick={() => setInvoiceMode("new")}
               >
                 Create New Invoice
               </button>
               <button
-                className={`flex-1 py-2 text-sm font-medium transition-colors ${invoiceMode === "existing" ? "bg-[#D4922A] text-white" : "bg-[#16233c] text-gray-400 hover:text-white"}`}
+                className={`flex-1 py-2 text-sm font-medium transition-colors ${invoiceMode === "existing" ? "bg-[#D4922A] text-[#221205]" : "bg-[#16233c] text-gray-400 hover:text-white"}`}
                 onClick={() => setInvoiceMode("existing")}
               >
                 Add to Existing
@@ -908,7 +908,7 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
               <Button
                 onClick={handleConfirmInvoice}
                 disabled={addToInvoiceMutation.isPending}
-                className="bg-[#D4922A] hover:bg-[#7a5210] text-white"
+                className="bg-[#D4922A] hover:bg-[#7a5210] hover:text-white text-[#221205]"
               >
                 {addToInvoiceMutation.isPending ? (
                   <><Loader2 className="w-4 h-4 animate-spin mr-1" />Saving…</>

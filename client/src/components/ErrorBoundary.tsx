@@ -109,7 +109,7 @@ class ErrorBoundary extends Component<Props, State> {
               onClick={this.handleRetry}
               className={cn(
                 "flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold",
-                "bg-[#D4922A] text-white hover:bg-[#D4911A] active:scale-95 transition-all",
+                "bg-[#D4922A] text-[#221205] hover:bg-[#D4911A] active:scale-95 transition-all",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2"
               )}
             >

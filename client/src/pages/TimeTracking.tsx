@@ -252,9 +252,9 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
           <h2 className="text-xl font-bold text-[var(--foreground)]">Time Tracking</h2>
           <p className="text-sm text-[color-mix(in oklab, var(--foreground) 50%, transparent)] mt-0.5">Track billable hours and generate invoices instantly</p>
         </div>
-        <Button
+        <Button variant="yellow"
           onClick={() => setShowForm(!showForm)}
-          className="gradient-amber text-white border-0 hover:opacity-90 gap-2"
+          className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2"
         >
           <Plus className="w-4 h-4" />Manual Entry
         </Button>
@@ -263,14 +263,14 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Hours", value: totalHours + "h", icon: Clock, color: "#1b2d4f" },
-          { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "#7A5210" },
-          { label: "Sessions Today", value: String(todayCount), icon: Timer, color: "#1E6B45" },
-          { label: "Avg Rate/hr", value: avgRate !== null ? formatCurrency(avgRate) : "—", icon: TrendingUp, color: "#C0392B" },
+          { label: "Total Hours", value: totalHours + "h", icon: Clock, color: "var(--brand-navy-ink)" },
+          { label: "Billable Amount", value: formatCurrency(totalBillable), icon: DollarSign, color: "var(--brand-amber-ink)" },
+          { label: "Sessions Today", value: String(todayCount), icon: Timer, color: "var(--brand-pine-ink)" },
+          { label: "Avg Rate/hr", value: avgRate !== null ? formatCurrency(avgRate) : "—", icon: TrendingUp, color: "var(--brand-brick-ink)" },
         ].map(c => (
           <div key={c.label} className="bg-white rounded-xl p-4 shadow-sm border border-[var(--border)]">
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: c.color + "15" }}>
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: `color-mix(in oklab, ${c.color} 15%, transparent)` }}>
                 <c.icon className="w-4 h-4" style={{ color: c.color }} />
               </div>
             </div>
@@ -476,10 +476,10 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
             </div>
           </div>
           <div className="flex gap-2 mt-4">
-            <Button
+            <Button variant="yellow"
               onClick={handleAddManual}
               disabled={addManual.isPending}
-              className="gradient-amber text-white border-0 hover:opacity-90 gap-2"
+              className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2"
             >
               {addManual.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               Save Entry
@@ -506,11 +506,11 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                   <span className="text-xs text-[color-mix(in oklab, var(--foreground) 60%, transparent)]">
                     {selectedIds.size} selected · {formatCurrency(selectedTotal)}
                   </span>
-                  <Button
+                  <Button variant="yellow"
                     size="sm"
                     onClick={handleBulkInvoice}
                     disabled={bulkInvoicing}
-                    className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5 h-7 text-xs"
+                    className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5 h-7 text-xs"
                   >
                     {bulkInvoicing ? <Loader2 className="w-3 h-3 animate-spin" /> : <ListChecks className="w-3 h-3" />}
                     Invoice {selectedIds.size} {selectedIds.size === 1 ? "Entry" : "Entries"}
@@ -585,7 +585,7 @@ export default function TimeTrackingPanel({ onInvoiceGenerated }: Props) {
                       ? <CheckCircle2 className="w-4 h-4 text-green-400" />
                       : isRunning
                         ? <Play className="w-4 h-4 text-green-400" />
-                        : <Clock className="w-4 h-4 text-[#1b2d4f]" />
+                        : <Clock className="w-4 h-4 text-[var(--brand-navy-ink)]" />
                     }
                   </div>
 

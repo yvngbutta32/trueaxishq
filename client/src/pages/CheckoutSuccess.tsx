@@ -61,7 +61,7 @@ export default function CheckoutSuccess() {
             We couldn’t verify your checkout session. If you completed payment, your subscription may still be activating — check your billing page or contact support.
           </p>
           <div className="space-y-3">
-            <Button className="w-full bg-[#D4922A] hover:bg-[#7A5210] text-white h-11 gap-2" onClick={() => navigate("/billing")}>
+            <Button className="w-full bg-[#D4922A] hover:bg-[#7A5210] hover:text-white text-[#221205] h-11 gap-2" onClick={() => navigate("/billing")}>
               <Zap className="w-4 h-4" /> View Billing
             </Button>
             <Button variant="ghost" className="w-full text-gray-600" onClick={() => navigate("/dashboard")}>
@@ -138,8 +138,8 @@ export default function CheckoutSuccess() {
 
         {/* CTA buttons */}
         <div className="space-y-3">
-          <Button
-            className="w-full gradient-amber text-white border-0 h-12 text-base gap-2"
+          <Button variant="yellow"
+            className="w-full gradient-amber text-[#221205] border-0 h-12 text-base gap-2"
             onClick={() => navigate("/dashboard")}
             aria-label="Go to your dashboard"
           >

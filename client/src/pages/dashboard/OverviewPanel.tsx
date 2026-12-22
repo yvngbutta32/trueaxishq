@@ -75,10 +75,10 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
   );
 
   const stats = [
-    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Collected payments, all time", icon: DollarSign, color: "#7A5210" },
-    { label: "Active Clients", value: String(analytics?.activeClients || 0), change: `${analytics?.totalClients || 0} total`, icon: Users, color: "#1B2D4F" },
-    { label: "Sessions Completed", value: String(analytics?.completedSessions || 0), change: `${analytics?.upcomingSessions || 0} upcoming`, icon: CheckCircle, color: "#1E6B45" },
-    { label: "Outstanding", value: formatCurrency(analytics?.outstanding || 0), change: "Awaiting payment", icon: Clock, color: "#C0392B" },
+    { label: "Total Revenue", value: formatCurrency(analytics?.totalRevenue || 0), change: "Collected payments, all time", icon: DollarSign, color: "#7A5210", ink: "var(--brand-amber-ink)" },
+    { label: "Active Clients", value: String(analytics?.activeClients || 0), change: `${analytics?.totalClients || 0} total`, icon: Users, color: "#1B2D4F", ink: "var(--brand-navy-ink)" },
+    { label: "Sessions Completed", value: String(analytics?.completedSessions || 0), change: `${analytics?.upcomingSessions || 0} upcoming`, icon: CheckCircle, color: "#1E6B45", ink: "var(--brand-pine-ink)" },
+    { label: "Outstanding", value: formatCurrency(analytics?.outstanding || 0), change: "Awaiting payment", icon: Clock, color: "#C0392B", ink: "var(--brand-brick-ink)" },
   ];
 
   const monthlyData = analytics?.monthlyRevenue || [];
@@ -89,11 +89,59 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
       <FirstRunDemoPrompt />
       <OnboardingFirstHour setActivePanel={setActivePanel} />
       <ChangelogModal />
-      <div>
-        <h1 className="text-2xl font-extrabold text-[var(--foreground)]">
-          {getGreeting()}, {userName || "there"} 👋
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)] mt-1">Here's what's happening with your business today.</p>
+      <div className="flex items-stretch gap-3.5">
+        <span className="hidden w-1 flex-shrink-0 self-stretch rounded-full bg-[#D4922A] sm:block" aria-hidden="true" />
+        <div>
+          <p className="ledger-label text-amber-ink">
+            {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+          </p>
+          <h1 className="display-type mt-1 text-2xl font-extrabold text-[var(--foreground)]">
+            {getGreeting()}, {userName || "there"} 👋
+          </h1>
+          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+            Here's what's happening with your business today.
+          </p>
+        </div>
+      </div>
+
+      {/* Today's ledger — three quick answers before the deeper detail */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-xs sm:grid-cols-3">
+        {[
+          {
+            panel: "scheduling" as ActivePanel,
+            label: "Today's sessions",
+            value: `${todayBookings.length}`,
+            detail: todayBookings.length === 0 ? "Nothing booked for today" : todayBookings.length === 1 ? "One session on the calendar" : `${todayBookings.length} sessions on the calendar`,
+            tone: todayBookings.length > 0 ? "text-amber-ink" : "text-[var(--foreground)]",
+          },
+          {
+            panel: "billing" as ActivePanel,
+            label: "Overdue invoices",
+            value: `${overdueInvoices?.length ?? 0}`,
+            detail: (overdueInvoices?.length ?? 0) === 0 ? "Nothing past due" : "Follow up when you can",
+            tone: (overdueInvoices?.length ?? 0) > 0 ? "text-[var(--brand-brick-ink)]" : "text-[var(--foreground)]",
+          },
+          {
+            panel: "billing" as ActivePanel,
+            label: "Outstanding",
+            value: formatCurrency(analytics?.outstanding || 0),
+            detail: (analytics?.outstanding || 0) > 0 ? "Awaiting payment" : "All clear for now",
+            tone: "text-[var(--brand-navy-ink)]",
+          },
+        ].map((cell, index) => (
+          <button
+            key={cell.label}
+            type="button"
+            onClick={() => setActivePanel(cell.panel)}
+            className={`group flex items-baseline gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--background)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4922A] ${index > 0 ? "border-t border-[var(--border)] sm:border-l sm:border-t-0" : ""}`}
+          >
+            <span className={`ledger-num min-w-[2ch] text-xl font-extrabold ${cell.tone}`}>{cell.value}</span>
+            <span className="min-w-0">
+              <span className="ledger-label block text-[10px]">{cell.label}</span>
+              <span className="mt-0.5 block truncate text-[11px] text-[var(--muted-foreground)]">{cell.detail}</span>
+            </span>
+          </button>
+        ))}
       </div>
       <OnboardingChecklist onNavigate={(panel) => setActivePanel(panel as ActivePanel)} />
       <ActionCards onNavigate={(panel) => setActivePanel(panel as ActivePanel)} />
@@ -151,7 +199,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             </div>
             <p className="ledger-num text-xl sm:text-2xl font-extrabold text-[var(--foreground)] leading-tight">{s.value}</p>
             <p className="ledger-label text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">{s.label}</p>
-            <p className="text-[11px] sm:text-xs font-medium mt-1" style={{ color: s.color }}>{s.change}</p>
+            <p className="text-[11px] sm:text-xs font-medium mt-1" style={{ color: s.ink }}>{s.change}</p>
           </div>
         ))}
       </div>
@@ -165,11 +213,11 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
           style={{ '--card-glow': pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' } as React.CSSProperties}
         >
           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: pnlData.netProfit >= 0 ? 'rgba(30,107,69,0.15)' : 'rgba(255,107,107,0.15)' }}>
-            <TrendingUp className="w-4 h-4" style={{ color: pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' }} />
+            <TrendingUp className="w-4 h-4" style={{ color: pnlData.netProfit >= 0 ? 'var(--brand-pine-ink)' : 'var(--brand-brick-ink)' }} />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="ledger-num text-base font-extrabold" style={{ color: pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' }}>
+              <span className="ledger-num text-base font-extrabold" style={{ color: pnlData.netProfit >= 0 ? 'var(--brand-pine-ink)' : 'var(--brand-brick-ink)' }}>
                 {pnlData.netProfit >= 0 ? '+' : ''}{formatCurrency(pnlData.netProfit)} net profit
               </span>
               <span className="text-xs text-[var(--foreground-soft)]">this period</span>
@@ -179,7 +227,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               <span className="text-xs text-[var(--muted-foreground)]">·</span>
               <span className="text-xs text-[var(--muted-foreground)]">Expenses: <span className="text-red-600 font-semibold">{formatCurrency(pnlData.totalExpenses)}</span></span>
               <span className="text-xs text-[var(--muted-foreground)]">·</span>
-              <span className="text-xs text-[var(--muted-foreground)]">Margin: <span className="font-semibold" style={{ color: pnlData.netProfit >= 0 ? '#1E6B45' : '#C0392B' }}>{pnlData.profitMargin}%</span></span>
+              <span className="text-xs text-[var(--muted-foreground)]">Margin: <span className="font-semibold" style={{ color: pnlData.netProfit >= 0 ? 'var(--brand-pine-ink)' : 'var(--brand-brick-ink)' }}>{pnlData.profitMargin}%</span></span>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)] group-hover:text-amber-ink transition-colors flex-shrink-0" />
@@ -209,7 +257,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
               <kbd className="absolute top-1.5 right-1.5 px-1 py-0.5 rounded border border-white/12 text-[8px] text-[var(--foreground-soft)] font-mono leading-none hidden sm:block">{shortcut}</kbd>
             )}
             <div className="w-8 h-8 rounded-xl flex items-center justify-center stat-icon-pop border border-[color-mix(in_oklab,var(--foreground)_9%,transparent)]" style={{ backgroundColor: "color-mix(in oklab, var(--foreground) 4%, transparent)" }}>
-              <Icon className="w-3.5 h-3.5 text-[#1B2D4F]" aria-hidden="true" />
+              <Icon className="w-3.5 h-3.5 text-[var(--brand-navy-ink)]" aria-hidden="true" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-semibold text-[var(--foreground)] leading-tight">{label}</span>
           </button>
@@ -287,7 +335,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Avg Health</p>
               </div>
               <div className="text-center p-3 bg-red-500/10 rounded-xl">
-                <p className="text-2xl font-extrabold text-[#C0392B]">{churnRisk}</p>
+                <p className="text-2xl font-extrabold text-[var(--brand-brick-ink)]">{churnRisk}</p>
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">Churn Risk</p>
               </div>
               <div className="text-center p-3 bg-yellow-50 rounded-xl">
@@ -301,7 +349,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             </div>
             {churnRisk > 0 && (
               <div className="mt-3 flex items-center gap-2 p-3 bg-red-500/10 rounded-xl border border-red-100">
-                <AlertCircle className="w-4 h-4 text-[#C0392B] flex-shrink-0" />
+                <AlertCircle className="w-4 h-4 text-[var(--brand-brick-ink)] flex-shrink-0" />
                 <p className="text-xs text-red-700">
                   <strong>{churnRisk} client{churnRisk > 1 ? "s" : ""}</strong> at risk of churning. <button type="button" onClick={() => setActivePanel("pulse")} className="underline font-semibold">Review at-risk clients</button>
                 </p>
@@ -322,7 +370,7 @@ function OverviewPanel({ userName, setActivePanel }: { userName: string; setActi
             <PanelEmptyState icon={<Users className="w-7 h-7" />} title="No clients yet" description="Add your first client to start building your roster." action={<Button type="button" size="sm" variant="outline" onClick={() => setActivePanel("clients")}>Add a client</Button>} />
           ) : recentClients.slice(0, 5).map(c => (
             <div key={c.id} className="flex items-center gap-3 px-5 py-3 border-t border-[var(--muted)] hover:bg-[var(--background)] transition-colors">
-              <div className="w-8 h-8 rounded-full gradient-amber flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+              <div className="w-8 h-8 rounded-full gradient-amber flex items-center justify-center text-[#221205] text-xs font-bold flex-shrink-0">
                 {c.avatarInitials || c.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">

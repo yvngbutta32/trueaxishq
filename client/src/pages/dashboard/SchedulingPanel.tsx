@@ -89,7 +89,7 @@ function SchedulingPanel() {
 
   const statusColor: Record<string, string> = {
     scheduled: "bg-green-500/10 text-green-600",
-    completed: "bg-[#1B2D4F]/[0.06] text-[#1B2D4F]",
+    completed: "bg-[#1B2D4F]/[0.06] text-[var(--brand-navy-ink)]",
     cancelled: "bg-red-500/10 text-red-500",
     no_show: "bg-[var(--muted)] text-[var(--muted-foreground)]",
   };
@@ -118,7 +118,7 @@ function SchedulingPanel() {
           <h2 className="text-xl font-extrabold text-[var(--foreground)]">Scheduling</h2>
           <p className="text-sm text-[var(--muted-foreground)]">{bookingList?.filter(b => b.status === "scheduled").length || 0} upcoming sessions</p>
         </div>
-        <Button type="button" size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => { setFormError(""); setShowAdd(true); }}>
+        <Button variant="yellow" type="button" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => { setFormError(""); setShowAdd(true); }}>
           <Plus className="w-3.5 h-3.5" />New Booking
         </Button>
       </div>
@@ -154,25 +154,25 @@ function SchedulingPanel() {
                       const cell = day.members.find(entry => entry.teamMemberId === member.teamMemberId);
                       const utilization = cell?.utilization ?? 0;
                       const over = cell?.overCapacity ?? false;
-                      const tone = over ? "bg-rose-100 text-rose-800" : utilization >= 0.8 ? "bg-amber-100 text-amber-800" : utilization > 0 ? "bg-emerald-100 text-emerald-800" : "bg-[var(--background)] text-[#9A9A9A]";
+                      const tone = over ? "bg-rose-100 text-rose-800" : utilization >= 0.8 ? "bg-amber-100 text-amber-800" : utilization > 0 ? "bg-emerald-100 text-emerald-800" : "bg-[var(--background)] text-[var(--muted-foreground)]";
                       return <td key={day.dateKey} className="py-2 px-1 text-center"><span className={`inline-block w-11 rounded-md px-1 py-0.5 font-semibold ${tone}`}>{Math.round(utilization * 100)}%</span></td>;
                     })}
                   </tr>
                 ))}
                 <tr className="border-t border-[var(--muted)]">
                   <td className="py-2 pr-3 font-medium text-[var(--muted-foreground)]">Unassigned visits</td>
-                  {capacityForecast.days.map(day => <td key={day.dateKey} className="py-2 px-1 text-center"><span className={`inline-block w-11 rounded-md px-1 py-0.5 font-semibold ${day.unassignedVisitCount > 0 ? "bg-indigo-100 text-indigo-800" : "bg-[var(--background)] text-[#9A9A9A]"}`}>{day.unassignedVisitCount || "–"}</span></td>)}
+                  {capacityForecast.days.map(day => <td key={day.dateKey} className="py-2 px-1 text-center"><span className={`inline-block w-11 rounded-md px-1 py-0.5 font-semibold ${day.unassignedVisitCount > 0 ? "bg-indigo-100 text-indigo-800" : "bg-[var(--background)] text-[var(--muted-foreground)]"}`}>{day.unassignedVisitCount || "–"}</span></td>)}
                 </tr>
               </tbody>
             </table>
-            <p className="mt-3 text-[11px] text-[#9A9A9A]">Over 100% (rose) means the member is scheduled beyond the daily baseline — review or accept the intentional overload. Blocked private time is not counted as scheduled load.</p>
+            <p className="mt-3 text-[11px] text-[var(--muted-foreground)]">Over 100% (rose) means the member is scheduled beyond the daily baseline — review or accept the intentional overload. Blocked private time is not counted as scheduled load.</p>
           </div>
         )}
       </div>
       </FeatureLock>
 
       {bookingList && bookingList.length > 0 && <div role="group" aria-label="Filter bookings by status" className="flex flex-wrap gap-1.5">
-        {statusFilters.map(filter => <button key={filter.value} type="button" aria-pressed={statusFilter === filter.value} onClick={() => setStatusFilter(filter.value)} className={`min-h-9 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]/50 ${statusFilter === filter.value ? "border-[#D4922A] bg-[#D4922A] text-white" : "border-[var(--border)] bg-white text-[var(--muted-foreground)] hover:bg-[var(--background)]"}`}>{filter.label} <span className="opacity-75">{statusFilterCount(filter.value)}</span></button>)}
+        {statusFilters.map(filter => <button key={filter.value} type="button" aria-pressed={statusFilter === filter.value} onClick={() => setStatusFilter(filter.value)} className={`min-h-9 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A]/50 ${statusFilter === filter.value ? "border-[#D4922A] bg-[#D4922A] text-[#221205]" : "border-[var(--border)] bg-white text-[var(--muted-foreground)] hover:bg-[var(--background)]"}`}>{filter.label} <span className="opacity-75">{statusFilterCount(filter.value)}</span></button>)}
       </div>}
 
       <div className="bg-white rounded-xl border border-[var(--border)] overflow-hidden">
@@ -189,7 +189,7 @@ function SchedulingPanel() {
             <Calendar className="w-10 h-10 mx-auto mb-3 opacity-30" />
             <p className="text-sm font-medium text-[var(--muted-foreground)]">No bookings yet</p>
             <p className="text-xs mt-1">Create your first booking or share your booking page with clients.</p>
-            <Button type="button" size="sm" className="mt-4 gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => { setFormError(""); setShowAdd(true); }}><Plus className="w-3.5 h-3.5" />New Booking</Button>
+            <Button variant="yellow" type="button" size="sm" className="mt-4 gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => { setFormError(""); setShowAdd(true); }}><Plus className="w-3.5 h-3.5" />New Booking</Button>
           </div>
         ) : filteredBookings.length === 0 ? (
           <div className="text-center py-12 text-[var(--muted-foreground)]">
@@ -295,7 +295,7 @@ function SchedulingPanel() {
           {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{formError}</p>}
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="outline" className="flex-1" onClick={() => { setShowAdd(false); setFormError(""); }}>Cancel</Button>
-            <Button type="button" className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={submitBooking} disabled={createBooking.isPending} aria-busy={createBooking.isPending}>
+            <Button variant="yellow" type="button" className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={submitBooking} disabled={createBooking.isPending} aria-busy={createBooking.isPending}>
               {createBooking.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirm Booking"}
             </Button>
           </div>

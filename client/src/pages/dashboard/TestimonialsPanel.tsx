@@ -73,7 +73,7 @@ function TestimonialsPanel() {
   });
 
   const statusColors: Record<string, string> = {
-    requested: "bg-[#1B2D4F]/10 text-[#1B2D4F]",
+    requested: "bg-[#1B2D4F]/10 text-[var(--brand-navy-ink)]",
     submitted: "bg-amber-500/15 text-amber-ink",
     approved: "bg-green-500/15 text-green-600",
     rejected: "bg-[var(--muted)] text-[var(--foreground-soft)]",
@@ -94,7 +94,7 @@ function TestimonialsPanel() {
         {(["pending", "approved", "rejected", "request"] as const).map(t => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`min-h-9 px-4 py-1.5 rounded-full text-sm font-medium capitalize transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4922A] focus-visible:ring-offset-2 ${
-              tab === t ? "bg-[#D4922A] text-white" : "bg-white border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#D4922A]"
+              tab === t ? "bg-[#D4922A] text-[#221205]" : "bg-white border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#D4922A]"
             }`}>
             {t === "request" ? "+ New Request" : t}
             {t === "pending" && list.filter(x => ["requested","submitted"].includes(x.status)).length > 0 && (
@@ -131,7 +131,7 @@ function TestimonialsPanel() {
             type="button"
             onClick={() => { setSending(true); requestMut.mutate({ ...form, origin: window.location.origin }); }}
             disabled={!form.clientName.trim() || !form.clientEmail.trim() || sending}
-            className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-white">
+            className="w-full bg-[#D4922A] hover:bg-[#D4911A] text-[#221205]">
             {sending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Creating…</> : "Create Request"}
           </Button>
           {requestLink && (
@@ -149,7 +149,7 @@ function TestimonialsPanel() {
         <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="h-24 bg-white rounded-xl animate-pulse" />)}</div>
       ) : isError ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
-          <p className="font-semibold text-[#A0301F]">Could not load testimonials.</p>
+          <p className="font-semibold text-[var(--brand-brick-ink)]">Could not load testimonials.</p>
           <Button type="button" size="sm" variant="outline" className="mt-4" onClick={() => void refetch()}>Try again</Button>
         </div>
       ) : filtered.length === 0 ? (

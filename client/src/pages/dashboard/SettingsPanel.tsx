@@ -89,7 +89,7 @@ function BillingSection() {
             <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full mt-0.5 ${
               currentStatus === "active" ? "bg-green-500/15 text-green-600" :
               currentStatus === "past_due" ? "bg-yellow-500/15 text-yellow-400" :
-              currentStatus === "cancelled" ? "bg-red-500/15 text-[#A0301F]" :
+              currentStatus === "cancelled" ? "bg-red-500/15 text-[var(--brand-brick-ink)]" :
               "bg-[var(--muted)] text-[var(--muted-foreground)]"
             }`}>
               {currentStatus === "active" && <CheckCircle className="w-3 h-3" />}
@@ -112,7 +112,7 @@ function BillingSection() {
             onClick={() => setBillingInterval(opt)}
             className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all border ${
               billingInterval === opt
-                ? "gradient-amber text-white border-transparent"
+                ? "gradient-amber text-[#221205] border-transparent"
                 : "bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--border-strong)]"
             }`}
           >
@@ -175,9 +175,8 @@ function BillingSection() {
                 ) : (
                   <Button
                     size="sm"
-                    className={`w-full gap-1.5 text-xs ${
-                      plan.highlighted ? "gradient-amber text-white border-0" : "bg-gray-200 text-[#2A2A2A] border-0 hover:bg-gray-300"
-                    }`}
+                    variant={plan.highlighted ? "yellow" : "secondary"}
+                    className={`w-full gap-1.5 text-xs border-0 ${plan.highlighted ? "gradient-amber text-[#221205]" : ""}`}
                     onClick={() => checkoutMutation.mutate({ planId: plan.id as "starter" | "pro" | "agency", interval: billingInterval, origin: window.location.origin })}
                     disabled={checkoutMutation.isPending}
                   >
@@ -295,10 +294,10 @@ function ChangePasswordSection() {
             <p id="settings-confirm-password-error" role="alert" className="text-xs text-red-600 mt-1">Passwords do not match</p>
           )}
         </div>
-        <Button
+        <Button variant="yellow"
           type="submit"
           disabled={isDisabled}
-          className="gradient-amber text-white border-0 hover:opacity-90 gap-2 disabled:opacity-40"
+          className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2 disabled:opacity-40"
         >
           {changePasswordMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" />Update Password</>}
         </Button>
@@ -391,7 +390,7 @@ function TwoFactorSection() {
       </p>
 
       {step === "idle" && !enabled && (
-        <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90" onClick={() => setupStart.mutate()} disabled={setupStart.isPending}>
+        <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => setupStart.mutate()} disabled={setupStart.isPending}>
           {setupStart.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><ShieldCheck className="w-4 h-4" />Enable two-factor</>}
         </Button>
       )}
@@ -411,7 +410,7 @@ function TwoFactorSection() {
               className="w-32 rounded-lg border border-[var(--border)] px-3 py-2 text-sm text-center tracking-[0.3em] bg-white"
               aria-label="Six-digit authenticator code"
             />
-            <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90" onClick={() => setupConfirm.mutate({ code: confirmCode })} disabled={setupConfirm.isPending || confirmCode.length !== 6}>
+            <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => setupConfirm.mutate({ code: confirmCode })} disabled={setupConfirm.isPending || confirmCode.length !== 6}>
               {setupConfirm.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Verify & enable"}
             </Button>
             <Button size="sm" variant="outline" className="border-[var(--border)] text-[var(--muted-foreground)]" onClick={() => { setStep("idle"); setSetup(null); setConfirmCode(""); }}>Cancel</Button>
@@ -421,7 +420,7 @@ function TwoFactorSection() {
 
       {step === "backup" && backupCodes && (
         <div className="space-y-4 rounded-xl bg-[var(--background)] border border-[var(--border)] p-4">
-          <p className="text-xs font-semibold text-[#7a5210]">Save your backup codes now — they're shown only once.</p>
+          <p className="text-xs font-semibold text-[var(--brand-amber-ink)]">Save your backup codes now — they're shown only once.</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {backupCodes.map(code => (
               <code key={code} className="font-mono text-xs bg-white border border-[var(--border)] rounded px-2 py-1.5 text-center">{code}</code>
@@ -563,7 +562,7 @@ function ApiKeysSection() {
       )}
       <div className="flex gap-2">
         <input value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder="Key name (e.g. Zapier)" className="form-input-light flex-1" autoComplete="off" enterKeyHint="done" onKeyDown={e => e.key === 'Enter' && newKeyName.trim() && createKey.mutate({ name: newKeyName.trim() })} />
-        <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90" onClick={() => newKeyName.trim() && createKey.mutate({ name: newKeyName.trim() })} disabled={createKey.isPending || !newKeyName.trim()}>
+        <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => newKeyName.trim() && createKey.mutate({ name: newKeyName.trim() })} disabled={createKey.isPending || !newKeyName.trim()}>
           {createKey.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Generate"}
         </Button>
       </div>
@@ -712,8 +711,8 @@ function ReviewsSection() {
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              className="gradient-amber text-white border-0 hover:opacity-90 gap-2"
+            <Button variant="yellow"
+              className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2"
               onClick={() => saveSettings.mutate({ reviewSiteUrl, autoAfterCompletion })}
               disabled={saveSettings.isPending}
             >
@@ -962,7 +961,7 @@ function SettingsPanel() {
         <Field label="Your Name" value={profile.name} onChange={setProfileName} placeholder="Alex Smith" autoComplete="name" enterKeyHint="next" />
         <Field label="Phone Number" value={profile.phone} onChange={setProfilePhone} placeholder="+1 (555) 000-0000" type="tel" autoComplete="tel" enterKeyHint="next" />
         <Field label="Bio (shown on booking page)" value={profile.bio} onChange={setProfileBio} placeholder="I help entrepreneurs build scalable businesses..." textarea rows={3} enterKeyHint="done" />
-        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateProfile.mutate(profile)} disabled={updateProfile.isPending}>
+        <Button variant="yellow" type="button" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2" onClick={() => updateProfile.mutate(profile)} disabled={updateProfile.isPending}>
           {updateProfile.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Profile</>}
         </Button>
         {updateProfile.isError && <p role="alert" className="text-xs text-red-600">Profile not saved: {updateProfile.error.message}</p>}
@@ -975,7 +974,7 @@ function SettingsPanel() {
         <Field label="Business Phone" value={business.businessPhone} onChange={setBusinessPhone} placeholder="+1 (555) 000-0000" type="tel" autoComplete="tel" enterKeyHint="next" />
         <Field label="Business Address" value={business.businessAddress} onChange={setBusinessAddress} placeholder="123 Main St, New York, NY 10001" autoComplete="street-address" enterKeyHint="next" />
         <Field label="Website" value={business.businessWebsite} onChange={setBusinessWebsite} placeholder="https://yourwebsite.com" type="url" autoComplete="url" enterKeyHint="done" />
-        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateBusiness.mutate(business)} disabled={updateBusiness.isPending}>
+        <Button variant="yellow" type="button" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2" onClick={() => updateBusiness.mutate(business)} disabled={updateBusiness.isPending}>
           {updateBusiness.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Business Info</>}
         </Button>
         {updateBusiness.isError && <p role="alert" className="text-xs text-red-600">Business info not saved: {updateBusiness.error.message}</p>}
@@ -1016,30 +1015,34 @@ function SettingsPanel() {
           <label className="block text-xs font-semibold text-[var(--muted-foreground)] mb-2">Services Offered</label>
           <div className="space-y-2 mb-3">
             {bookingPage.bookingServices.map((s, i) => (
-              <div key={i} className="flex items-center gap-2 bg-[var(--background)] rounded-xl px-3 py-2">
-                <span className={`text-sm flex-1 ${s.active ? "" : "text-[#8A8882] line-through"}`}>{s.name}</span>
-                <select value={s.durationMinutes} onChange={e => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, durationMinutes: Number(e.target.value) } : service) }))} className="form-input-light w-24 text-xs" aria-label={`${s.name} duration`}>
-                  {[30, 45, 60, 90, 120, 180, 240].map(minutes => <option key={minutes} value={minutes}>{minutes} min</option>)}
-                </select>
-                <input value={s.priceGuidance ?? ""} onChange={e => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, priceGuidance: e.target.value.trim() || null } : service) }))} className="form-input-light w-28 text-xs" placeholder="Price note" maxLength={120} aria-label={`${s.name} price guidance`} />
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={s.depositAmountCents ? s.depositAmountCents / 100 : ""}
-                  onChange={e => {
-                    const dollars = Number(e.target.value);
-                    const cents = Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : null;
-                    setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, depositAmountCents: cents && cents >= 50 ? cents : null } : service) }));
-                  }}
-                  className="form-input-light w-24 text-xs"
-                  placeholder="Deposit $"
-                  aria-label={`${s.name} booking deposit in dollars`}
-                />
-                <button type="button" onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, active: !service.active } : service) }))} className="py-1 text-xs font-semibold text-amber-ink" aria-pressed={s.active}>{s.active ? "Live" : "Hidden"}</button>
-                <button onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.filter((_, j) => j !== i) }))} className="tap-target p-1 text-[var(--muted-foreground)] hover:text-red-500 transition-colors" aria-label={`Remove ${s.name}`}>
-                  <X className="w-4 h-4" />
-                </button>
+              <div key={i} className="flex flex-col gap-2 bg-[var(--background)] rounded-xl px-3 py-2 sm:flex-row sm:items-center">
+                <span className={`min-w-0 flex-1 text-sm ${s.active ? "" : "text-[var(--muted-foreground)] line-through"}`}>{s.name}</span>
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 sm:flex sm:flex-none">
+                  <select value={s.durationMinutes} onChange={e => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, durationMinutes: Number(e.target.value) } : service) }))} className="form-input-light w-full flex-shrink-0 text-xs sm:w-24" aria-label={`${s.name} duration`}>
+                    {[30, 45, 60, 90, 120, 180, 240].map(minutes => <option key={minutes} value={minutes}>{minutes} min</option>)}
+                  </select>
+                  <input value={s.priceGuidance ?? ""} onChange={e => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, priceGuidance: e.target.value.trim() || null } : service) }))} className="form-input-light min-w-0 text-xs sm:w-28" placeholder="Price note" maxLength={120} aria-label={`${s.name} price guidance`} />
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={s.depositAmountCents ? s.depositAmountCents / 100 : ""}
+                    onChange={e => {
+                      const dollars = Number(e.target.value);
+                      const cents = Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : null;
+                      setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, depositAmountCents: cents && cents >= 50 ? cents : null } : service) }));
+                    }}
+                    className="form-input-light w-full flex-shrink-0 text-xs sm:w-24"
+                    placeholder="Deposit $"
+                    aria-label={`${s.name} booking deposit in dollars`}
+                  />
+                  <div className="flex items-center justify-end gap-2 sm:justify-start">
+                    <button type="button" onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.map((service, j) => j === i ? { ...service, active: !service.active } : service) }))} className="whitespace-nowrap py-1 text-xs font-semibold text-amber-ink" aria-pressed={s.active}>{s.active ? "Live" : "Hidden"}</button>
+                    <button onClick={() => setBookingPage(p => ({ ...p, bookingServices: p.bookingServices.filter((_, j) => j !== i) }))} className="tap-target p-1 text-[var(--muted-foreground)] hover:text-red-500 transition-colors" aria-label={`Remove ${s.name}`}>
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
@@ -1096,7 +1099,7 @@ function SettingsPanel() {
                     const weekdays = selected ? (current.length === 1 ? current : current.filter(value => value !== day.id)) : [...current, day.id].sort((a, b) => a - b);
                     return { ...p, bookingAvailability: { ...p.bookingAvailability, weekdays } };
                   })}
-                  className={`min-h-[36px] rounded-lg border px-3 text-xs font-semibold transition-colors ${selected ? "border-[#D4922A] bg-[#D4922A]/15 text-[#7a5210]" : "border-[var(--border-strong)] bg-white text-[var(--muted-foreground)] hover:border-[#D4922A]/60"}`}
+                  className={`min-h-[36px] rounded-lg border px-3 text-xs font-semibold transition-colors ${selected ? "border-[#D4922A] bg-[#D4922A]/15 text-[var(--brand-amber-ink)]" : "border-[var(--border-strong)] bg-white text-[var(--muted-foreground)] hover:border-[#D4922A]/60"}`}
                 >{day.label}</button>;
               })}
             </div>
@@ -1115,7 +1118,7 @@ function SettingsPanel() {
                     const timeSlots = selected ? (current.length === 1 ? current : current.filter(value => value !== time)) : PUBLIC_BOOKING_TIME_SLOTS.filter(value => current.includes(value) || value === time);
                     return { ...p, bookingAvailability: { ...p.bookingAvailability, timeSlots } };
                   })}
-                  className={`min-h-[36px] rounded-lg border px-2 text-xs font-semibold transition-colors ${selected ? "border-[#D4922A] bg-[#D4922A]/15 text-[#7a5210]" : "border-[var(--border-strong)] bg-white text-[var(--muted-foreground)] hover:border-[#D4922A]/60"}`}
+                  className={`min-h-[36px] rounded-lg border px-2 text-xs font-semibold transition-colors ${selected ? "border-[#D4922A] bg-[#D4922A]/15 text-[var(--brand-amber-ink)]" : "border-[var(--border-strong)] bg-white text-[var(--muted-foreground)] hover:border-[#D4922A]/60"}`}
                 >{time}</button>;
               })}
             </div>
@@ -1130,7 +1133,7 @@ function SettingsPanel() {
             </select>
           </div>
         </div>
-        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateBookingPage.mutate(bookingPage)} disabled={updateBookingPage.isPending}>
+        <Button variant="yellow" type="button" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2" onClick={() => updateBookingPage.mutate(bookingPage)} disabled={updateBookingPage.isPending}>
           {updateBookingPage.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Booking Page</>}
         </Button>
         {updateBookingPage.isError && <p role="alert" className="text-xs text-red-600">Booking page not saved: {updateBookingPage.error.message}</p>}
@@ -1162,7 +1165,7 @@ function SettingsPanel() {
         )}
         <div className="flex flex-wrap gap-2 pt-1">
           {!calendarFeedStatus?.active ? (
-            <Button type="button" size="sm" className="gradient-amber text-white border-0" onClick={() => createCalendarFeed.mutate({ origin: window.location.origin })} disabled={createCalendarFeed.isPending}>
+            <Button variant="yellow" type="button" size="sm" className="gradient-amber text-[#221205] border-0" onClick={() => createCalendarFeed.mutate({ origin: window.location.origin })} disabled={createCalendarFeed.isPending}>
               {createCalendarFeed.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Calendar className="mr-1 h-3.5 w-3.5" />}Create private feed
             </Button>
           ) : (
@@ -1182,7 +1185,7 @@ function SettingsPanel() {
               href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(issuedCalendarFeedUrl.replace(/^https?:/, "webcal:"))}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1B2D4F]/[0.06] hover:bg-[#1B2D4F]/15 text-[#1B2D4F] text-xs font-semibold transition-colors border border-[#1B2D4F]/20"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1B2D4F]/[0.06] hover:bg-[#1B2D4F]/15 text-[var(--brand-navy-ink)] text-xs font-semibold transition-colors border border-[#1B2D4F]/20"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 3h-3V1.5h-1.5V3h-6V1.5H7.5V3h-3C3.675 3 3 3.675 3 4.5v15C3 20.325 3.675 21 4.5 21h15c.825 0 1.5-.675 1.5-1.5v-15c0-.825-.675-1.5-1.5-1.5zm0 16.5h-15V9h15v10.5zM7.5 4.5V6H9V4.5h6V6h1.5V4.5h1.5V7.5h-12V4.5h1.5z"/></svg>
               Add to Google Calendar
@@ -1226,7 +1229,7 @@ function SettingsPanel() {
             </button>
           </div>
         ))}
-        <Button type="button" className="gradient-amber text-white border-0 hover:opacity-90 gap-2" onClick={() => updateNotifications.mutate(notifications)} disabled={updateNotifications.isPending}>
+        <Button variant="yellow" type="button" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2" onClick={() => updateNotifications.mutate(notifications)} disabled={updateNotifications.isPending}>
           {updateNotifications.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" aria-hidden="true" />Save Preferences</>}
         </Button>
         {updateNotifications.isError && <p role="alert" className="text-xs text-red-600">Preferences not saved: {updateNotifications.error.message}</p>}
@@ -1314,7 +1317,7 @@ function IntegrationsSection() {
       <div className="flex items-center justify-between gap-4 py-3 border-b border-[var(--border)]">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#1B2D4F]/[0.06] flex items-center justify-center flex-shrink-0">
-            <Calendar className="w-5 h-5 text-[#1B2D4F]" />
+            <Calendar className="w-5 h-5 text-[var(--brand-navy-ink)]" />
           </div>
           <div>
             <p className="text-sm font-semibold text-[var(--foreground)]">Google Calendar</p>
@@ -1334,7 +1337,7 @@ function IntegrationsSection() {
             {disconnectCal.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Disconnect"}
           </Button>
         ) : (
-          <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90" onClick={() => { if (calAuthData?.url) window.open(calAuthData.url, "_blank", "noopener"); }} disabled={!calAuthData?.url} title={calendarSetupRequired ? "Google Calendar setup is required before authorization." : undefined}>
+          <Button size="sm" variant="yellow" className="gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => { if (calAuthData?.url) window.open(calAuthData.url, "_blank", "noopener"); }} disabled={!calAuthData?.url} title={calendarSetupRequired ? "Google Calendar setup is required before authorization." : undefined}>
             {calendarSetupRequired ? "Setup required" : "Connect"}
           </Button>
         )}

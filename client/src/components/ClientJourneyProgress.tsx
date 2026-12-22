@@ -21,14 +21,14 @@ export function ClientJourneyProgress({ steps, currentId, ariaLabel }: { steps: 
                   isDone
                     ? "bg-[#B77A1B] text-white"
                     : isCurrent
-                      ? "border-2 border-[#B77A1B] bg-[#D4922A]/20 text-[#7A4E06]"
+                      ? "border-2 border-[#B77A1B] bg-[#D4922A]/20 text-[var(--brand-amber-ink)]"
                       : "bg-[var(--muted)] text-gray-700"
                 }`}
                 aria-hidden="true"
               >
                 {isDone ? <Check className="h-3.5 w-3.5" /> : index + 1}
               </span>
-              <span className={`truncate text-[11px] font-semibold sm:text-xs ${isCurrent ? "text-[#7A4E06]" : isDone ? "text-[var(--foreground)]" : "text-gray-700"}`}>
+              <span className={`truncate text-[11px] font-semibold sm:text-xs ${isCurrent ? "text-[var(--brand-amber-ink)]" : isDone ? "text-[var(--foreground)]" : "text-gray-700"}`}>
                 {step.label}
               </span>
               {index < steps.length - 1 && <span className="mx-1 h-px min-w-2 flex-1 bg-[var(--border)]" aria-hidden="true" />}

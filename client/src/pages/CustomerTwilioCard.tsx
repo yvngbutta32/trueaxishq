@@ -33,7 +33,7 @@ export function CustomerTwilioCard() {
   const priceCents = data?.prepaidPriceCents ?? 3;
   const prepaidActive = data?.customer.mode === "prepaid";
   return <section className="rounded-lg border border-[#1B2D4F]/15 bg-[var(--muted)] p-4">
-    <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-[#175537]" /><div className="flex-1">
+    <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-pine-ink)]" /><div className="flex-1">
       <h2 className="text-sm font-bold text-[var(--foreground)]">Business SMS: your Twilio account or prepaid credit</h2>
       <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 65%, transparent)]">Connect an existing Twilio account for business SMS. Twilio bills your business directly; TrueAxis does not include provider-paid messages.</p>
       {connected ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"><p className="text-xs text-[var(--foreground)]">Connected: {data.customer.accountSid} · {data.customer.fromNumber}</p><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => validate.mutate()} disabled={validate.isPending}>Validate</Button><Button size="sm" variant="outline" onClick={() => disconnect.mutate()} disabled={disconnect.isPending} className="border-rose-200 text-rose-700">Disconnect</Button></div></div> : <div className="mt-3 grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-3">
@@ -44,7 +44,7 @@ export function CustomerTwilioCard() {
       </div>}
       <p className="mt-2 text-[11px] text-[color-mix(in oklab, var(--foreground) 55%, transparent)]">The auth token is encrypted at rest and is never shown after saving.</p>
       <div className="mt-4 rounded-lg border border-[#D4922A]/20 bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] p-3">
-        <p className="text-xs font-semibold text-[#7a5210]">No Twilio account? Use prepaid TrueAxis-managed SMS credit</p>
+        <p className="text-xs font-semibold text-[var(--brand-amber-ink)]">No Twilio account? Use prepaid TrueAxis-managed SMS credit</p>
         <p className="mt-1 text-xs leading-5 text-[color-mix(in oklab, var(--foreground) 62%, transparent)]">Prepay SMS credit and TrueAxis sends through its managed Twilio line. Each managed message costs {priceCents}¢. A message is refused before it would exceed your balance or monthly cap. Voice minutes still need your own Twilio account.</p>
         <div className="mt-2 grid grid-cols-3 gap-2 rounded-lg bg-white p-2.5 text-center">
           <div><p className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">Balance</p><p className="text-sm font-bold text-[var(--foreground)]">{usd(balanceCents)}</p></div>
@@ -52,7 +52,7 @@ export function CustomerTwilioCard() {
           <div><p className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">Monthly cap</p><p className="text-sm font-bold text-[var(--foreground)]">{usd(monthlyCapCents)}</p></div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {TOPUP_AMOUNTS.map(amount => <Button key={amount} size="sm" variant="outline" className="border-[#D4922A]/40 text-[#7a5210]" onClick={() => topUp.mutate({ amountCents: amount, origin: window.location.origin })} disabled={topUp.isPending}>{topUp.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `Add $${amount / 100}`}</Button>)}
+          {TOPUP_AMOUNTS.map(amount => <Button key={amount} size="sm" variant="outline" className="border-[#D4922A]/40 text-[var(--brand-amber-ink)]" onClick={() => topUp.mutate({ amountCents: amount, origin: window.location.origin })} disabled={topUp.isPending}>{topUp.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `Add $${amount / 100}`}</Button>)}
           <span className="text-xs text-[color-mix(in oklab, var(--foreground) 58%, transparent)]">{prepaidActive ? "Prepaid SMS is active." : "Adding credit turns on prepaid SMS."}</span>
         </div>
       </div>

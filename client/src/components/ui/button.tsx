@@ -62,10 +62,10 @@ const buttonVariants = cva(
         // ── Outline: card surface, ink border and text ────────────────────
         // Use on light backgrounds (dashboard panels, modals, forms)
         outline:
-          "bg-card text-[#1B2D4F] border border-[#1B2D4F] shadow-none " +
+          "bg-card text-[var(--brand-navy-ink)] border border-[#1B2D4F] shadow-none " +
           "hover:bg-[#1B2D4F] hover:text-white " +
           "active:translate-y-px " +
-          "dark:bg-transparent dark:text-gray-100 dark:border-gray-500 dark:hover:bg-white/10 dark:hover:text-white",
+          "dark:bg-transparent dark:text-[var(--foreground)] dark:border-[var(--border-strong)] dark:hover:bg-white/10 dark:hover:text-white",
 
         // ── Secondary: muted surface, ink text ────────────────────────────
         secondary:
@@ -78,11 +78,11 @@ const buttonVariants = cva(
           "bg-transparent text-muted-foreground border border-transparent " +
           "hover:bg-muted hover:text-foreground " +
           "active:bg-muted " +
-          "dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white",
+          "dark:hover:bg-white/10 dark:hover:text-white",
 
         // ── Link: underline text ──────────────────────────────────────────
         link:
-          "bg-transparent text-[#1B2D4F] underline-offset-4 hover:underline " +
+          "bg-transparent text-[var(--brand-navy-ink)] underline-offset-4 hover:underline " +
           "dark:text-blue-400",
       },
       size: {

@@ -81,7 +81,7 @@ export default function ResetPassword() {
               className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-6"
               style={{ background: "rgba(192,57,43,0.10)", border: "1px solid rgba(192,57,43,0.20)" }}
             >
-              <AlertCircle size={26} style={{ color: "#C0392B" }} />
+              <AlertCircle size={26} style={{ color: "var(--brand-brick-ink)" }} />
             </div>
             <h1
               className="mb-3"
@@ -190,7 +190,7 @@ export default function ResetPassword() {
                   </button>
                 </div>
                 {newPassword && newPassword.length < 8 && (
-                  <p className="text-xs mt-1" style={{ color: "#C0392B" }}>
+                  <p className="text-xs mt-1" style={{ color: "var(--brand-brick-ink)" }}>
                     Password must be at least 8 characters
                   </p>
                 )}
@@ -217,7 +217,7 @@ export default function ResetPassword() {
                   style={passwordMismatch ? { borderColor: "rgba(192,57,43,0.55)", boxShadow: "0 0 0 3px rgba(192,57,43,0.10)" } : {}}
                 />
                 {passwordMismatch && (
-                  <p className="text-xs mt-1" style={{ color: "#C0392B" }}>Passwords do not match</p>
+                  <p className="text-xs mt-1" style={{ color: "var(--brand-brick-ink)" }}>Passwords do not match</p>
                 )}
               </div>
 

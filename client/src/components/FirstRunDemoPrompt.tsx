@@ -80,7 +80,7 @@ export function FirstRunDemoPrompt() {
           size="sm"
           onClick={() => seedDemo.mutate()}
           disabled={seedDemo.isPending}
-          className="bg-[#D4922A] text-white hover:bg-[#7A5210]"
+          className="bg-[#D4922A] text-[#221205] hover:bg-[#7A5210] hover:text-white"
         >
           {seedDemo.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
           {seedDemo.isPending ? "Loading sample data…" : "Load sample data"}

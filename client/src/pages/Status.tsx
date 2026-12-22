@@ -126,7 +126,7 @@ export default function Status() {
                 <li key={incident.title} className="rounded-xl border border-[var(--border)] bg-white p-4">
                   <p className="text-sm font-semibold">{incident.title}</p>
                   <p className="text-xs text-ink-muted mt-0.5">{incident.began} → {incident.resolved} · {incident.components.join(", ")}</p>
-                  <p className="text-sm text-[#4A4A4A] mt-2">{incident.summary}</p>
+                  <p className="text-sm text-[var(--foreground-soft)] mt-2">{incident.summary}</p>
                   <p className="text-sm text-[var(--muted-foreground)] mt-1"><strong>Fix:</strong> {incident.resolution}</p>
                 </li>
               ))}
@@ -138,7 +138,7 @@ export default function Status() {
           <h2 id="monitoring-heading" className="text-sm font-bold uppercase tracking-widest text-[var(--muted-foreground)] mb-3">How we monitor</h2>
           <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex gap-3">
             <ShieldCheck className="w-5 h-5 text-amber-ink flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-[#4A4A4A]">
+            <p className="text-sm text-[var(--foreground-soft)]">
               The server exposes a public health endpoint that verifies the database connection on every check.
               This page queries it live from your browser, so you're seeing exactly what we see — no hand-maintained
               status labels. Automated background jobs (overdue detection, recurring invoices) run every 5 minutes

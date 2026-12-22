@@ -22,10 +22,10 @@ interface GlobalSearchProps {
 }
 
 const TYPE_META = {
-  client:   { icon: Users,          label: "Client",   panel: "clients",    color: "#1b2d4f" },
-  invoice:  { icon: FileText,        label: "Invoice",  panel: "billing",    color: "#7A5210" },
-  booking:  { icon: Calendar,        label: "Booking",  panel: "scheduling", color: "#7A5210" },
-  contract: { icon: FileSignature,   label: "Contract", panel: "deals",      color: "#1e6b45" },
+  client:   { icon: Users,          label: "Client",   panel: "clients",    color: "var(--brand-navy-ink)", ink: "var(--brand-navy-ink)" },
+  invoice:  { icon: FileText,        label: "Invoice",  panel: "billing",    color: "var(--brand-amber-ink)", ink: "var(--brand-amber-ink)" },
+  booking:  { icon: Calendar,        label: "Booking",  panel: "scheduling", color: "var(--brand-amber-ink)", ink: "var(--brand-amber-ink)" },
+  contract: { icon: FileSignature,   label: "Contract", panel: "deals",      color: "var(--brand-pine-ink)", ink: "var(--brand-pine-ink)" },
 } as const;
 
 function formatAmount(amount: string) {
@@ -57,15 +57,15 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 const OPERATIONAL_SHORTCUTS = [
-  { panel: "clients", label: "Clients", detail: "CRM and relationships", icon: Users, color: "#1b2d4f" },
-  { panel: "scheduling", label: "Schedule", detail: "Bookings and calendar", icon: Calendar, color: "#7A5210" },
-  { panel: "jobs", label: "Jobs", detail: "Work and proof", icon: BriefcaseBusiness, color: "#175537" },
-  { panel: "team", label: "Team", detail: "Capacity and assignments", icon: UsersRound, color: "#2c3d56" },
-  { panel: "dispatch", label: "Dispatch", detail: "Service visits", icon: MapPin, color: "#C07F1D" },
-  { panel: "billing", label: "Billing", detail: "Invoices and time", icon: FileText, color: "#1E6B45" },
-  { panel: "insights", label: "Insights", detail: "Signals and reporting", icon: BarChart3, color: "#2a3e63" },
-  { panel: "integrations", label: "Integrations", detail: "Provider readiness", icon: PlugZap, color: "#175537" },
-  { panel: "webhooks", label: "Webhooks", detail: "Workflow event bridge", icon: Webhook, color: "#A0301F" },
+  { panel: "clients", label: "Clients", detail: "CRM and relationships", icon: Users, color: "var(--brand-navy-ink)", ink: "var(--brand-navy-ink)" },
+  { panel: "scheduling", label: "Schedule", detail: "Bookings and calendar", icon: Calendar, color: "var(--brand-amber-ink)", ink: "var(--brand-amber-ink)" },
+  { panel: "jobs", label: "Jobs", detail: "Work and proof", icon: BriefcaseBusiness, color: "#175537", ink: "var(--brand-pine-ink)" },
+  { panel: "team", label: "Team", detail: "Capacity and assignments", icon: UsersRound, color: "#2c3d56", ink: "var(--brand-navy-ink)" },
+  { panel: "dispatch", label: "Dispatch", detail: "Service visits", icon: MapPin, color: "#C07F1D", ink: "var(--brand-amber-ink)" },
+  { panel: "billing", label: "Billing", detail: "Invoices and time", icon: FileText, color: "var(--brand-pine-ink)", ink: "var(--brand-pine-ink)" },
+  { panel: "insights", label: "Insights", detail: "Signals and reporting", icon: BarChart3, color: "#2a3e63", ink: "var(--brand-navy-ink)" },
+  { panel: "integrations", label: "Integrations", detail: "Provider readiness", icon: PlugZap, color: "#175537", ink: "var(--brand-pine-ink)" },
+  { panel: "webhooks", label: "Webhooks", detail: "Workflow event bridge", icon: Webhook, color: "#A0301F", ink: "var(--brand-brick-ink)" },
 ] as const;
 
 export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearchProps) {
@@ -186,7 +186,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
         </div>
 
         {/* Results */}
-        <div ref={listRef} className="max-h-[400px] overflow-y-auto">
+        <div ref={listRef} className="max-h-[min(400px,calc(100dvh-12vh-6rem))] overflow-y-auto">
           {!debouncedQuery && (
             <div className="px-4 py-6">
               <div className="w-10 h-10 rounded-xl bg-[#D4922A]/10 flex items-center justify-center mx-auto mb-3">
@@ -198,8 +198,8 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
                 {OPERATIONAL_SHORTCUTS.map(shortcut => {
                   const Icon = shortcut.icon;
                   return <button key={shortcut.panel} type="button" onClick={() => { onNavigate(shortcut.panel); onClose(); }} className="flex min-h-16 items-center gap-2.5 rounded-xl border border-[#E7E5E4] bg-[var(--muted)] p-3 text-left transition hover:border-[#D4922A]/40 hover:bg-[color-mix(in_oklab,var(--primary)_12%,var(--background))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E6B45]">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${shortcut.color}16`, color: shortcut.color }}><Icon className="h-4 w-4" aria-hidden="true" /></span>
-                    <span className="min-w-0"><span className="block truncate text-xs font-bold text-[var(--foreground)]">{shortcut.label}</span><span className="mt-0.5 block truncate text-[10px] text-[#666]">{shortcut.detail}</span></span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `color-mix(in oklab, ${shortcut.ink} 16%, transparent)`, color: shortcut.ink }}><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                    <span className="min-w-0"><span className="block truncate text-xs font-bold text-[var(--foreground)]">{shortcut.label}</span><span className="mt-0.5 block truncate text-[10px] text-[var(--muted-foreground)]">{shortcut.detail}</span></span>
                   </button>;
                 })}
               </div>
@@ -222,8 +222,8 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
                 return (
                   <div key={type}>
                     <div className="px-4 py-1.5 flex items-center gap-2">
-                      <meta.icon className="w-3 h-3" style={{ color: meta.color }} />
-                      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: meta.color }}>{meta.label}s</span>
+                      <meta.icon className="w-3 h-3" style={{ color: meta.ink }} />
+                      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: meta.ink }}>{meta.label}s</span>
                     </div>
                     {group.map(r => {
                       const isActive = r._idx === cursor;
@@ -240,9 +240,9 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
                         >
                           <div
                             className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                            style={{ backgroundColor: `${meta.color}18` }}
+                            style={{ backgroundColor: `color-mix(in oklab, ${meta.ink} 18%, transparent)` }}
                           >
-                            <meta.icon className="w-3.5 h-3.5" style={{ color: meta.color }} />
+                            <meta.icon className="w-3.5 h-3.5" style={{ color: meta.ink }} />
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-[var(--foreground)] truncate">{label}</p>

@@ -122,14 +122,14 @@ export default function Expenses() {
             {/* KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { label: "Total Revenue", value: `$${pnl.totalRevenue.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingUp, color: "#1E6B45", sub: "Net cash collected" },
-                { label: "Total Expenses", value: `$${pnl.totalExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingDown, color: "#C0392B", sub: `${expenseList.length} entries` },
+                { label: "Total Revenue", value: `$${pnl.totalRevenue.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingUp, color: "var(--brand-pine-ink)", sub: "Net cash collected" },
+                { label: "Total Expenses", value: `$${pnl.totalExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: TrendingDown, color: "var(--brand-brick-ink)", sub: `${expenseList.length} entries` },
                 { label: "Net Profit", value: `$${pnl.netProfit.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: pnl.netProfit >= 0 ? ArrowUpRight : ArrowDownRight, color: pnl.netProfit >= 0 ? "#5C9275" : "#C0392B", sub: `${pnl.profitMargin}% margin` },
-                { label: "Tax Deductible", value: `$${pnl.taxDeductibleExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: CheckCircle, color: "#7A5210", sub: "Deductible expenses" },
+                { label: "Tax Deductible", value: `$${pnl.taxDeductibleExpenses.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}`, icon: CheckCircle, color: "var(--brand-amber-ink)", sub: "Deductible expenses" },
               ].map(kpi => (
                 <div key={kpi.label} className="bg-white border border-[color-mix(in oklab, var(--foreground) 8%, transparent)] rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${kpi.color}20` }}>
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `color-mix(in oklab, ${kpi.color} 20%, transparent)` }}>
                       <kpi.icon className="w-4 h-4" style={{ color: kpi.color }} />
                     </div>
                     <span className="text-xs text-[color-mix(in oklab, var(--foreground) 50%, transparent)]">{kpi.label}</span>
@@ -188,7 +188,7 @@ export default function Expenses() {
           ) : expenseList.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <div className="w-14 h-14 rounded-lg bg-[rgba(255,107,107,0.12)] flex items-center justify-center mb-4">
-                <Receipt className="w-7 h-7 text-[#C0392B]" />
+                <Receipt className="w-7 h-7 text-[var(--brand-brick-ink)]" />
               </div>
               <h3 className="text-base font-semibold text-[color-mix(in oklab, var(--foreground) 80%, transparent)] mb-2">No expenses recorded</h3>
               <p className="text-sm text-[color-mix(in oklab, var(--foreground) 45%, transparent)] mb-5">Start tracking your business expenses to see your real profit.</p>
@@ -197,7 +197,7 @@ export default function Expenses() {
           ) : expenseList.map(e => (
             <div key={e.id} className="group flex items-center gap-4 bg-white border border-[color-mix(in oklab, var(--foreground) 7.0%, transparent)] rounded-xl px-4 py-3 hover:border-[rgba(255,107,107,0.25)] transition-all">
               <div className="w-9 h-9 rounded-lg bg-[rgba(255,107,107,0.12)] flex items-center justify-center flex-shrink-0">
-                <Receipt className="w-4 h-4 text-[#C0392B]" />
+                <Receipt className="w-4 h-4 text-[var(--brand-brick-ink)]" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-[color-mix(in oklab, var(--foreground) 90%, transparent)] text-sm truncate">{e.description}</p>
@@ -208,7 +208,7 @@ export default function Expenses() {
                   {e.taxDeductible && <span className="text-xs text-amber-ink">Tax deductible</span>}
                 </div>
               </div>
-              <span className="font-bold text-[#C0392B] text-base">${parseFloat(String(e.amount)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
+              <span className="font-bold text-[var(--brand-brick-ink)] text-base">${parseFloat(String(e.amount)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button onClick={() => openEdit(e)} aria-label={`Edit expense ${e.id}`} className="p-1.5 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors"><Pencil className="w-3.5 h-3.5" /></button>
                 <button onClick={() => setDeleteConfirm(e.id)} aria-label={`Delete expense ${e.id}`} className="p-1.5 rounded-lg hover:bg-[rgba(255,80,80,0.12)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>

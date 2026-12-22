@@ -99,7 +99,7 @@ function ChangelogModal() {
         <div className="px-5 pb-5">
           <button
             onClick={dismiss}
-            className="w-full gradient-amber text-white font-semibold py-2.5 rounded-xl text-sm hover:opacity-90 transition-opacity"
+            className="w-full gradient-amber text-[#221205] font-semibold py-2.5 rounded-xl text-sm hover:opacity-90 transition-opacity"
           >
             Got it, let's go! 🚀
           </button>

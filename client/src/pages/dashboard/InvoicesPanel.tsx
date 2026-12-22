@@ -322,7 +322,7 @@ function InvoicesPanel() {
 
   const statusColor: Record<string, string> = {
     draft: "bg-[var(--muted)] text-[var(--muted-foreground)]",
-    sent: "bg-[#1B2D4F]/[0.06] text-[#1B2D4F]",
+    sent: "bg-[#1B2D4F]/[0.06] text-[var(--brand-navy-ink)]",
     paid: "bg-green-500/10 text-green-600",
     overdue: "bg-red-500/10 text-red-500",
   };
@@ -343,15 +343,15 @@ function InvoicesPanel() {
               <Button size="sm" variant="outline" className="gap-1.5 text-[var(--muted-foreground)] border-[var(--border)]" onClick={exportInvoicesCSV} title="Export all invoices as CSV">
                 <Download className="w-3.5 h-3.5" />Export CSV
               </Button>
-              <Button size="sm" variant="outline" className="gap-1.5 text-[#7a5210] border-[#D4922A]/40 hover:bg-[#D4922A]/10" onClick={() => setShowAccountingExport(true)} title="Accountant-ready export: QuickBooks invoices, payments, monthly summary">
+              <Button size="sm" variant="outline" className="gap-1.5 text-[var(--brand-amber-ink)] border-[#D4922A]/40 hover:bg-[#D4922A]/10" onClick={() => setShowAccountingExport(true)} title="Accountant-ready export: QuickBooks invoices, payments, monthly summary">
                 <BookOpen className="w-3.5 h-3.5" />Accounting export
               </Button>
-              <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}>
+              <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}>
                 <Plus className="w-3.5 h-3.5" />New Invoice
               </Button>
             </>
           ) : (
-            <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowRecurringForm(v => !v)}>
+            <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowRecurringForm(v => !v)}>
               <Plus className="w-3.5 h-3.5" />{showRecurringForm ? "Cancel" : "New Schedule"}
             </Button>
           )}
@@ -365,7 +365,7 @@ function InvoicesPanel() {
           aria-pressed={invTab === "invoices"}
           onClick={() => setInvTab("invoices")}
           className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            invTab === "invoices" ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[#2A2A2A]"
+            invTab === "invoices" ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
           }`}
         >
           <FileText className="w-3.5 h-3.5" aria-hidden="true" />Invoices
@@ -375,7 +375,7 @@ function InvoicesPanel() {
           aria-pressed={invTab === "recurring"}
           onClick={() => setInvTab("recurring")}
           className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            invTab === "recurring" ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[#2A2A2A]"
+            invTab === "recurring" ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
           }`}
         >
           <RefreshCw className="w-3.5 h-3.5" />Recurring
@@ -456,7 +456,8 @@ function InvoicesPanel() {
                     });
                   }}
                   disabled={createSchedule.isPending}
-                  className="gradient-amber text-white border-0 hover:opacity-90 gap-2"
+                  variant="yellow"
+                  className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-2"
                 >
                   {createSchedule.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                   Create Schedule
@@ -549,7 +550,7 @@ function InvoicesPanel() {
       <div role="group" aria-label="Filter invoices by status" className="flex gap-1 p-1 bg-[var(--muted)] rounded-xl overflow-x-auto">
         {(["all", "unpaid", "paid", "overdue"] as const).map(f => (
           <button key={f} type="button" aria-pressed={invFilter === f} onClick={() => setInvFilter(f)} className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
-            invFilter === f ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[#2A2A2A]"
+            invFilter === f ? "bg-[#D4922A]/20 text-amber-ink" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
           }`}>{f}</button>
         ))}
       </div>
@@ -557,13 +558,13 @@ function InvoicesPanel() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: "Total Paid", value: formatCurrency(invoiceStats?.totalRevenue || 0), color: "#7A5210", bg: "bg-[#D4922A]/10" },
-          { label: "Outstanding", value: formatCurrency(invoiceStats?.outstanding || 0), color: "#1B2D4F", bg: "bg-[#1B2D4F]/[0.06]" },
-          { label: "Overdue", value: String(invoiceStats?.overdue || 0), color: "#C0392B", bg: "bg-red-500/10" },
-          { label: "Total Invoices", value: String(invoiceStats?.total || 0), color: "#7A5210", bg: "bg-yellow-50" },
+          { label: "Total Paid", value: formatCurrency(invoiceStats?.totalRevenue || 0), color: "var(--brand-amber-ink)", ink: "var(--brand-amber-ink)", bg: "bg-[#D4922A]/10" },
+          { label: "Outstanding", value: formatCurrency(invoiceStats?.outstanding || 0), color: "var(--brand-navy-ink)", ink: "var(--brand-navy-ink)", bg: "bg-[#1B2D4F]/[0.06]" },
+          { label: "Overdue", value: String(invoiceStats?.overdue || 0), color: "var(--brand-brick-ink)", ink: "var(--brand-brick-ink)", bg: "bg-red-500/10" },
+          { label: "Total Invoices", value: String(invoiceStats?.total || 0), color: "var(--brand-amber-ink)", ink: "var(--brand-amber-ink)", bg: "bg-yellow-50" },
         ].map(s => (
           <div key={s.label} className={`${s.bg} rounded-xl p-3 sm:p-4`}>
-            <p className="text-[11px] sm:text-xs font-semibold mb-1" style={{ color: s.color }}>{s.label}</p>
+            <p className="text-[11px] sm:text-xs font-semibold mb-1" style={{ color: s.ink }}>{s.label}</p>
             <p className="text-lg sm:text-xl font-extrabold text-[var(--foreground)] leading-tight">{s.value}</p>
           </div>
         ))}
@@ -581,7 +582,7 @@ function InvoicesPanel() {
                 .then(() => { utils.invoices.list.invalidate(); utils.invoices.stats.invalidate(); setSelectedIds(new Set()); toast.success(`${unpaidIds.length} invoice${unpaidIds.length > 1 ? "s" : ""} marked as paid!`); })
                 .catch(e => toast.error(e.message));
             }}
-            className="text-xs bg-[#D4922A] hover:bg-[#d4911c] text-white px-3 py-1.5 rounded-lg font-semibold transition-colors"
+            className="text-xs bg-[#D4922A] hover:bg-[#d4911c] text-[#221205] px-3 py-1.5 rounded-lg font-semibold transition-colors"
             disabled={bulkPending}
           >Mark Paid</button>
           <button
@@ -622,7 +623,7 @@ function InvoicesPanel() {
         {isLoading ? (
           <div className="space-y-px">{[...Array(3)].map((_, i) => <div key={i} className="px-5 py-4 border-t border-[var(--muted)]"><Skeleton className="h-10" /></div>)}</div>
         ) : !invoiceList || invoiceList.length === 0 ? (
-          <PanelEmptyState icon={<FileText className="w-9 h-9" />} title="No invoices yet" description="Create your first invoice to start tracking payments, or split a larger job into monthly payment plans." action={<Button type="button" size="sm" className="gradient-amber text-white border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}><Plus className="w-3.5 h-3.5" />Create your first invoice</Button>} />
+          <PanelEmptyState icon={<FileText className="w-9 h-9" />} title="No invoices yet" description="Create your first invoice to start tracking payments, or split a larger job into monthly payment plans." action={<Button variant="yellow" type="button" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => setShowAdd(true)}><Plus className="w-3.5 h-3.5" />Create your first invoice</Button>} />
         ) : filteredInvoices.length === 0 ? (
           <PanelEmptyState icon={<FileText className="w-8 h-8" />} title={`No ${invFilter !== "all" ? invFilter : ""} invoices`} description="No invoices match this status filter." action={<Button type="button" size="sm" variant="outline" onClick={() => setInvFilter("all")}>Show all invoices</Button>} />
         ) : filteredInvoices.map(inv => (
@@ -655,12 +656,12 @@ function InvoicesPanel() {
                 <Badge className="text-xs border-0 flex-shrink-0 bg-[#D4922A]/15 text-amber-ink">partial</Badge>
               )}
               {inv.status !== "paid" && (
-                <button onClick={() => openRecordPayment(inv)} className="text-xs text-[#1B2D4F] hover:underline font-medium" title="Record a partial payment or deposit" disabled={recordPayment.isPending}>
+                <button onClick={() => openRecordPayment(inv)} className="text-xs text-[var(--brand-navy-ink)] hover:underline font-medium" title="Record a partial payment or deposit" disabled={recordPayment.isPending}>
                   Record payment
                 </button>
               )}
               {(inv.status === "paid" || inv.paymentState === "partial" || (inv.paidCents || 0) > 0) && (
-                <button onClick={() => openRecordRefund(inv)} className="text-xs text-[#C0392B] hover:underline font-medium" title="Record a refund for money already received" disabled={refundPayment.isPending}>
+                <button onClick={() => openRecordRefund(inv)} className="text-xs text-[var(--brand-brick-ink)] hover:underline font-medium" title="Record a refund for money already received" disabled={refundPayment.isPending}>
                   Refund
                 </button>
               )}
@@ -691,7 +692,7 @@ function InvoicesPanel() {
                   </button>
                   <button
                     onClick={() => sendReminder.mutate({ id: inv.id })}
-                    className="text-xs text-[#C0392B] hover:underline font-medium flex items-center gap-1"
+                    className="text-xs text-[var(--brand-brick-ink)] hover:underline font-medium flex items-center gap-1"
                     disabled={sendReminder.isPending}
                     title="Send payment reminder to client"
                   >
@@ -702,10 +703,10 @@ function InvoicesPanel() {
               <button onClick={() => setPreviewInvoice(inv)} className="p-2 rounded hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--muted-foreground)] transition-colors" aria-label="Preview invoice" title="Preview invoice">
                 <Eye className="w-3.5 h-3.5" />
               </button>
-              <button onClick={() => openEditInvoice(inv)} className="p-2 rounded hover:bg-[#1B2D4F]/[0.06] text-[var(--foreground-soft)] hover:text-[#1B2D4F] transition-colors" aria-label="Edit invoice" title="Edit invoice">
+              <button onClick={() => openEditInvoice(inv)} className="p-2 rounded hover:bg-[#1B2D4F]/[0.06] text-[var(--foreground-soft)] hover:text-[var(--brand-navy-ink)] transition-colors" aria-label="Edit invoice" title="Edit invoice">
                 <Edit2 className="w-3.5 h-3.5" />
               </button>
-              <button onClick={() => { const link = `${window.location.origin}/portal?invoice=${inv.id}`; navigator.clipboard.writeText(link).then(() => toast.success("Invoice link copied!")).catch(() => toast.info(`Invoice link: ${link}`)); }} className="p-2 rounded hover:bg-[#1B2D4F]/[0.06] text-[var(--foreground-soft)] hover:text-[#1B2D4F] transition-colors" aria-label="Copy invoice link" title="Copy shareable invoice link">
+              <button onClick={() => { const link = `${window.location.origin}/portal?invoice=${inv.id}`; navigator.clipboard.writeText(link).then(() => toast.success("Invoice link copied!")).catch(() => toast.info(`Invoice link: ${link}`)); }} className="p-2 rounded hover:bg-[#1B2D4F]/[0.06] text-[var(--foreground-soft)] hover:text-[var(--brand-navy-ink)] transition-colors" aria-label="Copy invoice link" title="Copy shareable invoice link">
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
               {(inv.status === "sent" || inv.status === "overdue" || inv.status === "draft") && (
@@ -825,7 +826,7 @@ function InvoicesPanel() {
           </div>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), clientId: form.clientId ? Number(form.clientId) : undefined, installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.filter(i => i.description.trim()).length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
+            <Button variant="yellow" className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => createInvoice.mutate({ ...(useLineItems ? { ...form, amount: undefined, lineItems: lineItems.filter(i => i.description.trim()) } : { ...form, amount: parseFloat(form.amount) || 0 }), clientId: form.clientId ? Number(form.clientId) : undefined, installments: Number(installments) })} disabled={createInvoice.isPending || (useLineItems && lineItems.filter(i => i.description.trim()).length === 0) || (Number(installments) > 1 && Math.round((useLineItems ? lineItemsTotal : parseFloat(form.amount) || 0) * 100) < Number(installments))}>
               {createInvoice.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Invoice"}
             </Button>
           </div>
@@ -856,7 +857,7 @@ function InvoicesPanel() {
           <Field label="Note (optional)" value={paymentForm.note} onChange={v => setPaymentForm(p => ({ ...p, note: v }))} placeholder="Deposit, check number..." />
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setPaymentInvoice(null)}>Cancel</Button>
-            <Button className="flex-1 gradient-amber text-white border-0 hover:opacity-90" onClick={submitPayment} disabled={recordPayment.isPending}>
+            <Button variant="yellow" className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={submitPayment} disabled={recordPayment.isPending}>
               {recordPayment.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Record Payment"}
             </Button>
           </div>
@@ -958,7 +959,8 @@ function InvoicesPanel() {
           <div className="flex gap-3 pt-2">
             <Button variant="outline" className="flex-1" onClick={() => setEditInvoice(null)}>Cancel</Button>
             <Button
-              className="flex-1 gradient-amber text-white border-0 hover:opacity-90"
+              variant="yellow"
+              className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90"
               onClick={() => updateInvoice.mutate(editUseLineItems
                 ? { id: editInvoice.id, ...editForm, amount: undefined, lineItems: editLineItems.filter(i => i.description.trim()) }
                 : { id: editInvoice.id, ...editForm, amount: parseFloat(editForm.amount) || 0 }
@@ -991,7 +993,7 @@ function InvoicesPanel() {
                   <span className="text-[11px] text-[var(--foreground-soft)] uppercase tracking-wide">Status</span>
                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${
                     previewInvoice.status === "paid" ? "bg-green-500/15 text-green-600" :
-                    previewInvoice.status === "overdue" ? "bg-red-500/15 text-[#A0301F]" :
+                    previewInvoice.status === "overdue" ? "bg-red-500/15 text-[var(--brand-brick-ink)]" :
                     "bg-amber-500/15 text-amber-ink"
                   }`}>{previewInvoice.status}</span>
                 </div>
@@ -1067,7 +1069,7 @@ function InvoicesPanel() {
               <a
                 href={`/api/invoices/${previewInvoice.id}/pdf`}
                 download
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold bg-[#D4922A] text-white hover:bg-[#D4911A] transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold bg-[#D4922A] text-[#221205] hover:bg-[#D4911A] transition-colors"
               >
                 <Download className="w-4 h-4" /> Download PDF
               </a>
@@ -1137,7 +1139,7 @@ function InvoicesPanel() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Button size="sm" className="gradient-amber text-white border-0 hover:opacity-90" onClick={() => void downloadAccountingFile("quickBooksInvoicesCsv", "QuickBooks invoices CSV")} disabled={accountingExport.isFetching}>
+        <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90" onClick={() => void downloadAccountingFile("quickBooksInvoicesCsv", "QuickBooks invoices CSV")} disabled={accountingExport.isFetching}>
           {accountingExport.isFetching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Download invoices (QuickBooks format)"}
         </Button>
         <Button size="sm" variant="outline" className="border-[var(--border)] text-[var(--muted-foreground)]" onClick={() => void downloadAccountingFile("paymentsCsv", "Payments ledger")} disabled={accountingExport.isFetching}>Payments ledger</Button>

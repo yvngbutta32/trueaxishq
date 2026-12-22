@@ -32,12 +32,12 @@ export function PublicRecoveryState({
           <AlertCircle className="h-7 w-7" style={{ color: accent }} aria-hidden="true" />
         </div>
         <h1 id="public-recovery-title" className="mt-5 text-2xl font-extrabold tracking-[-0.03em] text-[var(--foreground)]">{title}</h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#525252]">{description}</p>
+        <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[var(--foreground-soft)]">{description}</p>
         <a href="/" className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1B2D4F] px-5 text-sm font-bold text-white no-underline transition hover:bg-[#2a3e63] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E6B45] focus-visible:ring-offset-2">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {actionLabel}
         </a>
-        {privacyNote && <p className="mt-5 flex items-start justify-center gap-2 text-xs leading-5 text-[#666]" role="note"><LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#175537]" aria-hidden="true" />{privacyNote}</p>}
+        {privacyNote && <p className="mt-5 flex items-start justify-center gap-2 text-xs leading-5 text-[var(--muted-foreground)]" role="note"><LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand-pine-ink)]" aria-hidden="true" />{privacyNote}</p>}
       </section>
     </div>
   );
