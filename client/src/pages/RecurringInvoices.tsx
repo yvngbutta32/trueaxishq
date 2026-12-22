@@ -149,7 +149,7 @@ export default function RecurringInvoicesPanel() {
                     ...p,
                     clientId: e.target.value,
                     clientName: c?.name || p.clientName,
-                    clientEmail: (c as any)?.email || p.clientEmail,
+                    clientEmail: c?.email || p.clientEmail,
                   }));
                 }}
                 className="form-input-light"
@@ -199,7 +199,7 @@ export default function RecurringInvoicesPanel() {
               <label className="block text-xs font-semibold text-[color-mix(in oklab, var(--foreground) 60%, transparent)] mb-1.5 uppercase tracking-wide">Frequency *</label>
               <select
                 value={form.frequency}
-                onChange={e => setForm(p => ({ ...p, frequency: e.target.value as any }))}
+                onChange={e => setForm(p => ({ ...p, frequency: e.target.value as "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly" }))}
                 className="form-input-light"
               >
                 {Object.entries(FREQUENCY_LABELS).map(([v, l]) => (

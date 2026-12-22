@@ -819,7 +819,7 @@ function ClientsPanel() {
             <Button variant="outline" className="flex-1" onClick={() => { setShowCsvImport(false); setCsvText(""); setCsvPreview([]); }}>Cancel</Button>
             <Button variant="yellow"
               className="flex-1 gradient-amber text-[#221205] border-0 hover:opacity-90"
-              onClick={() => importCsv.mutate({ rows: csvPreview.map(r => ({ name: r.name, email: r.email || undefined, phone: r.phone || undefined, service: r.service || undefined, status: (r.status as any) || "active" })) })}
+              onClick={() => importCsv.mutate({ rows: csvPreview.map(r => ({ name: r.name, email: r.email || undefined, phone: r.phone || undefined, service: r.service || undefined, status: (r.status as "active" | "inactive" | "prospect") || "active" })) })}
               disabled={csvPreview.length === 0 || importCsv.isPending}
             >
               {importCsv.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : `Import ${csvPreview.length} Client${csvPreview.length !== 1 ? "s" : ""}`}

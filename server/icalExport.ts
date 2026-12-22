@@ -8,6 +8,7 @@ import { asyncRoute } from "./_core/asyncRoute";
 import { Router, type Request, type Response } from "express";
 import { createHash } from "node:crypto";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { bookings, users, clientPortalTokens, calendarFeedTokens } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { parseBookingStartUtc } from "../shared/publicBookingRules";
@@ -54,7 +55,7 @@ icalRouter.get("/calendar/feed/:credentialIcs", asyncRoute(async (req: Request, 
     void db.update(calendarFeedTokens)
       .set({ lastAccessedAt: new Date() })
       .where(and(eq(calendarFeedTokens.tokenHash, credentialHash), eq(calendarFeedTokens.revoked, false)))
-      .catch((err) => console.warn("[iCal] Unable to record owner feed access", err));
+      .catch((err) => logger.exception(err, "[iCal] Unable to record owner feed access"));
 
     const [user] = await db.select({ name: users.name, businessName: users.businessName })
       .from(users).where(eq(users.id, feed.userId)).limit(1);
@@ -94,7 +95,7 @@ icalRouter.get("/calendar/feed/:credentialIcs", asyncRoute(async (req: Request, 
     });
     res.send(lines.join("\r\n"));
   } catch (err) {
-    console.error("[iCal] Error generating private owner calendar feed:", err);
+    logger.exception(err, "[iCal] Error generating private owner calendar feed");
     res.status(500).send("Failed to generate calendar feed");
   }
 }));
@@ -213,7 +214,7 @@ icalRouter.get("/calendar/:userIdIcs", asyncRoute(async (req: Request, res: Resp
     });
     res.send(icsContent);
   } catch (err) {
-    console.error("[iCal] Error generating calendar feed:", err);
+    logger.exception(err, "[iCal] Error generating calendar feed");
     res.status(500).send("Failed to generate calendar feed");
   }
 }));

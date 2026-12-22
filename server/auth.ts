@@ -15,6 +15,7 @@ import { getDb } from "./db";
 import { users, userSessions } from "../drizzle/schema";
 import { and, eq, gt } from "drizzle-orm";
 import { ENV } from "./_core/env";
+import { logger } from "./logger";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { ForbiddenError, UnauthorizedError } from "@shared/_core/errors";
 import type { User } from "../drizzle/schema";
@@ -49,7 +50,7 @@ function getSessionSecret() {
       // Defense-in-depth: even if the startup guard is bypassed, never sign with the fallback in production.
       throw new Error("[Auth] JWT_SECRET is not configured — refusing to sign session tokens in production.");
     }
-    console.warn("[Auth] WARNING: JWT_SECRET not set — using insecure fallback. Set JWT_SECRET in production.");
+    logger.warn("[Auth] WARNING: JWT_SECRET not set — using insecure fallback. Set JWT_SECRET in production.");
     return new TextEncoder().encode("fallback-dev-secret-change-in-prod");
   }
   return new TextEncoder().encode(secret);

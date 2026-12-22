@@ -229,7 +229,7 @@ export default function GlobalSearch({ open, onClose, onNavigate }: GlobalSearch
                       const isActive = r._idx === cursor;
                       const label = getResultLabel(r);
                       const sub = getResultSub(r);
-                      const statusVal = (r as any).status as string | undefined;
+                      const statusVal = (r.status ?? undefined) as string | undefined;
                       return (
                         <button
                           key={`${r._type}-${r.id}`}

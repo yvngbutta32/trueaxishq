@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { trpcErrorMessage } from "./_core/trpc";
+import { logger } from "./logger";
 
 describe("trpcErrorMessage (error formatter logic)", () => {
   afterEach(() => { vi.restoreAllMocks(); });
@@ -15,14 +16,14 @@ describe("trpcErrorMessage (error formatter logic)", () => {
   });
 
   it("masks 500 internals in production and logs the real cause", () => {
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const err = vi.spyOn(logger, "error").mockImplementation(() => {});
     const out = trpcErrorMessage("Failed query: insert into clients ... params: 170", "INTERNAL_SERVER_ERROR", "clients.create", undefined, true);
     expect(out).toBe("Something went wrong on our end. Please try again.");
     expect(err).toHaveBeenCalled();
   });
 
   it("keeps 500 details outside production for dev DX", () => {
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const err = vi.spyOn(logger, "error").mockImplementation(() => {});
     const detail = "Failed query: insert into clients ...";
     expect(trpcErrorMessage(detail, "INTERNAL_SERVER_ERROR", "clients.create", undefined, false)).toBe(detail);
     expect(err).toHaveBeenCalled();

@@ -26,8 +26,8 @@
  * in-app notifications and are logged to the server console.
  */
 
+import { logger } from "../logger";
 import { createTransport as nodemailerCreateTransport, type Transporter as NodemailerTransporter } from "nodemailer";
-
 export interface EmailPayload {
   to: string;
   subject: string;
@@ -93,7 +93,7 @@ function getTransporter(): NodemailerTransporter | null {
   const pass = process.env.SMTP_PASS;
 
   if (!status.configured || !host || !user || !pass) {
-    console.log("[Email] No SMTP configured — emails will be logged to console. See server/_core/email.ts for setup instructions.");
+    logger.info("[Email] No SMTP configured — emails will be logged to console. See server/_core/email.ts for setup instructions.");
     return null;
   }
 
@@ -107,7 +107,7 @@ function getTransporter(): NodemailerTransporter | null {
     tls: { rejectUnauthorized: process.env.NODE_ENV === "production" },
   });
 
-  console.log(`[Email] SMTP configured via ${host}:${port} as ${user}`);
+  logger.info(`[Email] SMTP configured via ${host}:${port} as ${user}`);
   return _transporter;
 }
 
@@ -136,7 +136,7 @@ export async function sendEmail(payload: EmailPayload): Promise<EmailResult> {
   };
 
   if (!transporter || !senderEmail) {
-    console.log(`[Email → console] To: ${safePayload.to} | Subject: ${safePayload.subject}`);
+    logger.info(`[Email → console] To: ${safePayload.to} | Subject: ${safePayload.subject}`);
     return { success: true, id: "console", mode: "console" };
   }
 
@@ -148,10 +148,10 @@ export async function sendEmail(payload: EmailPayload): Promise<EmailResult> {
       html: safePayload.html,
       replyTo: safePayload.replyTo,
     });
-    console.log(`[Email → smtp] Sent to ${payload.to} — messageId: ${info.messageId}`);
+    logger.info(`[Email → smtp] Sent to ${payload.to} — messageId: ${info.messageId}`);
     return { success: true, id: info.messageId, mode: "smtp" };
   } catch (err: any) {
-    console.error("[Email] SMTP send failed:", err?.message || err);
+    logger.exception(err, "[Email] SMTP send failed");
     return { success: false, error: "SMTP delivery failed. Check the configured provider and sender verification.", mode: "smtp" };
   }
 }

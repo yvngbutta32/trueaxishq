@@ -9,6 +9,7 @@
 import type { Request, Response } from "express";
 import { timingSafeEqual } from "crypto";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { bookings, invoices, invoicePayments, followUps, users } from "../drizzle/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { notifyOwner } from "./_core/notification";
@@ -36,7 +37,7 @@ function isAuthorizedDigestRequest(req: Request): boolean {
 export async function runDailyDigest(): Promise<DailyDigestSummary | null> {
   const db = await getDb();
   if (!db) {
-    console.warn("[dailyDigest] DB unavailable — skipping");
+    logger.warn("[dailyDigest] DB unavailable — skipping");
     return null;
   }
 
@@ -49,7 +50,7 @@ export async function runDailyDigest(): Promise<DailyDigestSummary | null> {
     .limit(1);
   ownerUserId = adminRow?.id ?? null;
   if (!ownerUserId) {
-    console.warn("[dailyDigest] Could not resolve owner userId — digest will be empty");
+    logger.warn("[dailyDigest] Could not resolve owner userId — digest will be empty");
   }
 
   const now = new Date();
@@ -177,7 +178,7 @@ export async function dailyDigestHandler(req: Request, res: Response) {
     if (!summary) return res.status(503).json({ error: "DB unavailable" });
     return res.json({ ok: true, ...summary });
   } catch (err) {
-    console.error("[dailyDigest] error:", err);
+    logger.exception(err, "[dailyDigest] error");
     return res.status(500).json({
       error: "Internal server error",
       timestamp: new Date().toISOString(),

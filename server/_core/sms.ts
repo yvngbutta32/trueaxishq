@@ -18,8 +18,8 @@
  * sites, where the consent evidence lives.
  */
 
+import { logger } from "../logger";
 import { ENV } from "./env";
-
 export interface SmsPayload {
   to: string;          // raw or E.164 phone number
   body: string;        // plain text; Twilio caps a single SMS at 1600 chars
@@ -80,7 +80,7 @@ export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
   const from = normalizePhoneToE164(payload.fromOverride || payload.transport?.fromNumber || ENV.twilioFromNumber || "");
 
   if (!configured || !from) {
-    console.log(`[SMS → console] To: ${to} | Body: ${body}`);
+    logger.info(`[SMS → console] To: ${to} | Body: ${body}`);
     return { success: true, id: "console", mode: "console" };
   }
 
@@ -102,14 +102,14 @@ export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
       const reason = data.message
         ? `Twilio ${response.status}: ${data.message} (code ${data.code ?? "?"})`
         : `Twilio ${response.status}`;
-      console.log(`[SMS → twilio] FAILED to ${to} — ${reason}`);
+      logger.info(`[SMS → twilio] FAILED to ${to} — ${reason}`);
       return { success: false, id: "", mode: "twilio", error: reason };
     }
-    console.log(`[SMS → twilio] Sent to ${to} — sid: ${data.sid}`);
+    logger.info(`[SMS → twilio] Sent to ${to} — sid: ${data.sid}`);
     return { success: true, id: data.sid ?? "", mode: "twilio" };
   } catch (err) {
     const reason = err instanceof Error ? err.message : "network error";
-    console.log(`[SMS → twilio] FAILED to ${to} — ${reason}`);
+    logger.info(`[SMS → twilio] FAILED to ${to} — ${reason}`);
     return { success: false, id: "", mode: "twilio", error: reason };
   }
 }

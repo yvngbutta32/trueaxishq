@@ -95,8 +95,8 @@ export default function Admin() {
 
   // User management state
   const [editingPlanUserId, setEditingPlanUserId] = useState<number | null>(null);
-  const [editPlanId, setEditPlanId] = useState<string>("free");
-  const [editSubStatus, setEditSubStatus] = useState<string>("free");
+  const [editPlanId, setEditPlanId] = useState<"free" | "starter" | "pro" | "agency">("free");
+  const [editSubStatus, setEditSubStatus] = useState<"free" | "active" | "cancelled" | "past_due">("free");
 
   // Settings state
   const [settingsDirty, setSettingsDirty] = useState(false);
@@ -105,7 +105,7 @@ export default function Admin() {
   const [settingsForm, setSettingsForm] = useState<Record<string, any>>({});
 
   // Queries
-  const isOwner = (user as any)?.isOwner === true;
+  const isOwner = user?.isOwner === true;
   const statsQuery = trpc.admin.revenueStats.useQuery(undefined, { enabled: isAuthenticated && isOwner });
   // Security queries & mutations
   const [blockIPInput, setBlockIPInput] = useState("");
@@ -468,7 +468,7 @@ export default function Admin() {
                               <div className="flex items-center gap-2">
                                 <select
                                   value={editPlanId}
-                                  onChange={e => setEditPlanId(e.target.value)}
+                                  onChange={e => setEditPlanId(e.target.value as "free" | "starter" | "pro" | "agency")}
                                   className="text-xs border border-white/10 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#D4922A]"
                                 >
                                   <option value="free">Free</option>
@@ -478,7 +478,7 @@ export default function Admin() {
                                 </select>
                                 <select
                                   value={editSubStatus}
-                                  onChange={e => setEditSubStatus(e.target.value)}
+                                  onChange={e => setEditSubStatus(e.target.value as "free" | "active" | "cancelled" | "past_due")}
                                   className="text-xs border border-white/10 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#D4922A]"
                                 >
                                   <option value="free">Free</option>
@@ -487,7 +487,7 @@ export default function Admin() {
                                   <option value="past_due">Past Due</option>
                                 </select>
                                 <button
-                                  onClick={() => updatePlanMutation.mutate({ userId: u.id, planId: editPlanId as any, subscriptionStatus: editSubStatus as any })}
+                                  onClick={() => updatePlanMutation.mutate({ userId: u.id, planId: editPlanId, subscriptionStatus: editSubStatus })}
                                   disabled={updatePlanMutation.isPending}
                                   className="p-1 text-emerald-600 hover:text-emerald-700"
                                   title="Save"
@@ -504,8 +504,8 @@ export default function Admin() {
                                 <button
                                   onClick={() => {
                                     setEditingPlanUserId(u.id);
-                                    setEditPlanId(u.planId ?? "free");
-                                    setEditSubStatus(u.subscriptionStatus ?? "free");
+                                    setEditPlanId((u.planId ?? "free") as "free" | "starter" | "pro" | "agency");
+                                    setEditSubStatus((u.subscriptionStatus ?? "free") as "free" | "active" | "cancelled" | "past_due");
                                   }}
                                   className="p-0.5 text-[rgba(245,239,227,0.50)] hover:text-[rgba(245,239,227,0.60)]"
                                   title="Override plan"
@@ -666,7 +666,7 @@ export default function Admin() {
               {settingsDirty && (
                 <Button variant="yellow"
                   className="gradient-amber text-[#221205] border-0 gap-2"
-                  onClick={() => updateSettingsMutation.mutate(settingsForm as any)}
+                  onClick={() => updateSettingsMutation.mutate(settingsForm)}
                   disabled={updateSettingsMutation.isPending}
                 >
                   {updateSettingsMutation.isPending ? <><div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Saving…</> : <><Save className="w-4 h-4" />Save All Changes</>}
@@ -769,7 +769,7 @@ export default function Admin() {
                           <Icon className="w-3.5 h-3.5" />
                           {label}
                         </label>
-                        <input type="url" value={(settingsForm as any)[key] ?? ""} onChange={e => updateField(key, e.target.value)} className="form-input-light" placeholder={placeholder} maxLength={255} />
+                        <input type="url" value={(settingsForm[key] ?? "")} onChange={e => updateField(key, e.target.value)} className="form-input-light" placeholder={placeholder} maxLength={255} />
                       </div>
                     ))}
                   </div>
@@ -797,7 +797,7 @@ export default function Admin() {
                           <p className="text-xs text-[rgba(245,239,227,0.60)] mt-0.5">{desc}</p>
                         </div>
                         <Toggle
-                          value={(settingsForm as any)[key] ?? true}
+                          value={(settingsForm[key] ?? true)}
                           onChange={v => updateField(key, v)}
                           label={`Toggle ${label}`}
                         />
@@ -927,7 +927,7 @@ export default function Admin() {
                   <div className="flex justify-end">
                     <Button variant="yellow"
                       className="gradient-amber text-[#221205] border-0 gap-2 px-8"
-                      onClick={() => updateSettingsMutation.mutate(settingsForm as any)}
+                      onClick={() => updateSettingsMutation.mutate(settingsForm)}
                       disabled={updateSettingsMutation.isPending}
                     >
                       {updateSettingsMutation.isPending ? <><div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Saving…</> : <><Save className="w-4 h-4" />Save All Changes</>}
@@ -1256,7 +1256,7 @@ export default function Admin() {
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={securityFilter}
-                    onChange={e => setSecurityFilter(e.target.value as any)}
+                    onChange={e => setSecurityFilter(e.target.value as "all" | "low" | "medium" | "high" | "critical")}
                     className="form-input-light text-sm py-1.5 px-3"
                   >
                     <option value="all">All Severities</option>
@@ -1420,7 +1420,7 @@ export default function Admin() {
                             <div className="flex items-center gap-2">
                               <span className="font-mono font-bold text-[#0D1117]">{inv.code}</span>
                               <button
-                                onClick={() => { navigator.clipboard.writeText(inv.code); setCopiedCode(inv.code); setTimeout(() => setCopiedCode(null), 2000); }}
+                                onClick={() => { navigator.clipboard.writeText(inv.code).then(() => { setCopiedCode(inv.code); setTimeout(() => setCopiedCode(null), 2000); }).catch(() => toast.error("Copy failed.")); }}
                                 className="p-1 rounded hover:bg-[#2C3D56] text-[rgba(245,239,227,0.60)] hover:text-[rgba(245,239,227,0.60)]"
                               >
                                 {copiedCode === inv.code ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}

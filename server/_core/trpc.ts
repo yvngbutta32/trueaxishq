@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import superjson from "superjson";
 import { workspaceStaffMemberships } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { logger } from "../logger";
 import type { TrpcContext } from "./context";
 
 // Shared error formatter:
@@ -22,7 +23,7 @@ export function trpcErrorMessage(
   isProduction = process.env.NODE_ENV === "production",
 ): string {
   if (code === "INTERNAL_SERVER_ERROR") {
-    console.error("[tRPC 500] " + String(path ?? "(no path)") + ": " + original);
+    logger.error("[tRPC 500] " + String(path ?? "(no path)") + ": " + original);
     if (isProduction) {
       return "Something went wrong on our end. Please try again.";
     }

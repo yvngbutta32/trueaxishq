@@ -890,7 +890,7 @@ async function runDailyDigestJob() {
     const summary = await runDailyDigest();
     if (summary) lastDigestDate = dateKey;
   } catch (err) {
-    console.error("[Jobs] runDailyDigestJob error:", err);
+    logger.exception(err, "[Jobs] runDailyDigestJob error");
   }
 }
 

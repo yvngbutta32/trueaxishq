@@ -25,7 +25,7 @@ function MobileQuickStats() {
   const activeClients = stats?.activeClients ?? 0;
   const todayStr = new Date().toISOString().split("T")[0];
   const todayHuman = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const todaySessions = (scheduledBookings as any[]).filter(b => b.date === todayStr || b.date === todayHuman).length;
+  const todaySessions = scheduledBookings.filter(b => b.date === todayStr || b.date === todayHuman).length;
   const overdueCount = overdueList.length;
 
   return (

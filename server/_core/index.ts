@@ -286,8 +286,7 @@ async function startServer() {
       if (!res.headersSent) res.status(status).json({ error: message });
       return;
     }
-    console.error("[Server] Unhandled Express error:", err);
-    logger.exception(err, "Unhandled Express error", { path: req.path, method: req.method });
+    logger.exception(err, "[Server] Unhandled Express error:", { path: req.path, method: req.method });
     captureException(err, { path: req.path, method: req.method });
     if (!res.headersSent) {
       res.status(500).json({ error: "Internal server error" });

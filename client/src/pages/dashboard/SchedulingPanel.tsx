@@ -222,7 +222,7 @@ function SchedulingPanel() {
             <div className="flex items-center justify-between">
               <select
                 value={b.status}
-                onChange={e => updateStatus.mutate({ id: b.id, status: e.target.value as any })}
+                onChange={e => updateStatus.mutate({ id: b.id, status: e.target.value as "scheduled" | "completed" | "cancelled" | "no_show" })}
                 className={`text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer ${statusColor[b.status] || "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}
                 aria-label={`Update booking status for ${b.clientName}`}
               >

@@ -19,7 +19,7 @@ export default function AdminLogin() {
 
   // Already authenticated as owner — go straight to admin
   useEffect(() => {
-    if (!loading && (user as any)?.isOwner) {
+    if (!loading && user?.isOwner) {
       navigate("/admin");
     }
   }, [loading, user, navigate]);

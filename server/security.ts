@@ -16,6 +16,7 @@
 import { Request, Response, NextFunction } from "express";
 import { notifyOwner } from "./_core/notification";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { securityEvents } from "../drizzle/schema";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -131,7 +132,7 @@ function recordViolation(ip: string, req: Request, reason: string) {
   if (count >= VIOLATION_BLOCK_THRESHOLD) {
     blockedUntil.set(ip, Date.now() + BLOCK_DURATION_MS);
     const details = `IP: ${ip} | Method: ${req.method} | Path: ${req.path} | Reason: auto-blocked after ${count} violations (latest: ${reason}) | UA: ${req.headers["user-agent"] ?? "unknown"} | Time: ${new Date().toISOString()}`;
-    console.warn(`[Security] AUTO-BLOCKED — ${details}`);
+    logger.warn(`[Security] AUTO-BLOCKED — ${details}`);
     logSecurityEvent({ eventType: "ip_blocked", severity: "high", ip, details, userAgent: req.headers["user-agent"] });
     alertOwner("⚠️ Security Alert — IP Auto-Blocked", details);
   }
@@ -156,7 +157,7 @@ export function recordFailedLogin(email: string, ip: string, req: Request) {
     const lockedUntil = now + LOCKOUT_DURATION_MS;
     failedLogins.set(key, { count, firstAt, lockedUntil });
     const details = `Email: ${key} | IP: ${ip} | Failed attempts: ${count} | Locked for 10 minutes`;
-    console.warn(`[Security] ACCOUNT LOCKED — ${details}`);
+    logger.warn(`[Security] ACCOUNT LOCKED — ${details}`);
     logSecurityEvent({ eventType: "account_locked", severity: "critical", ip, email: key, details, userAgent: req.headers["user-agent"] });
     alertOwner("🔒 Security Alert — Account Locked", details);
   } else {

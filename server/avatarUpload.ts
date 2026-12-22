@@ -11,6 +11,7 @@ import crypto from "crypto";
 import { storagePut } from "./storage";
 import { safeErrorMessage } from "./utils";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { users } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { authenticateRequest } from "./auth";
@@ -82,7 +83,7 @@ avatarUploadRouter.post(
       res.json({ success: true, url });
     } catch (err: unknown) {
       const msg = safeErrorMessage(err, "Upload failed.");
-      console.error("[AvatarUpload] POST:", err);
+      logger.exception(err, "[AvatarUpload] POST");
       res.status(500).json({ error: msg });
     }
   })
@@ -114,7 +115,7 @@ avatarUploadRouter.delete(
       res.json({ success: true });
     } catch (err: unknown) {
       const msg = safeErrorMessage(err, "Failed to remove avatar.");
-      console.error("[AvatarUpload] DELETE:", err);
+      logger.exception(err, "[AvatarUpload] DELETE");
       res.status(500).json({ error: msg });
     }
   }));

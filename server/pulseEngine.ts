@@ -34,6 +34,7 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { invokeLLM } from "./_core/llm";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { bookings, clientPulse, clients, followUps, invoicePayments, invoices } from "../drizzle/schema";
 import { withTimeout } from "./utils";
 
@@ -557,7 +558,7 @@ async function runComputeClientPulse(
       aiActionType: actionType,
     };
   } catch (err) {
-    console.error("[PulseEngine] Error computing pulse for client", clientId, err);
+    logger.exception(err, "[PulseEngine] Error computing pulse for client", { clientId });
     return null;
   }
 }
@@ -595,6 +596,6 @@ async function runComputeAllClientPulses(userId: number): Promise<void> {
       await computeClientPulse(userId, client.id, client.name ?? "Client");
     }
   } catch (err) {
-    console.error("[PulseEngine] Batch compute error for user", userId, err);
+    logger.exception(err, "[PulseEngine] Batch compute error for user", { userId });
   }
 }

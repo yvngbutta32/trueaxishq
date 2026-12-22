@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { asyncRoute } from "./_core/asyncRoute";
 import PDFDocument from "pdfkit";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { invoices, invoicePayments, users } from "../drizzle/schema";
 import { eq, and } from "drizzle-orm";
 import { authenticateRequest } from "./auth";
@@ -282,7 +283,7 @@ invoicePdfRouter.get("/api/invoices/:id/pdf", asyncRoute(async (req: Request, re
 
     doc.end();
   } catch (err) {
-    console.error("[InvoicePDF] Error:", err);
+    logger.exception(err, "[InvoicePDF] Error");
     if (!res.headersSent) res.status(500).json({ error: "Failed to generate PDF" });
   }
 }));

@@ -329,7 +329,7 @@ export default function Proposals() {
                     <button type="button" aria-label={`Convert proposal ${p.title} to invoice`} onClick={() => convertMut.mutate({ id: p.id })} title="Convert to Invoice" className="p-2 rounded-lg hover:bg-[rgba(30,107,69,0.15)] text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-pine-ink)] transition-colors"><ArrowRight className="w-4 h-4" /></button>
                   )}
                   {p.token && (
-                    <button type="button" aria-label={`Copy secure link for proposal ${p.title}`} onClick={() => { const url = `${window.location.origin}/proposal/${p.token}`; navigator.clipboard.writeText(url); toast.success("Link copied"); }} title="Copy link" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors"><Copy className="w-4 h-4" /></button>
+                    <button type="button" aria-label={`Copy secure link for proposal ${p.title}`} onClick={() => { const url = `${window.location.origin}/proposal/${p.token}`; navigator.clipboard.writeText(url).then(() => toast.success("Link copied")).catch(() => toast.error("Copy failed.")); }} title="Copy link" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[color-mix(in oklab, var(--foreground) 90%, transparent)] transition-colors"><Copy className="w-4 h-4" /></button>
                   )}
                   {p.status === "draft" && <button type="button" aria-label={`Edit draft proposal ${p.title}`} onClick={() => openEditProposal(p)} title="Edit draft" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] transition-colors"><Pencil className="w-4 h-4" /></button>}
                   <button type="button" aria-label={`Duplicate proposal ${p.title}`} onClick={() => duplicateMut.mutate({ id: p.id })} disabled={duplicateMut.isPending} title="Duplicate as a fresh draft" className="p-2 rounded-lg hover:bg-white text-[color-mix(in oklab, var(--foreground) 50%, transparent)] hover:text-[var(--brand-navy-ink)] disabled:opacity-50 transition-colors"><FileText className="w-4 h-4" /></button>
@@ -612,7 +612,7 @@ export default function Proposals() {
               </div>
               {previewProposal.token && (
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => { const url = `${window.location.origin}/proposal/${previewProposal.token}`; navigator.clipboard.writeText(url); toast.success("Link copied"); }} className="gap-2 bg-white hover:bg-[rgba(255,255,255,0.12)] text-[color-mix(in oklab, var(--foreground) 80%, transparent)]">
+                  <Button size="sm" onClick={() => { const url = `${window.location.origin}/proposal/${previewProposal.token}`; navigator.clipboard.writeText(url).then(() => toast.success("Link copied")).catch(() => toast.error("Copy failed.")); }} className="gap-2 bg-white hover:bg-[rgba(255,255,255,0.12)] text-[color-mix(in oklab, var(--foreground) 80%, transparent)]">
                     <Copy className="w-3.5 h-3.5" /> Copy Link
                   </Button>
                   <Button size="sm" onClick={() => window.open(`/proposal/${previewProposal.token}`, "_blank", "noopener")} className="gap-2 bg-white hover:bg-[rgba(255,255,255,0.12)] text-[color-mix(in oklab, var(--foreground) 80%, transparent)]">

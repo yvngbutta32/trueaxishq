@@ -540,7 +540,7 @@ function ApiKeysSection() {
           <p className="text-xs font-semibold text-green-700 mb-1">Your new API key (copy it now — it won't be shown again):</p>
           <div className="flex items-center gap-2">
             <code className="text-xs font-mono bg-[var(--background)] px-2 py-1 rounded border border-[var(--border)] flex-1 truncate text-[var(--foreground)]">{createdKey}</code>
-            <button onClick={() => { navigator.clipboard.writeText(createdKey); toast.success("Copied!"); }} className="p-2 rounded hover:bg-green-500/20 text-green-600" aria-label="Copy API key"><Copy className="w-3.5 h-3.5" /></button>
+            <button onClick={() => { navigator.clipboard.writeText(createdKey).then(() => toast.success("Copied!")).catch(() => toast.error("Copy failed.")); }} className="p-2 rounded hover:bg-green-500/20 text-green-600" aria-label="Copy API key"><Copy className="w-3.5 h-3.5" /></button>
           </div>
           <button onClick={() => setCreatedKey(null)} className="text-xs text-green-600 hover:underline mt-1">Dismiss</button>
         </div>

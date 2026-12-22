@@ -6,6 +6,7 @@ import { users, invoices, invoicePayments, stripeWebhookEvents, stripeAccounts, 
 import { invoiceAmountToCents, openBalanceStatus, summarizeInvoicePayments } from "./invoicePayments";
 import { createInAppNotification, notifyOwner } from "./_core/notification";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
+import { logger } from "./logger";
 
 // ─── DB-backed receipt, idempotency, and recovery ─────────────────────────────
 // Every accepted Stripe event is written before returning 2xx. The encrypted
@@ -70,7 +71,7 @@ async function processStoredStripeEvent(eventId: string): Promise<"processed" | 
       nextAttemptAt: null,
       lastError: null,
     }).where(and(eq(stripeWebhookEvents.eventId, eventId), eq(stripeWebhookEvents.status, "processing")));
-    console.log(`[Stripe recovery] Processed ${event.eventType} (${event.eventId}).`);
+    logger.info(`[Stripe recovery] Processed ${event.eventType} (${event.eventId}).`);
     return "processed";
   } catch (error) {
     const attemptCount = event.attemptCount + 1;
@@ -85,10 +86,10 @@ async function processStoredStripeEvent(eventId: string): Promise<"processed" | 
     }).where(and(eq(stripeWebhookEvents.eventId, eventId), eq(stripeWebhookEvents.status, "processing")));
     if (terminal) {
       await notifyOwner({ title: "Stripe event needs review", content: `Event ${event.eventId} (${event.eventType}) reached the bounded processing limit. Review the payment provider event and application logs before taking action.` }).catch(() => undefined);
-      console.error(`[Stripe recovery] Terminal processing failure for ${event.eventType} (${event.eventId}).`);
+      logger.error(`[Stripe recovery] Terminal processing failure for ${event.eventType} (${event.eventId}).`);
       return "terminal";
     }
-    console.warn(`[Stripe recovery] Retryable processing failure for ${event.eventType} (${event.eventId}).`);
+    logger.warn(`[Stripe recovery] Retryable processing failure for ${event.eventType} (${event.eventId}).`);
     return "retryable";
   }
 }
@@ -146,15 +147,15 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
         // Platform credit is real platform money. Events from an owner's own
         // connected Stripe account must never credit a TrueAxis wallet.
         if (accountId) {
-          console.warn(`[Webhook] Ignoring connected-account top-up session ${session.id}.`);
+          logger.warn(`[Webhook] Ignoring connected-account top-up session ${session.id}.`);
           break;
         }
         if (session.mode !== "payment") {
-          console.warn(`[Webhook] Top-up session ${session.id} has unexpected mode ${session.mode}; credit withheld.`);
+          logger.warn(`[Webhook] Top-up session ${session.id} has unexpected mode ${session.mode}; credit withheld.`);
           break;
         }
         if (session.payment_status !== "paid") {
-          console.warn(`[Webhook] Communication top-up ${session.id} is not paid; credit withheld.`);
+          logger.warn(`[Webhook] Communication top-up ${session.id} is not paid; credit withheld.`);
           break;
         }
         const amountCents = Number(topupAmountMeta);
@@ -186,7 +187,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
             .from(communicationWalletTransactions).where(eq(communicationWalletTransactions.stripeSessionId, session.id)).limit(1);
           if (!confirmed) throw error;
         }
-        if (credited) console.log(`[Webhook] Credited ${amountCents} cents to communication wallet for user ${userIdNum}.`);
+        if (credited) logger.info(`[Webhook] Credited ${amountCents} cents to communication wallet for user ${userIdNum}.`);
         break;
       }
 
@@ -194,7 +195,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
       // session. A completed session can still be unpaid for asynchronous
       // payment methods and must never settle an invoice or deposit early.
       if ((invoiceIdMeta || bookingIdMeta) && session.payment_status !== "paid") {
-        console.warn(`[Webhook] Checkout ${session.id} is completed but payment_status=${session.payment_status}; settlement deferred.`);
+        logger.warn(`[Webhook] Checkout ${session.id} is completed but payment_status=${session.payment_status}; settlement deferred.`);
         break;
       }
 
@@ -206,7 +207,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
           const [existingBooking] = await db.select({ id: bookings.id, userId: bookings.userId, depositStatus: bookings.depositStatus, depositAmountCents: bookings.depositAmountCents })
             .from(bookings).where(eq(bookings.id, bookingIdNum)).limit(1);
           if (!existingBooking || existingBooking.depositStatus === "paid") {
-            console.log(`[Webhook] Booking ${bookingIdNum} deposit already paid or not found — skipping`);
+            logger.info(`[Webhook] Booking ${bookingIdNum} deposit already paid or not found — skipping`);
             break;
           }
           if (!accountId) throw new Error("Connected account is required for booking deposit settlement.");
@@ -233,7 +234,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
             or(isNull(bookings.depositStatus), ne(bookings.depositStatus, "paid")),
           ));
           if (!depositClaim?.affectedRows) {
-            console.log(`[Webhook] Booking ${bookingIdNum} deposit was already recorded — skipping`);
+            logger.info(`[Webhook] Booking ${bookingIdNum} deposit was already recorded — skipping`);
             break;
           }
           await createInAppNotification({
@@ -247,7 +248,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
             title: `💰 Booking Deposit Paid — ${session.metadata?.client_name ?? "Client"}`,
             content: `The $${(expectedDeposit / 100).toFixed(2)} booking deposit was paid via Stripe Checkout.`,
           }).catch(() => {});
-          console.log(`[Webhook] Booking ${bookingIdMeta} deposit marked paid.`);
+          logger.info(`[Webhook] Booking ${bookingIdMeta} deposit marked paid.`);
           break;
         }
       }
@@ -263,7 +264,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
           // whether money is still missing (for example a legacy paid row
           // with no ledger history). The transaction below checks it safely.
           if (!existingInv) {
-            console.log(`[Webhook] Invoice ${invIdNum} not found — skipping`);
+            logger.info(`[Webhook] Invoice ${invIdNum} not found — skipping`);
             break;
           }
           if (!accountId) throw new Error("Connected account is required for invoice settlement.");
@@ -290,14 +291,14 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
               .where(and(eq(invoicePayments.invoiceId, invIdNum), eq(invoicePayments.stripeCheckoutSessionId, session.id)))
               .limit(1);
             if (alreadyApplied) {
-              console.log(`[Webhook] Checkout session ${session.id} already recorded for invoice ${invIdNum} — skipping`);
+              logger.info(`[Webhook] Checkout session ${session.id} already recorded for invoice ${invIdNum} — skipping`);
               return;
             }
             const existingPayments = await tx.select({ amountCents: invoicePayments.amountCents })
               .from(invoicePayments).where(eq(invoicePayments.invoiceId, invIdNum));
             const before = summarizeInvoicePayments(expectedAmount, existingPayments);
             if (before.balanceCents <= 0) {
-              console.log(`[Webhook] Invoice ${invIdNum} has no remaining balance — skipping`);
+              logger.info(`[Webhook] Invoice ${invIdNum} has no remaining balance — skipping`);
               return;
             }
             // Never guess the paid amount. A missing total must fail and retry.
@@ -322,7 +323,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
               const code = String((error as { code?: unknown })?.code ?? "");
               const message = error instanceof Error ? error.message : "";
               if (code === "ER_DUP_ENTRY" || message.includes("Duplicate entry")) {
-                console.log(`[Webhook] Checkout session ${session.id} was recorded by a parallel delivery — skipping`);
+                logger.info(`[Webhook] Checkout session ${session.id} was recorded by a parallel delivery — skipping`);
                 return;
               }
               throw error;
@@ -363,7 +364,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
               title: `💰 Invoice Paid — ${session.metadata?.client_name ?? "Client"}`,
               content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} has been paid via Stripe Checkout.`,
             }).catch(() => {});
-            console.log(`[Webhook] Invoice ${invoiceIdMeta} auto-marked as paid via Stripe Checkout.`);
+            logger.info(`[Webhook] Invoice ${invoiceIdMeta} auto-marked as paid via Stripe Checkout.`);
           } else {
             await createInAppNotification({
               userId: existingInv.userId,
@@ -376,7 +377,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
               title: `💰 Partial Payment — ${session.metadata?.client_name ?? "Client"}`,
               content: `Invoice #${session.metadata?.invoice_number || invoiceIdMeta} received $${(appliedCents / 100).toFixed(2)} via Stripe Checkout. A balance remains.`,
             }).catch(() => {});
-            console.log(`[Webhook] Invoice ${invoiceIdMeta} recorded a partial Stripe payment of ${appliedCents} cents.`);
+            logger.info(`[Webhook] Invoice ${invoiceIdMeta} recorded a partial Stripe payment of ${appliedCents} cents.`);
           }
           break;
         }
@@ -387,7 +388,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
       // (owner's own Stripe account) must never activate a platform plan, and a
       // one-time payment session must never be treated as a subscription.
       if (accountId || session.mode !== "subscription") {
-        console.warn(`[Webhook] Ignoring non-platform or non-subscription checkout session ${session.id} for plan activation.`);
+        logger.warn(`[Webhook] Ignoring non-platform or non-subscription checkout session ${session.id} for plan activation.`);
         break;
       }
       if (userId) {
@@ -486,7 +487,7 @@ export async function processEvent(eventType: string, data: Stripe.Event["data"]
     }
 
     default:
-      console.log(`[Webhook] Unhandled event type: ${eventType}`);
+      logger.info(`[Webhook] Unhandled event type: ${eventType}`);
   }
 }
 
@@ -497,7 +498,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
 
   if (!stripeKey) {
-    console.error("[Webhook] STRIPE_SECRET_KEY not configured");
+    logger.error("[Webhook] STRIPE_SECRET_KEY not configured");
     return res.status(500).json({ error: "Payment system not configured" });
   }
 
@@ -507,7 +508,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   try {
     if (!webhookSecret || !sig) {
       if (!canAcceptUnsignedStripeEvent()) {
-        console.error("[Webhook] STRIPE_WEBHOOK_SECRET or Stripe signature missing outside development");
+        logger.error("[Webhook] STRIPE_WEBHOOK_SECRET or Stripe signature missing outside development");
         return res.status(503).json({ error: "Webhook signature verification is not configured" });
       }
       // Development-only local event inspection. Production always requires a signed event.
@@ -517,13 +518,13 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    console.error("[Webhook] Signature verification failed:", message);
+    logger.error("[Webhook] Signature verification failed:", { message });
     return res.status(400).json({ error: `Webhook signature verification failed: ${message}` });
   }
 
   // Test event passthrough
   if (event.id.startsWith("evt_test_")) {
-    console.log("[Webhook] Test event detected, returning verification response");
+    logger.info("[Webhook] Test event detected, returning verification response");
     return res.json({ verified: true });
   }
 
@@ -533,7 +534,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   if (!db) return res.status(503).json({ error: "Payment event storage is temporarily unavailable" });
   const [existing] = await db.select({ id: stripeWebhookEvents.id }).from(stripeWebhookEvents).where(eq(stripeWebhookEvents.eventId, event.id)).limit(1);
   if (existing) {
-    console.log(`[Webhook] Duplicate event ${event.id} ignored`);
+    logger.info(`[Webhook] Duplicate event ${event.id} ignored`);
     return res.json({ received: true, duplicate: true });
   }
 
@@ -547,13 +548,13 @@ export async function handleStripeWebhook(req: Request, res: Response) {
       processedAt: new Date(),
     });
   } catch (error) {
-    console.error("[Webhook] Durable event receipt failed:", truncateError(error));
+    logger.error("[Webhook] Durable event receipt failed:", { error: truncateError(error) });
     return res.status(503).json({ error: "Payment event storage is temporarily unavailable" });
   }
 
   // Acknowledge only after the durable event receipt succeeds. Processing runs
   // separately so a restart leaves an explicit recoverable record.
   res.json({ received: true });
-  void processStoredStripeEvent(event.id).catch(error => console.error("[Webhook] Durable processing start failed:", truncateError(error)));
-  void processDueStripeEvents(5).catch(error => console.error("[Webhook] Due recovery check failed:", truncateError(error)));
+  void processStoredStripeEvent(event.id).catch(error => logger.error("[Webhook] Durable processing start failed:", { error: truncateError(error) }));
+  void processDueStripeEvents(5).catch(error => logger.error("[Webhook] Due recovery check failed:", { error: truncateError(error) }));
 }

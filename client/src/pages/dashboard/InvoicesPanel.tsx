@@ -412,7 +412,7 @@ function InvoicesPanel() {
                     value={recurringForm.clientId}
                     onChange={e => {
                       const c = clientList?.find((c) => String(c.id) === e.target.value);
-                      setRecurringForm(p => ({ ...p, clientId: e.target.value, clientName: c?.name || p.clientName, clientEmail: (c as any)?.email || p.clientEmail }));
+                      setRecurringForm(p => ({ ...p, clientId: e.target.value, clientName: c?.name || p.clientName, clientEmail: c?.email || p.clientEmail }));
                     }}
                     className="form-input-light"
                   >

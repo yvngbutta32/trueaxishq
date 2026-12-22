@@ -257,7 +257,7 @@ export default function ContractTemplatesPanel() {
             {previewTemplate.body}
           </pre>
           <div className="flex gap-2 justify-end">
-            <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(previewTemplate.body); toast.success("Copied!"); }}>
+            <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(previewTemplate.body).then(() => toast.success("Copied!")).catch(() => toast.error("Copy failed.")); }}>
               <Copy className="w-3.5 h-3.5 mr-1.5" />Copy Raw
             </Button>
             <Button variant="yellow" size="sm" className="gradient-amber text-[#221205] border-0 hover:opacity-90 gap-1.5" onClick={() => { setPreviewId(null); setUseTemplateId(previewTemplate.id); }}>

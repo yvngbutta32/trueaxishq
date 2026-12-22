@@ -12,6 +12,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { storagePut } from "./storage";
 import { safeErrorMessage } from "./utils";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { clientPortalTokens, publicPhotoUploadSessions, publicPhotoUploads, users } from "../drizzle/schema";
 import { getClientIp } from "./security";
 import { getPublicUploadKeyPrefix, hashPublicUploadToken, isPublicUploadKeyForSession } from "./photoUploadSecurity";
@@ -208,7 +209,7 @@ photoUploadRouter.post(
               .where(and(eq(publicPhotoUploadSessions.id, publicSession.id), sql`${publicPhotoUploadSessions.uploadCount} > 0`));
           }
         } catch (rollbackError) {
-          console.error("[PhotoUpload] Failed to release reserved upload slot:", rollbackError);
+          logger.exception(rollbackError, "[PhotoUpload] Failed to release reserved upload slot");
         }
       }
       if (publicRateLimitKey) {
@@ -216,7 +217,7 @@ photoUploadRouter.post(
         if (window && window.count > 0) window.count--;
       }
       const msg = safeErrorMessage(err, "Photo upload failed.");
-      console.error("[PhotoUpload] POST:", err);
+      logger.exception(err, "[PhotoUpload] POST");
       res.status(500).json({ error: msg });
     }
   })

@@ -11,6 +11,7 @@ import bcrypt from "bcryptjs";
 import { generateTotpSecret, verifyTotp, buildOtpAuthUrl, generateBackupCodes, hashBackupCode } from "./totp";
 import { parseUserAgent } from "./deviceInfo";
 import { hashSessionToken } from "./auth";
+import { logger } from "./logger";
 import QRCode from "qrcode";
 import { publicProcedure, protectedProcedure, staffProcedure, adminProcedure, ownerProcedure, router } from "./_core/trpc";
 import { ENV } from "./_core/env";
@@ -1361,7 +1362,7 @@ export const appRouter = router({
           if (err?.message === "EMAIL_TAKEN") {
             throw new TRPCError({ code: "CONFLICT", message: "An account with this email already exists." });
           }
-          console.error("[Auth] Register error:", err);
+          logger.exception(err, "[Auth] Register error");
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Registration failed. Please try again." });
         }
       }),
@@ -1418,7 +1419,7 @@ export const appRouter = router({
             recordFailedLogin(input.email, ip, ctx.req);
             throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
           }
-          console.error("[Auth] Login error:", err, "CAUSE:", err?.cause?.code, err?.cause?.message);
+          logger.exception(err, "[Auth] Login error", { causeCode: err?.cause?.code, causeMessage: err?.cause?.message });
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Login failed. Please try again." });
         }
       }),
@@ -1480,7 +1481,7 @@ export const appRouter = router({
             recordFailedLogin(input.email, ip, ctx.req);
             throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid email or password." });
           }
-          console.error("[AdminLogin] Error:", err);
+          logger.exception(err, "[AdminLogin] Error");
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Login failed. Please try again." });
         }
       }),
@@ -1569,7 +1570,7 @@ export const appRouter = router({
 
           // Public response remains generic to prevent account enumeration.
         } catch (err) {
-          console.error("[Auth] forgotPassword error:", err);
+          logger.exception(err, "[Auth] forgotPassword error");
           // Still return success to prevent enumeration
         }
         return { success: true };
@@ -4242,7 +4243,7 @@ Only include actions when you have actually generated a complete draft. For gene
             cancel_url: `${returnOrigin}/pricing?cancelled=true`,
           });
         } catch (err: any) {
-          console.error("[Stripe] Checkout creation failed:", err?.message);
+          logger.exception(err, "[Stripe] Checkout creation failed");
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to create checkout session. Please try again." });
         }
         if (!session.url) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Checkout session created but no URL returned." });
@@ -4266,7 +4267,7 @@ Only include actions when you have actually generated a complete draft. For gene
             return_url: `${returnOrigin}/dashboard`,
           });
         } catch (err: any) {
-          console.error("[Stripe] Portal creation failed:", err?.message);
+          logger.exception(err, "[Stripe] Portal creation failed");
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to open billing portal. Please try again." });
         }
         return { url: portalSession.url };
@@ -4289,7 +4290,7 @@ Only include actions when you have actually generated a complete draft. For gene
             planId: isValid ? (session.metadata?.plan_id ?? null) : null,
           };
         } catch (err: any) {
-          console.error("[Stripe] verifyCheckoutSession failed:", err?.message);
+          logger.exception(err, "[Stripe] verifyCheckoutSession failed");
           return { valid: false, planId: null };
         }
       }),
@@ -4900,7 +4901,7 @@ Only include actions when you have actually generated a complete draft. For gene
             }, { stripeAccount: stripeAccountId });
             depositCheckoutUrl = session.url ?? null;
           } catch (error) {
-            console.error("[Booking deposit] Stripe checkout unavailable:", error instanceof Error ? error.message : error);
+            logger.exception(error, "[Booking deposit] Stripe checkout unavailable");
           }
         }
         return { success: true, isNewClient, depositCheckoutUrl };
@@ -4926,7 +4927,7 @@ Only include actions when you have actually generated a complete draft. For gene
     }),
 
     computeAll: protectedProcedure.mutation(async ({ ctx }) => {
-      computeAllClientPulses(ctx.user.id).catch((err) => console.error("[Pulse] computeAll error:", err));
+      computeAllClientPulses(ctx.user.id).catch((err) => logger.exception(err, "[Pulse] computeAll error"));
       return { started: true };
     }),
 
@@ -5330,7 +5331,7 @@ Only include actions when you have actually generated a complete draft. For gene
           }
         }
         if (!tokenResult) {
-          console.warn(`[Portal] Token rotation retry limit reached for ${lockName}`);
+          logger.warn(`[Portal] Token rotation retry limit reached for ${lockName}`);
           throw new TRPCError({ code: "CONFLICT", message: "Could not create a portal link right now. Please try again." });
         }
         return { token: tokenResult, url: `${origin}/portal/${tokenResult}` };
@@ -8885,7 +8886,7 @@ Only include actions when you have actually generated a complete draft. For gene
               <p style="color:#666;font-size:14px">This link will take you to a secure page where you can review and sign the proposal electronically.</p>
             </div>`,
           }).catch(e => {
-            console.error("[Proposals] Email failed:", e);
+            logger.exception(e, "[Proposals] Email failed");
             return { success: false, mode: "smtp" as const };
           });
           emailAccepted = wasAcceptedByConfiguredSmtp(emailResult);

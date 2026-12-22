@@ -20,6 +20,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import type { MySql2Database } from "drizzle-orm/mysql2";
+import { logger } from "./logger";
 import { bookings, googleCalendarTokens } from "../drizzle/schema";
 import { parseBookingStartUtc } from "../shared/publicBookingRules";
 import { decryptWebhookSecret, encryptWebhookSecret } from "./workflowWebhookDelivery";
@@ -399,15 +400,15 @@ export async function runAllGoogleCalendarSyncs(input: SyncDeps): Promise<SyncRu
         summary.eventsDeleted += outcome.deleted;
       } else if (outcome.status !== "not_connected") {
         summary.usersFailed++;
-        console.warn(`[Google Calendar Sync] User ${row.userId} sync ended with ${outcome.status}: ${"message" in outcome ? outcome.message : ""}`);
+        logger.warn(`[Google Calendar Sync] User ${row.userId} sync ended with ${outcome.status}: ${"message" in outcome ? outcome.message : ""}`);
       }
     } catch (err) {
       summary.usersFailed++;
-      console.error(`[Google Calendar Sync] User ${row.userId} sync crashed without stopping the remaining schedule:`, err);
+      logger.exception(err, `[Google Calendar Sync] User ${row.userId} sync crashed`);
     }
   }
   if (summary.eventsCreated + summary.eventsUpdated + summary.eventsDeleted > 0) {
-    console.log(`[Google Calendar Sync] Synced ${summary.usersSynced} connection(s): ${summary.eventsCreated} created, ${summary.eventsUpdated} updated, ${summary.eventsDeleted} deleted.`);
+    logger.info(`[Google Calendar Sync] Synced ${summary.usersSynced} connection(s): ${summary.eventsCreated} created, ${summary.eventsUpdated} updated, ${summary.eventsDeleted} deleted.`);
   }
   return summary;
 }

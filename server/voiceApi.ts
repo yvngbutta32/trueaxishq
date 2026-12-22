@@ -6,6 +6,7 @@
 import { Router, type Request, type Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "./db";
+import { logger } from "./logger";
 import { users, voiceCalls, voiceSettings, voiceLines, leads, auditLogs, communicationWallets } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { getCustomerTwilioCredentials } from "./_core/customerTwilio";
@@ -45,7 +46,7 @@ const withGracefulVoice = (handler: (req: Request, res: Response) => Promise<unk
     try {
       await handler(req, res);
     } catch (error) {
-      console.error("voice webhook error:", error instanceof Error ? error.message : error);
+      logger.exception(error, "voice webhook error");
       if (!res.headersSent) gracefulFailure(res);
     }
   };

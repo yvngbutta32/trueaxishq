@@ -878,12 +878,12 @@ ${scannedPhotoUrl ? `<br/><img src="${scannedPhotoUrl}" style="max-width:100%;bo
                       <SelectValue placeholder="Choose an invoice…" />
                     </SelectTrigger>
                     <SelectContent className="bg-[#1B2D4F] border-[#243A5E]">
-                      {(invoiceList as any[]).filter((inv: any) => inv.status !== "paid").map((inv: any) => (
+                      {invoiceList.filter((inv) => inv.status !== "paid").map((inv) => (
                         <SelectItem key={inv.id} value={String(inv.id)} className="text-white focus:bg-[#243A5E]">
                           {inv.invoiceNumber} — {inv.clientName} (${parseFloat(inv.amount).toFixed(2)})
                         </SelectItem>
                       ))}
-                      {(invoiceList as any[]).filter((inv: any) => inv.status !== "paid").length === 0 && (
+                      {invoiceList.filter((inv) => inv.status !== "paid").length === 0 && (
                         <SelectItem value="__none__" disabled className="text-gray-500">No open invoices found</SelectItem>
                       )}
                     </SelectContent>

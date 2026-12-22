@@ -1,4 +1,5 @@
 import { asyncRoute } from "./_core/asyncRoute";
+import { logger } from "./logger";
 /**
  * Document Upload Route
  * POST /api/upload/document  — multipart/form-data, field "file" (any, max 20 MB)
@@ -89,7 +90,7 @@ documentUploadRouter.post(
       });
     } catch (err: unknown) {
       const msg = safeErrorMessage(err, "Upload failed.");
-      console.error("[DocumentUpload] POST:", err);
+      logger.exception(err, "[DocumentUpload] POST");
       res.status(500).json({ error: msg });
     }
   })

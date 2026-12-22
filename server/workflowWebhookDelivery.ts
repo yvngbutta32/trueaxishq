@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
+import { logger } from "./logger";
 import { lookup } from "node:dns/promises";
 import https from "node:https";
 import net from "node:net";
@@ -257,6 +258,6 @@ export async function deliverWorkflowWebhookEvent(db: Database, userId: number, 
       await attemptWorkflowWebhookDelivery(db, userId, Number(insert.insertId));
     }
   } catch (error) {
-    console.error("[Workflow Webhook] Delivery dispatch could not start", error instanceof Error ? error.message : error);
+    logger.exception(error, "[Workflow Webhook] Delivery dispatch could not start");
   }
 }

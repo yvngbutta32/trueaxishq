@@ -19,6 +19,7 @@
  */
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "../db";
+import { logger } from "../logger";
 import { communicationWallets, smsSends, users } from "../../drizzle/schema";
 import { sendSms, getSmsDeliveryStatus, wasSmsAcceptedByConfiguredTwilio, type SmsPayload, type SmsResult } from "./sms";
 import { smsIncludedFor } from "../../shared/plans";
@@ -196,7 +197,7 @@ export async function sendMeteredSms(
           updatedAt: new Date(),
         }).where(eq(communicationWallets.userId, userId));
       } catch (refundError) {
-        console.error("[sms] Could not return reserved prepaid credit after a refused send:", refundError);
+        logger.exception(refundError, "[sms] Could not return reserved prepaid credit after a refused send");
       }
       return { ...result, allowanceExceeded: false, ...overview };
     }

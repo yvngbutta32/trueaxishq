@@ -15,6 +15,7 @@ import {
   InsertUser,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { logger } from "./logger";
 import { groupPaymentsByInvoice, invoiceAmountToCents, summarizeInvoicePortfolio } from "./invoicePayments";
 
 // ─── Connection ───────────────────────────────────────────────────────────────
@@ -53,11 +54,11 @@ export async function getDb() {
       return _db;
     } catch (error) {
       const delay = Math.pow(2, attempt) * 200;
-      console.warn(`[DB] Connection attempt ${attempt}/3 failed. Retrying in ${delay}ms...`);
+      logger.warn(`[DB] Connection attempt ${attempt}/3 failed. Retrying in ${delay}ms...`);
       if (attempt < 3) await new Promise(r => setTimeout(r, delay));
     }
   }
-  console.error("[DB] All connection attempts failed. Running in degraded mode.");
+  logger.error("[DB] All connection attempts failed. Running in degraded mode.");
   return null;
 }
 
@@ -79,7 +80,7 @@ async function withRetry<T>(
         error?.message?.includes("deadlock") ||
         error?.message?.includes("Lock wait timeout");
 
-      console.error(`[DB:${label}] Attempt ${attempt}/${maxRetries} failed:`, {
+      logger.error(`[DB:${label}] Attempt ${attempt}/${maxRetries} failed:`, {
         code: error?.code,
         message: error?.message,
         transient: isTransient,
@@ -99,7 +100,7 @@ async function withRetry<T>(
 export async function upsertUser(user: InsertUser): Promise<void> {
   if (!user.openId) throw new Error("User openId is required for upsert");
   const db = await getDb();
-  if (!db) { console.warn("[DB] upsertUser skipped — DB unavailable"); return; }
+  if (!db) { logger.warn("[DB] upsertUser skipped — DB unavailable"); return; }
 
   await withRetry(async () => {
     const values: InsertUser = { openId: user.openId };
@@ -124,7 +125,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
 
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
-  if (!db) { console.warn("[DB] Cannot get user: database not available"); return undefined; }
+  if (!db) { logger.warn("[DB] Cannot get user: database not available"); return undefined; }
   return withRetry(async () => {
     const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
     return result[0] ?? undefined;
@@ -384,7 +385,7 @@ export async function updateFollowUpStatus(followUpId: number, userId: number, s
 // ─── Lead helpers ─────────────────────────────────────────────────────────────
 export async function captureLead(data: { email: string; name?: string; source?: string }) {
   const db = await getDb();
-  if (!db) { console.warn("[DB] captureLead skipped — DB unavailable"); return; }
+  if (!db) { logger.warn("[DB] captureLead skipped — DB unavailable"); return; }
   return withRetry(async () => {
     await db.insert(leads).values({
       email: data.email.slice(0, 320),
