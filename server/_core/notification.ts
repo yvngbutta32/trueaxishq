@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { logger } from "../logger";
 import { sendEmail } from "./email";
 import { getDb } from "../db";
 import { notifications } from "../../drizzle/schema";
@@ -80,7 +81,7 @@ export async function notifyOwner(payload: NotificationPayload): Promise<boolean
   const { title, content } = validatePayload(payload);
   const recipient = process.env.OWNER_EMAIL?.trim() || process.env.SUPPORT_EMAIL?.trim();
   if (!recipient) {
-    console.info(`[Notification → console] ${title}\n${content}`);
+    logger.info(`[Notification → console] ${title}\n${content}`);
     return true;
   }
 

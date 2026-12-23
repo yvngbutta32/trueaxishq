@@ -932,7 +932,7 @@ const agencyRouter = router({
             parentUserId: ctx.user.id,
             businessName: input.businessName,
           });
-          id = Number((result as any).insertId);
+          id = Number(result.insertId);
           await tx.insert(auditLogs).values({
             userId: ctx.user.id, action: "agency.subaccount.created", entityType: "user", entityId: id,
             details: JSON.stringify({ email: input.email, businessName: input.businessName }),
@@ -1038,7 +1038,7 @@ const campaignsRouter = router({
           audience: input.audience,
           status: "draft",
         });
-        return { id: Number((result as any).insertId) };
+        return { id: Number(result.insertId) };
       }),
 
     update: protectedProcedure
@@ -2123,7 +2123,7 @@ export const appRouter = router({
           .where(and(eq(clients.id, input.clientId), eq(clients.userId, ctx.user.id))).limit(1);
         if (!client) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." });
         const [result] = await db.insert(customerAssets).values({ userId: ctx.user.id, clientId: input.clientId, name: input.name, assetTag: input.assetTag || null, functionalLocation: input.functionalLocation || null, notes: input.notes || null });
-        return { id: Number((result as any).insertId), success: true };
+        return { id: Number(result.insertId), success: true };
       }),
     update: protectedProcedure
       .input(z.object({ id: z.number().int().positive(), name: safeString(255), assetTag: safeOptionalString(128), functionalLocation: safeOptionalString(255), notes: safeOptionalString(2000) }))
@@ -2292,7 +2292,7 @@ export const appRouter = router({
           name: input.name,
           fields: JSON.stringify(input.fields),
         });
-        const id = Number((result as any).insertId);
+        const id = Number(result.insertId);
         await db.update(assetInspectionTemplates).set({ templateFamilyId: id, updatedAt: new Date() })
           .where(and(eq(assetInspectionTemplates.id, id), eq(assetInspectionTemplates.userId, ctx.user.id)));
         return { id, success: true };
@@ -2330,7 +2330,7 @@ export const appRouter = router({
             fields: JSON.stringify(input.fields),
             active: true,
           });
-          revisionId = Number((result as any).insertId);
+          revisionId = Number(result.insertId);
           revisionVersion = nextVersion;
         });
         return { id: revisionId, version: revisionVersion, success: true };
@@ -2416,7 +2416,7 @@ export const appRouter = router({
           .filter(field => submittedValues.has(field.id))
           .map(field => ({ fieldId: field.id, value: submittedValues.get(field.id) ?? "" }));
         const [result] = await db.insert(assetInspectionResponses).values({ userId: ctx.user.id, jobId: job.id, clientId: job.clientId, customerAssetId: asset.id, templateId: template.id, templateVersion: template.version, templateFields: JSON.stringify(templateFields), responses: JSON.stringify(normalizedResponses) });
-        return { id: Number((result as any).insertId), success: true };
+        return { id: Number(result.insertId), success: true };
       }),
   }),
 
@@ -2563,7 +2563,7 @@ export const appRouter = router({
                 dueDate: slice.dueDate,
                 notes: input.notes || null,
               });
-              rows.push({ id: Number((result as any).insertId), invoiceNumber, amount: slice.amountCents / 100 });
+              rows.push({ id: Number(result.insertId), invoiceNumber, amount: slice.amountCents / 100 });
             }
             return rows;
           });
@@ -2588,7 +2588,7 @@ export const appRouter = router({
           dueDate: dueDateInput || null,
           notes: input.notes || null,
         });
-        const invoiceId = Number((result as any).insertId);
+        const invoiceId = Number(result.insertId);
         await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.invoice.created", { invoiceId, invoiceNumber, amount: Number(totalAmount), clientId: resolvedClientId, clientName: input.clientName });
         return { id: invoiceId, invoiceNumber, success: true };
       }),
@@ -3362,7 +3362,7 @@ export const appRouter = router({
           }
           throw error;
         }
-        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.booking.created", { bookingId: Number((result as any).insertId), clientName: input.clientName, service: input.service ?? null, date: input.date, time: input.time });
+        await deliverWorkflowWebhookEvent(db, ctx.user.id, "app.booking.created", { bookingId: Number(result.insertId), clientName: input.clientName, service: input.service ?? null, date: input.date, time: input.time });
         // Web push and the in-app bell are best-effort: never block or fail the booking.
         void sendPushToUser(ctx.user.id, "New booking created", `${input.clientName} — ${input.service ?? "booking"} on ${input.date} at ${input.time}`, "/bookings").catch(() => {});
         await createInAppNotification({
@@ -3372,7 +3372,7 @@ export const appRouter = router({
           type: "success",
           link: "/dashboard?panel=scheduling",
         }).catch(() => {});
-        return { id: Number((result as any).insertId), success: true };
+        return { id: Number(result.insertId), success: true };
       }),
 
     updateStatus: protectedProcedure
@@ -3505,7 +3505,7 @@ export const appRouter = router({
           status: "draft",
         });
         return {
-          id: Number((result as any).insertId),
+          id: Number(result.insertId),
           subject,
           body,
           clientName: input.clientName,
@@ -3575,7 +3575,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const db = await requireDb();
         const [result] = await db.insert(emailTemplates).values({ userId: ctx.user.id, ...input });
-        return { id: Number((result as any).insertId), success: true };
+        return { id: Number(result.insertId), success: true };
       }),
 
     delete: protectedProcedure
@@ -5840,7 +5840,7 @@ Only include actions when you have actually generated a complete draft. For gene
           expiresAt: input.expiresAt ? new Date(`${input.expiresAt}T00:00:00.000Z`) : null,
           status: "draft",
         });
-        return { id: (result as any).insertId };
+        return { id: result.insertId };
       }),
 
     update: protectedProcedure
@@ -5908,7 +5908,7 @@ Only include actions when you have actually generated a complete draft. For gene
               status: "draft",
               notes: `Converted from proposal: ${contract.title}`,
             });
-            const invoiceId = Number((result as any).insertId);
+            const invoiceId = Number(result.insertId);
             const claim = await tx.update(contracts).set({ linkedInvoiceId: invoiceId }).where(and(
               eq(contracts.id, input.id),
               eq(contracts.userId, ctx.user.id),
@@ -6018,7 +6018,7 @@ Only include actions when you have actually generated a complete draft. For gene
           });
           return inserted;
         });
-        return { id: (result as any).insertId };
+        return { id: result.insertId };
       }),
     stop: protectedProcedure
       .input(z.object({ id: z.number() }))
@@ -6131,7 +6131,7 @@ Only include actions when you have actually generated a complete draft. For gene
           hourlyRate: input.hourlyRate ?? null,
           billable: input.billable,
         });
-        return { id: (result as any).insertId };
+        return { id: result.insertId };
       }),
 
     // Generate an invoice directly from a completed time entry
@@ -6206,7 +6206,7 @@ Only include actions when you have actually generated a complete draft. For gene
               notes: input.notes ?? `Generated from time entry on ${entry.startedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`,
               lineItems,
             });
-            return Number((result as any).insertId);
+            return Number(result.insertId);
           });
         });
         return { invoiceId, invoiceNumber, amount };
@@ -6292,7 +6292,7 @@ Only include actions when you have actually generated a complete draft. For gene
               notes: input.notes ?? `Consolidated invoice for ${entries.length} time entr${entries.length === 1 ? 'y' : 'ies'}.`,
               lineItems: JSON.stringify(lineItemsArr),
             });
-            return Number((result as any).insertId);
+            return Number(result.insertId);
           });
         });
         return { invoiceId, invoiceNumber, amount: totalAmount, entryCount: entries.length };
@@ -6360,7 +6360,7 @@ Only include actions when you have actually generated a complete draft. For gene
           mimeType: input.mimeType ?? null,
           sizeBytes: input.sizeBytes ?? null,
         });
-        return { id: (result as any).insertId };
+        return { id: result.insertId };
       }),
   }),
 
@@ -6402,7 +6402,7 @@ Only include actions when you have actually generated a complete draft. For gene
           nextDueAt: new Date(input.nextDueAt),
           active: true,
         });
-        return { id: (result as any).insertId };
+        return { id: result.insertId };
       }),
     toggle: protectedProcedure
       .input(z.object({ id: z.number(), active: z.boolean() }))
@@ -9316,7 +9316,7 @@ Only include actions when you have actually generated a complete draft. For gene
           publicSlug: slug,
           active: true,
         });
-        return { id: (result as any).insertId, slug };
+        return { id: result.insertId, slug };
       }),
 
     updateForm: protectedProcedure
@@ -9548,7 +9548,7 @@ Only include actions when you have actually generated a complete draft. For gene
             currency: input.currency,
             label: input.label ?? null,
           });
-          return { id: (result as any).insertId };
+          return { id: result.insertId };
         }
       }),
 
@@ -9725,7 +9725,7 @@ Only include actions when you have actually generated a complete draft. For gene
           body: input.body,
           isBuiltIn: false,
         });
-        return { id: (result as any).insertId };
+        return { id: result.insertId };
       }),
 
     update: protectedProcedure
@@ -9951,7 +9951,7 @@ Only include actions when you have actually generated a complete draft. For gene
           lineItemLabel: input.lineItemLabel ?? null,
           lineItemAmount: input.lineItemAmount != null ? String(input.lineItemAmount) : null,
         });
-        return { id: (result as any).insertId as number };
+        return { id: result.insertId as number };
       }),
 
     // Portal uploads are associated immediately. Public booking/intake uploads are
@@ -9991,7 +9991,7 @@ Only include actions when you have actually generated a complete draft. For gene
             photoKey: input.photoKey,
             caption: input.caption ?? null,
           });
-          return { id: (result as any).insertId as number, pendingAssociation: false };
+          return { id: result.insertId as number, pendingAssociation: false };
         }
 
         const [session] = await db.select().from(publicPhotoUploadSessions)
@@ -10238,7 +10238,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
             lineItems: JSON.stringify(input.lineItems),
             notes: input.notes ?? null,
           });
-          return { invoiceId: (result as any).insertId as number, created: true };
+          return { invoiceId: result.insertId as number, created: true };
         }
       }),
     // Calculate receipt total from all receipt-type photos for a booking
@@ -11036,7 +11036,7 @@ Be precise with dollar amounts. If a value is ambiguous, use your best estimate.
           .where(and(eq(staffAvailabilityBlocks.userId, ctx.user.id), eq(staffAvailabilityBlocks.teamMemberId, input.teamMemberId), lt(staffAvailabilityBlocks.startsAt, input.endsAt), gt(staffAvailabilityBlocks.endsAt, input.startsAt))).limit(1);
         if (overlap) throw new TRPCError({ code: "CONFLICT", message: "This overlaps an existing private availability block for the selected team member." });
         const [result] = await db.insert(staffAvailabilityBlocks).values({ userId: ctx.user.id, teamMemberId: input.teamMemberId, startsAt: input.startsAt, endsAt: input.endsAt, reason: input.reason || null });
-        return { id: Number((result as any).insertId), success: true };
+        return { id: Number(result.insertId), success: true };
       }),
 
     updateAvailabilityBlock: protectedProcedure
